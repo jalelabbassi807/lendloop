@@ -1,0 +1,120 @@
+/**
+ * LIGHT THEME — secondary theme (spec v2.1 "pro pass").
+ * Re-derived from the same azure accent identity as dark: one blue for
+ * selection + primary, violet AI-only, coral playhead-only. Primary uses
+ * azure-600 so white-on-accent text keeps AA contrast on light grounds.
+ */
+
+[data-theme="light"] {
+  color-scheme: light;
+  /* ── Surface contract (see dark.css) — each level one step DARKER ── */
+  --surface-0:        var(--color-slate-0);     /* #ffffff */
+  --surface-1:        var(--color-slate-50);    /* #f5f6f9 */
+  --surface-2:        var(--color-slate-100);   /* #ebedf2 */
+  --surface-3:        var(--color-slate-150);   /* #e2e5ec */
+  --surface-hover:    var(--color-black-a04);
+  --surface-active:   var(--color-black-a08);
+  --surface-selected: var(--color-primary-subtle);
+
+  /* ── Surfaces (aliases onto the contract) ──────────────────── */
+  --color-background:        var(--surface-1);
+  --color-surface-0:         var(--surface-0);
+  --color-surface-1:         var(--surface-1);
+  --color-surface-2:         var(--surface-2);
+  --color-surface-3:         var(--surface-3);
+  --color-surface-raised:    var(--surface-0);  /* light popovers stay white */
+  --color-panel:             var(--surface-1);
+  --color-panel-header:      var(--surface-1);
+  --color-toolbar:           var(--surface-1);
+  --color-statusbar:         var(--surface-2);
+  --color-titlebar:          var(--surface-0);
+  --color-workspace:         var(--color-slate-200);
+  --color-pasteboard:        #202020; /* comp surround — one fixed NEUTRAL (zero blue
+                                          tint), shared across themes; not
+                                          user-customizable */
+
+  /* ── Borders & dividers ────────────────────────────────────── */
+  --color-border-structural: var(--color-slate-300);
+  --color-border:            var(--color-black-a08);
+  --color-border-strong:     var(--color-black-a16);
+  --color-border-subtle:     var(--color-black-a04);
+  --color-divider:           var(--color-black-a08);
+  --color-field-border:       var(--color-black-a05);
+  --color-field-border-hover: var(--color-black-a15);
+  --color-splitter:          var(--color-slate-300);
+  --color-splitter-hover:    var(--color-selection);
+
+  /* ── Text ──────────────────────────────────────────────────── */
+  --color-text-primary:      var(--color-slate-900);
+  --color-text-secondary:    var(--color-slate-700);
+  --color-text-tertiary:     var(--color-slate-500);
+  --color-text-muted:        var(--color-slate-400);
+  --color-text-inverse:      var(--color-slate-0);
+  --color-text-on-accent:    var(--color-slate-0);
+  --color-text-disabled:     var(--color-slate-300);
+
+  /* ── Interactive states ────────────────────────────────────── */
+  --color-hover:             var(--surface-hover);
+  --color-active:            var(--surface-active);
+  --color-selected:          var(--color-selection);
+  --color-selected-hover:    var(--color-selection-hover);
+  --color-pressed:           var(--color-black-a16);
+  --color-drop-target:       rgba(59, 118, 224, 0.12);
+  /* An armed tool / on toggle: a grey well, the glyph in ink (see dark.css). */
+  --color-tool-pressed:      var(--color-black-a16);
+
+  /* ── Selection (azure — never purple, never amber) ─────────── */
+  --color-selection:         var(--color-azure-600);
+  --color-selection-hover:   var(--color-azure-500);
+  /* Canvas motion-path trail (frame dots, keyframe vertices, tangents). */
+  --color-motion-path:       var(--color-azure-700);
+  /* Canvas overlay chrome (snap lines, camera/light guides, HUD pills). */
+  --color-snap-line:         #d81b7f;
+  --color-camera-guide:      #0284c7;
+  --color-light-guide:       #b45309;
+  /* See dark.css — darkened here so a guide stays visible on a light canvas,
+     which the hardcoded #2dd4eb it replaces did not. */
+  --color-ruler-bg:          #1e1e1e;
+  --color-ruler-corner:      #252525;
+  --color-ruler-border:      #333333;
+  --color-ruler-text:        #e0e0e0;
+  --color-ruler-tick:        #888888;
+  --color-ruler-guide:       #0e8fa3;
+  --color-hud-bg:            rgba(255, 255, 255, 0.92);
+  --color-hud-border:        rgba(59, 118, 224, 0.45);
+  --color-hud-text:          rgba(30, 41, 59, 0.95);
+
+  /* ── Brand / primary === selection ─────────────────────────── */
+  --color-primary:           var(--color-azure-600);
+  --color-primary-hover:     var(--color-azure-500);
+  --color-primary-active:    var(--color-azure-700);
+  --color-primary-subtle:    rgba(59, 118, 224, 0.12);
+  --color-primary-glow:      rgba(59, 118, 224, 0.35);
+  --color-primary-foreground: var(--color-slate-0);
+  /* The accent as a LABEL — see the note in dark.css. Darkened here, lifted there. */
+  --color-primary-text:      var(--color-azure-800);
+
+  /* ── Accent === primary (single accent identity) ───────────── */
+  --color-accent:            var(--color-azure-600);
+  --color-accent-subtle:     rgba(59, 118, 224, 0.12);
+
+  /* ── Modified / unsaved (the ONLY chrome amber) ────────────── */
+  --color-modified:          var(--color-amber-600);
+
+  /* ── Status (semantic only) ────────────────────────────────── */
+  --color-success:           var(--color-emerald-600);
+  --color-warning:           var(--color-amber-600);
+  --color-danger:            var(--color-rose-600);
+  --color-info:              var(--color-azure-600);
+
+  /* ── Focus / accessibility ─────────────────────────────────── */
+  --color-focus-ring:        rgba(59, 118, 224, 0.5);
+  /* Dock drop zones while a panel is dragged (After Effects' violet). */
+  --color-dock-zone:         rgba(104, 92, 220, 0.28);
+  --color-dock-zone-edge:    #6a5fe0;
+
+  /* ── Overlays ──────────────────────────────────────────────── */
+  --color-overlay-scrim:     rgba(15, 20, 30, 0.4);
+  --color-overlay-hover:     var(--surface-hover);
+  --color-overlay-active:    var(--surface-active);
+}

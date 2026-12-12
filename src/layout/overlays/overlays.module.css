@@ -1,0 +1,17 @@
+/* The context menu is components/ContextMenu; ContextMenuHost only binds the store. */
+
+/* ── Toaster ───────────────────────────────────────────────────── */
+.toaster {
+  position: fixed;
+  right: var(--space-6);
+  bottom: var(--space-6);
+  z-index: var(--z-index-notification);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 320px;
+  max-width: calc(100vw - var(--space-8));
+  pointer-events: none;
+}
+
+/* The card itself is components/Toast; only the stack lives here. */

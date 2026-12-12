@@ -1,0 +1,138 @@
+.wrap {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.fullWidth {
+  display: flex;
+  width: 100%;
+}
+
+.fullWidth .field {
+  width: 100%;
+}
+
+.label {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+.field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--control-height-md);
+  padding: 0 var(--space-3);
+  /* recessed style — sunken hardware slot with inner depth */
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-field-border);
+  box-shadow: var(--shadow-well);
+  border-radius: var(--radius-control);
+  color: var(--color-text-primary);
+  transition: var(--motion-hover-transition);
+}
+
+.field:hover:not(.disabled):not(:focus-within) {
+  border-color: var(--color-field-border-hover);
+  background: var(--color-surface-0);
+}
+
+.field:focus-within {
+  border-color: var(--color-primary);
+  background: var(--color-surface-0);
+  box-shadow: var(--shadow-well), 0 0 0 1px var(--color-primary);
+  outline: none;
+}
+
+/**
+ * `sm` is what every panel search field in the app asks for — the effects
+ * browser, the presets browser, the library, assets, project, the font picker.
+ * At 22px it was a hairline slot with 12px text, smaller than the rows it
+ * filters and hard to aim at; a search field is the first thing a user touches
+ * in these panels, and it should read as an entry point rather than a footnote.
+ *
+ * Raised here rather than by passing `size="lg"` at each call site, because
+ * every one of them wants the same thing and a per-panel override is how these
+ * eight fields would end up eight different heights again.
+ */
+.field.size-xs { height: var(--control-height-2xs); padding: 0 var(--space-2); font-size: var(--font-size-xs); border-radius: var(--radius-control); }
+.field.size-sm { height: var(--control-height-lg); padding: 0 var(--space-3); font-size: var(--font-size-md); border-radius: var(--radius-control); }
+.field.size-md { height: 30px; padding: 0 var(--space-3); font-size: var(--font-size-md); border-radius: var(--radius-control); }
+.field.size-lg { height: 34px; padding: 0 var(--space-4); font-size: var(--font-size-lg); border-radius: var(--radius-control); }
+
+.input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  height: 100%;
+}
+
+.input:focus,
+.input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.input:disabled {
+  cursor: not-allowed;
+  color: var(--color-text-disabled);
+}
+
+.adornment {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-text-tertiary);
+  flex: none;
+}
+
+.clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: var(--control-height-2xs);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  transition: var(--motion-hover-transition);
+  border: none;
+}
+
+.clear:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.help {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.error {
+  font-size: var(--font-size-xs);
+  color: var(--color-danger);
+}
+
+.invalid .field {
+  border-color: var(--color-danger);
+}

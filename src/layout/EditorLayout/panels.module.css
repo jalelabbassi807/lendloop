@@ -1,0 +1,3282 @@
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-divider);
+  background: var(--color-panel);
+  flex: none;
+  width: 100%;
+}
+
+/* Panel-toolbar buttons read as real buttons (bordered, on a raised step) —
+   not floating glyphs. Scoped so it only affects this toolbar row. */
+.toolbar > :global(button) {
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.toolbar > :global(button:hover:not(:disabled)) {
+  background: var(--color-surface-3);
+  border-color: var(--color-border-strong);
+}
+
+.search {
+  flex: 1;
+  width: 100%;
+}
+
+/* The Assets header's primary action: Import, as a sleek split button */
+.assetImportSplit {
+  display: inline-flex;
+  align-items: stretch;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  /* A control, not the screen's primary action: the accent stays with Export. */
+  background: var(--color-surface-2);
+  color: var(--color-text-primary);
+  overflow: hidden;
+  flex: none;
+  /* The same edge as the Sort button and the view toggle beside it. */
+  border: 1px solid var(--color-border);
+  transition: border-color var(--motion-duration-fast) var(--motion-ease-standard);
+  box-sizing: border-box;
+}
+
+.assetImportSplit:hover {
+  border-color: var(--color-border-strong);
+}
+
+.assetImportMain {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  background: transparent;
+  border: none;
+  color: inherit;
+  /* The panel `button` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-button);
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.assetImportMain:hover {
+  background: var(--color-hover);
+}
+
+.assetImportMain:active {
+  background: var(--color-surface-3);
+}
+
+.assetImportMain:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+
+.assetImportDivider {
+  width: 1px;
+  height: 100%;
+  background: var(--color-border);
+  flex: none;
+}
+
+.assetImportMore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.assetImportMore:hover {
+  background: var(--color-hover);
+}
+
+.assetImportMore:active {
+  background: var(--color-surface-3);
+}
+
+.assetImportMore:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+
+/* "Filters cleared to show the import" — one line under the filter row. */
+.assetNote {
+  padding: 0 var(--space-2) var(--space-1);
+  color: var(--color-text-tertiary);
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  flex: 0 0 auto;
+}
+
+/* "N files are in the project more than once · Merge" — one hairline row above the list. */
+.assetDupNote {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  flex: 0 0 auto;
+}
+
+.assetDupNote > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assetDupMerge {
+  flex: 0 0 auto;
+  padding: 1px var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.assetDupMerge:hover {
+  background: var(--color-hover);
+}
+
+/* OS files held over the list: the whole list is the drop target. */
+.assetListHostDrop {
+  box-shadow: inset 0 0 0 2px var(--color-primary);
+  background: var(--color-primary-subtle);
+}
+
+/* The Project tab's empty state: what this list is, then the one action. */
+.emptyLead {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.emptyNote {
+  margin: 0 0 var(--space-4);
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+}
+
+/* Properties: identity row + toolbar stay put; the accordion is the only
+   scroller. One gutter (`--space-5`) from the toolbar through section names
+   through extras. */
+.inspectorShell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  /* After Effects' density inside Properties (2026-10-07): 22px property rows
+     and 24px section headers, the row and twirl metrics of AE's timeline.
+     Scoped here, so the rest of the chrome keeps the shared scale (and the
+     1366px compact scale still steps both down by 2px). */
+  --control-height-row: var(--control-height-sm);
+  --bar-height-panel: var(--control-height-md);
+}
+
+/*
+ * The selection's identity row (`SelectionHeader`): label colour, glyph, name,
+ * kind chip. The first row of the panel body, not portalled into the dock
+ * header — that header keeps its title and ≡ alone. Sits on the panel ground,
+ * not the header colour — the dock header directly above it is already the
+ * dark band, and two stacked bands read as two headers for one panel. Left
+ * padding is one step under the section gutter because the label swatch is a
+ * button whose dot sits centred inside it.
+ */
+.layerHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--bar-height-panel);
+  padding: 0 var(--space-3) 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-panel);
+}
+
+/*
+ * Properties' ONE toolbar row (2026-10-08), under the identity row: the
+ * always-visible property search, then AE's U / UU as a Show filter (All /
+ * Keyed / Changed). It replaced a search toggle portalled into the dock header
+ * and a footer of property counts. The same gutter as the section names
+ * below, so field and names share one left edge.
+ */
+/* One row: the search field takes the rest, the Show filter is a fixed
+   172px (three 86px-grid cells of the panel redesign, 2026-10-19). 12px
+   gutter, 10px below the strip, 6px between the two. */
+.propsToolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 172px;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: var(--space-2-5, 10px) var(--space-4) var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-panel);
+}
+
+/* The field takes the row at the panel row height so the two read as one
+   strip (the field's own `sm` is a dialog-row 28px), and types in the panel
+   `value` role's size like every other entry field in the panel. */
+.propsToolbar .propsSearch {
+  min-width: 0;
+  height: var(--control-height-row);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-value);
+}
+
+/* The Show filter as a segmented strip on the well: cells share the width,
+   hairlines between, the lit cell carries the selection tint. */
+.propsToolbar [role="radiogroup"] {
+  display: flex;
+  width: 100%;
+  height: var(--control-height-row);
+  padding: 0;
+  gap: 0;
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.propsToolbar [role="radiogroup"] button[role="radio"] {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-right: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text-tertiary);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+}
+
+.propsToolbar [role="radiogroup"] button[role="radio"]:last-child {
+  border-right: none;
+}
+
+/* Active = whiter, bolder text, never a blue bar or fill (owner 2026-10-21). */
+.propsToolbar [role="radiogroup"] button[role="radio"][data-checked] {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+  box-shadow: none;
+}
+
+.layerHeadBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-standard),
+    color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.layerHeadBtn:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+.layerHeadBtn:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/* No sub-tab strip any more (2026-09-15): the body is one list, see
+   PropertiesPanel's module note. */
+.inspectorBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* Its size is the flex column's, never its content's: a property value
+     refreshing during playback (10 Hz) re-lays out and repaints only this
+     panel. Without it each refresh relaid the page and cost a second display
+     frame (rAF p95 26.7 -> 13.6 ms with a keyed layer selected, U1). */
+  contain: strict;
+}
+
+.inspectorExtras {
+  padding: 0 var(--space-5) var(--space-5);
+}
+
+.inspectorExtras:empty {
+  display: none;
+  padding: 0;
+}
+
+/* Horizontal padding matches the accordion trigger's gutter below it, so the
+   search field and every section name share one left edge. */
+.searchRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-panel);
+  flex: none;
+}
+
+/* The field takes the row; the "what does this search look in" menu sits
+   beside it, at the same size as the filter buttons on the row below so the
+   two rows read as one control strip. */
+.searchRow > *:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Scene panel — compositions above layers (Assets stays media-only). */
+.sceneShell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/* In the Layers panel the search row is part of the section head: no rule
+   under it (the column head draws one), and its buttons share one size. */
+.sceneShell .searchRow {
+  gap: var(--space-1);
+  padding: 0 var(--space-2) var(--space-2) var(--space-4);
+  border-bottom: none;
+}
+
+.compSection {
+  flex: none;
+  border-bottom: 1px solid var(--color-divider);
+  background: var(--color-panel);
+}
+
+.compSectionHead,
+.layerSectionHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 30px;
+  padding: 0 var(--space-2) 0 var(--space-4);
+}
+
+.compSectionHead {
+  justify-content: space-between;
+}
+
+/* Sidebar section titles: the only uppercase text in the panel, so the two
+   sections read as the panel's structure rather than as more rows. */
+.compSectionLabel {
+  font-family: var(--panel-font-family);
+  font-size: var(--font-size-micro);
+  font-weight: var(--panel-weight-group);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+/* The Project panel's collapsible "Compositions" heading (`CompositionList`). */
+.compSectionToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.compSectionToggle:hover .compSectionLabel {
+  color: var(--color-text-primary);
+}
+
+.compSectionToggle:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.compEmpty {
+  padding: 4px var(--space-4) 10px;
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-tertiary);
+}
+
+.compList {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 var(--space-2);
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+/* Flat list rows: glyph, name, size · rate in muted figures. Delete lives in
+   the row's context menu, not on a hover button. */
+.compRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--control-height-md);
+  padding: 0 var(--space-4) 0 calc(var(--space-4) + 20px);
+  cursor: pointer;
+  color: var(--color-text-secondary);
+}
+
+.compRow:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+.compRowActive {
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  color: var(--color-text-primary);
+}
+
+.compRowActive:hover {
+  background: color-mix(in srgb, var(--color-primary) 22%, transparent);
+}
+
+.compGlyph {
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+
+.compRowActive .compGlyph {
+  color: var(--color-text-primary);
+}
+
+.compName {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+  /* The panel `label` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+}
+
+.compMeta {
+  flex: none;
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family-value);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  padding: var(--space-2) var(--space-2);
+  /* TreeView owns the scroll — overflow here would stretch the tree to full
+     content height and defeat row virtualization at 10k layers. */
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.empty {
+  padding: var(--space-8) var(--space-6);
+  text-align: center;
+  color: var(--color-text-tertiary);
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+}
+
+/* Explanatory copy inside an inspector section (e.g. what a null object is).
+   Replaces per-section inline styles that each picked their own colour. */
+.sectionNote {
+  margin: 0;
+  padding: var(--space-1) 0;
+  color: var(--color-text-tertiary);
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+}
+
+/* Footer of the Pre-composition section: child count + "Enter group". */
+.groupMeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.groupCount {
+  color: var(--color-text-tertiary);
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The rule between Layer Styles and the saved-preset shelf below it. Was an
+   inline `style={{ marginTop: 12, paddingTop: 12, borderTop: … }}` — the same
+   measurements, but written where no stylesheet could keep them in step with
+   the section spacing around them. */
+.stylePresetsRule {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.rowAction {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-xs);
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity var(--motion-duration-fast) var(--motion-ease-standard),
+    background-color var(--motion-duration-fast) var(--motion-ease-standard),
+    color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+[role='treeitem']:hover .rowAction {
+  opacity: 1;
+}
+
+/* An unset switch takes NO ROOM until the row is pointed at or focused. At
+   `opacity: 0` it was invisible but still 22px wide, and seven of them are
+   most of a 215px row — the layer name beside them rendered 0px wide. Set
+   switches (`data-on`) and Quality are state, not affordance, and stay put. */
+[role='treeitem']:not(:hover):not(:focus-within) .rowAction:not([data-on]):not([data-kind='quality']) {
+  width: 0;
+  overflow: hidden;
+  /* `gap` is the parent's; a zero-width child would still claim one. */
+  margin-inline-start: calc(-1 * var(--space-1));
+}
+
+.rowAction[data-on] {
+  opacity: 1;
+  color: var(--color-text-secondary);
+}
+
+/* A set lock is a warning the row is not editable here, so it gets the
+   primary text colour rather than the secondary the closed eye uses: the eye
+   says "not drawn", the lock says "your next drag will be refused". */
+.rowAction[data-kind='lock'][data-on] {
+  color: var(--color-text-primary);
+}
+
+/* A soloed layer is the one still rendering while everything else is muted —
+   the accent, as the timeline's solo switch already draws it. */
+.rowAction[data-kind='solo'][data-on] {
+  color: var(--color-accent);
+}
+
+/* Hidden layer: the title dims with the eye, so the state reads without
+   hovering the row. Wraps the label only — the kind glyph keeps its tint. */
+.hiddenRow {
+  opacity: 0.5;
+}
+
+/* The active camera's row (the "3D" view, U5): a small mark after the name
+   says which of several cameras the composition renders through. */
+.activeCameraRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.activeCameraBadge {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-value);
+  line-height: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.rowAction:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+/* The two switches AE draws as text rather than as a glyph ("fx", "T"). Sized
+   to the icon beside them so the switch column keeps one rhythm. */
+.switchGlyph {
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-semibold);
+  font-style: italic;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+/* A set switch reads as SET without hovering the row, the way the closed eye
+   and the lock already do. 3D and motion blur get the accent because they
+   change how the layer renders; the rest stay secondary so a row with four
+   switches armed is not four competing highlights. */
+.rowAction[data-kind='threeD'][data-on],
+.rowAction[data-kind='motionBlur'][data-on] {
+  color: var(--color-accent);
+}
+
+.rowAction[data-kind='adjustment'][data-on],
+.rowAction[data-kind='guide'][data-on],
+.rowAction[data-kind='collapse'][data-on],
+.rowAction[data-kind='frameBlend'][data-on],
+.rowAction[data-kind='shy'][data-on] {
+  color: var(--color-text-primary);
+}
+
+/* Quality cycles rather than toggling, so it is always drawn — the glyph IS
+   the state (/ Best, \ Draft, box Wireframe) and only the two non-default
+   positions are worth colouring. */
+.rowAction[data-kind='quality'] {
+  opacity: 1;
+}
+
+.rowAction[data-kind='quality'][data-on] {
+  color: var(--color-warning);
+}
+
+/* fx is ON by default, so the interesting state is OFF: the glyph is drawn
+   struck through rather than lit, because "effects are suppressed on this
+   layer" is the thing worth noticing. */
+.rowAction[data-kind='fxEnabled']:not([data-on]) .switchGlyph {
+  text-decoration: line-through;
+  color: var(--color-warning);
+}
+
+.rowAction[data-kind='fxEnabled']:not([data-on]) {
+  opacity: 1;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-5);
+  height: 24px;
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-tertiary);
+  border-top: 1px solid var(--color-divider);
+  background: var(--color-panel-header);
+  flex: none;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.xy {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+/* ── AssetsPanel Layout ─────────────────────────────────────────── */
+
+
+
+
+
+
+
+
+
+/**
+ * The per-asset row actions. Every colour here was a literal — `#888`, `#fff`,
+ * `#2988ff`, `#ff4d4d` and four `rgba()` tints of the last two — so these
+ * buttons alone kept a dark-mode palette in light mode: mid-grey glyphs going
+ * WHITE on hover against a light panel. Mapped onto the accent and danger
+ * tokens, which are the same colours in dark and correct in both.
+ */
+.actionButton {
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  transition: var(--motion-hover-transition);
+}
+
+.actionButton:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-3);
+  border-color: var(--color-border-strong);
+}
+
+.actionButtonAdd {
+  composes: actionButton;
+}
+.actionButtonAdd:hover {
+  color: var(--color-primary);
+  background: var(--color-primary-subtle);
+  border-color: color-mix(in srgb, var(--color-primary) 35%, transparent);
+}
+
+.actionButtonRemove {
+  composes: actionButton;
+  color: var(--color-danger);
+}
+.actionButtonRemove:hover {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 15%, transparent);
+  border-color: color-mix(in srgb, var(--color-danger) 35%, transparent);
+}
+
+.fileInput {
+  display: none;
+}
+
+/**
+ * Raw `#2988ff` / `#fff`, with `!important` on every line, was the one control
+ * in these panels painted outside the theme — it kept the same blue on the same
+ * white in light mode, where every other primary button flips. Same colour in
+ * dark; this is a de-hardcode, not a restyle.
+ */
+.importBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  border: 1px solid transparent;
+  /* The panel `button` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-button);
+  cursor: pointer;
+  transition: var(--motion-hover-transition);
+  white-space: nowrap;
+}
+.importBtn:hover {
+  background: var(--color-primary-hover);
+}
+
+/* ── Assets: folder toolbar / breadcrumb ─────────────────── */
+.assetTools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 6px;
+}
+
+.toolBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  /* The panel `button` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-button);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.1s, background 0.1s, border-color 0.1s;
+}
+.toolBtn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-3);
+  border-color: var(--color-primary);
+}
+.toolBtnPrimary {
+  composes: toolBtn;
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  border-color: transparent;
+}
+.toolBtnPrimary:hover {
+  background: var(--color-primary-hover);
+  color: var(--color-primary-foreground);
+  border-color: transparent;
+}
+
+/* Danger sibling of .toolBtn. Tinted rather than solid-filled: this button
+   appears next to Import and New, and a solid red block reads as the loudest
+   thing in the panel — which is the wrong emphasis for the action you least
+   want clicked by reflex. It commits to red on hover, once deliberately
+   approached. */
+.toolBtnDanger {
+  composes: toolBtn;
+  color: var(--color-danger);
+  border-color: color-mix(in srgb, var(--color-danger) 40%, transparent);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+}
+.toolBtnDanger:hover {
+  color: var(--color-primary-foreground);
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+/* Only rendered while a selection exists — see AssetsPanel. */
+.assetSelectionBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 4px 8px;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-primary) 7%, transparent);
+}
+
+.assetSelectionCount {
+  flex: 1;
+  min-width: 0;
+  /* The panel `label` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+
+/* Folder rows share the asset-row look but with a folder glyph + open affordance. */
+
+/* ── Libraries panel ─────────────────────────────────────── */
+/**
+ * Library tab strips — WRAPPING, not scrolling.
+ *
+ * Both strips use this: the seven library sections, and the category row inside
+ * each of them.
+ *
+ * They used to be a horizontal scroller with the scrollbar deliberately hidden.
+ * In a default 280px sidebar that is 656px of tabs in a 269px box — two and a
+ * half sections visible, four and a half unreachable, and NOTHING on screen to
+ * say they exist. Components, Shapes and Text were simply undiscoverable, and
+ * the strip looked like the panel had been cut off, because visually it had.
+ *
+ * Hiding a scrollbar is only safe where the content's overflow is obvious from
+ * its own shape (a row of thumbnails that visibly continues past the edge). A
+ * row of text tabs gives no such cue: it just ends.
+ *
+ * Wrapping needs no affordance because nothing is hidden. It costs one extra
+ * row at narrow widths and collapses back to a single row as soon as the
+ * sidebar is wide enough, which is the behaviour someone dragging the splitter
+ * expects to see.
+ */
+.libTabsWrap {
+  flex: none;
+  min-width: 0;
+  width: 100%;
+  border-bottom: 1px solid var(--color-divider);
+  background: var(--color-panel-header);
+  --strip-bg: var(--color-panel-header);
+}
+
+.libTabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  align-items: stretch;
+  gap: 2px;
+  height: 34px;
+  padding: 0 var(--space-2);
+  background: var(--color-panel-header);
+  flex: 1;
+  min-width: 0;
+}
+.libTabs::-webkit-scrollbar {
+  display: none;
+}
+
+/**
+ * Library tabs — underline, not folder tabs.
+ *
+ * Single-row horizontal scrolling tab bar with crisp icons and readable labels.
+ */
+.libTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  height: 34px;
+  padding: 0 8px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-tertiary);
+  /* The panel `tab` role (typography.css) — the library's sections are tabs. */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-tab);
+  cursor: pointer;
+  transition: color var(--motion-duration-fast) var(--motion-ease-standard),
+    border-color var(--motion-duration-fast) var(--motion-ease-standard);
+  user-select: none;
+  box-sizing: border-box;
+}
+.libTab:hover { color: var(--color-text-primary); }
+.libTab:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+/* Active = whiter, bolder text, never a blue bar or fill (owner 2026-10-21). */
+.libTabActive {
+  composes: libTab;
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* ── Library Category Strip & Filter Chips ────────────────────────── */
+
+.libCategoryStripWrap {
+  flex: none;
+  min-width: 0;
+  width: 100%;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-1);
+  --strip-bg: var(--color-surface-1);
+}
+
+.libCategoryStrip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  flex: 1;
+  min-width: 0;
+  background: var(--color-surface-1);
+}
+.libCategoryStrip::-webkit-scrollbar {
+  display: none;
+}
+
+.libCategoryChip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-full, 9999px);
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-0);
+  color: var(--color-text-secondary);
+  /* The panel `button` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-button);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: all var(--motion-duration-fast) var(--motion-ease-standard);
+  flex: 0 0 auto;
+}
+.libCategoryChip:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+  border-color: var(--color-border);
+}
+.libCategoryChipActive {
+  composes: libCategoryChip;
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+/* ── Components, Shapes, and Text helpers ─────────────────────────── */
+
+.componentsActionRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.componentsSaveRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.componentCardWrap {
+  position: relative;
+}
+
+.componentThumbImg {
+  width: 48px;
+  height: 32px;
+  object-fit: contain;
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-0);
+}
+
+.componentDeleteBtn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: var(--radius-full, 9999px);
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-0);
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  transition: all var(--motion-duration-fast) var(--motion-ease-standard);
+  opacity: 0;
+}
+.componentCardWrap:hover .componentDeleteBtn,
+.componentDeleteBtn:focus-visible {
+  opacity: 1;
+}
+.componentDeleteBtn:hover {
+  background: color-mix(in srgb, var(--color-danger) 15%, transparent);
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.shapeSvgIcon {
+  color: var(--color-text-secondary);
+  transition: color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+.libChip:hover .shapeSvgIcon {
+  color: var(--color-primary);
+}
+.libBody {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 8px;
+  min-height: 0;
+}
+
+/* One quiet line above a borrowed section — what a click here will act on
+   (the selected layer, the selected keyframes). */
+.libSectionNote {
+  padding: 0 var(--space-1) var(--space-2);
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-muted);
+}
+.libGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/**
+ * A library tile. The THUMBNAIL carries the box; the tile does not.
+ *
+ * Every tile used to be outlined, so a grid of twenty drew twenty rectangles
+ * around content that is itself rectangular — boxes inside boxes, which is what
+ * made this panel read as cluttered. Here the border lives on the thumb (where
+ * it frames a picture and earns its keep) and the tile itself is transparent
+ * until hovered.
+ */
+.libChip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 5px 4px 7px;
+  border-radius: var(--radius-md);
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background var(--motion-duration-fast) var(--motion-ease-standard),
+    color var(--motion-duration-fast) var(--motion-ease-standard),
+    border-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+.libChip:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+  border-color: var(--color-border-subtle);
+}
+.libChip:hover .libChipThumb {
+  border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+}
+.libChip:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+.libChipLabel {
+  /* 12px via the density preference; the 10px fallback here was below the
+     product's floor for text a user has to READ rather than recognise. */
+  font-size: var(--sidebar-item-font-size);
+  font-family: inherit;
+  text-align: center;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  width: 100%;
+  padding: 0 2px;
+}
+.libChipThumb {
+  width: 100%;
+  height: 46px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+  flex-shrink: 0;
+  transition: border-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+.libChipPro {
+  /* The panel `label` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  padding: 1px 4px;
+  border-radius: var(--radius-sm);
+  background: rgba(139, 92, 246, 0.2);
+  color: var(--color-ai-primary);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+.libList {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/**
+ * List rows in the Library, at the same 28px/12px as the effects and presets
+ * browsers and the layer tree. They were bordered boxes stacked with a 4px gap
+ * — a column of outlines, each one a rectangle drawn around a single line of
+ * text. Selection and hover are bands now, which is what every other list in
+ * the app does.
+ */
+.libTextItem,
+.libMotionItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  /* The panel `label` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  text-align: left;
+  transition: background var(--motion-duration-fast) var(--motion-ease-standard),
+    color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+.libTextItem {
+  justify-content: space-between;
+  color: var(--color-text-primary);
+}
+.libMotionItem {
+  color: var(--color-text-secondary);
+  /* The panel `label` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+}
+.libTextItem:hover {
+  background: var(--color-hover);
+}
+.libMotionItem:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+.libTextItem:focus-visible,
+.libMotionItem:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+.libTextMeta {
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-muted);
+  flex: none;
+}
+
+/* ── Motion Presets Visual Grid & Animations ────────────────────── */
+.presetGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.presetCard {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  background: transparent;
+  border: 1px solid var(--color-border-subtle);
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  width: 100%;
+  font-family: inherit;
+  transition: var(--motion-hover-transition);
+  text-align: left;
+  overflow: hidden;
+}
+
+.presetCard:hover {
+  background: var(--color-surface-3);
+  border-color: var(--color-primary);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.presetPreview {
+  width: 52px;
+  height: 52px;
+  background: var(--color-surface-0);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+  perspective: 200px;
+  border: 1px solid var(--color-border-subtle);
+  flex-shrink: 0;
+}
+
+.presetDot {
+  width: 14px;
+  height: 14px;
+  background: radial-gradient(circle at 30% 30%, #54a0ff, #0056b3);
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(41, 136, 255, 0.6);
+  position: relative;
+  z-index: 2;
+  transform-style: preserve-3d;
+}
+
+.presetInfo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.presetName {
+  /* The panel `label` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.presetDesc {
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-tertiary);
+  text-align: left;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Environments */
+.envFade, .envSpin, .envPulse, .envPop, .envSlide, .envVertical, .envShake, .envThreeD, .envDefault {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.envGrid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(rgba(41, 136, 255, 0.08) 1px, transparent 0),
+              linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+              linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+  background-size: 100% 100%, 8px 8px, 8px 8px;
+  opacity: 0.75;
+}
+
+.envOrbitRing {
+  width: 32px;
+  height: 32px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+  position: absolute;
+}
+
+.envPulseRing1, .envPulseRing2 {
+  position: absolute;
+  border: 1px solid rgba(41, 136, 255, 0.15);
+  border-radius: 50%;
+}
+.envPulseRing1 {
+  width: 22px;
+  height: 22px;
+  animation: pingRing 1.8s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+.envPulseRing2 {
+  width: 34px;
+  height: 34px;
+  animation: pingRing 1.8s cubic-bezier(0.2, 0.8, 0.2, 1) infinite 0.9s;
+}
+@keyframes pingRing {
+  0% { transform: scale(0.6); opacity: 0.8; }
+  100% { transform: scale(1.4); opacity: 0; }
+}
+
+.envSparkle {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: var(--color-amber-400);
+  border-radius: 50%;
+  box-shadow: 0 0 4px var(--color-amber-400);
+  animation: twinkle 1s ease infinite alternate;
+}
+@keyframes twinkle {
+  0% { opacity: 0.2; transform: scale(0.8); }
+  100% { opacity: 1; transform: scale(1.2); }
+}
+
+.envTrackLine {
+  width: 80%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12) 20%, rgba(255, 255, 255, 0.12) 80%, transparent);
+  position: absolute;
+}
+
+.envTrackLineVertical {
+  width: 1px;
+  height: 80%;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.12) 20%, rgba(255, 255, 255, 0.12) 80%, transparent);
+  position: absolute;
+}
+
+.envGroundLine {
+  width: 80%;
+  height: 2px;
+  background: var(--color-border);
+  position: absolute;
+  bottom: 12px;
+  border-radius: 1px;
+}
+
+.envBoundLeft, .envBoundRight {
+  position: absolute;
+  width: 4px;
+  height: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+.envBoundLeft {
+  left: 10px;
+  border-left: 1px solid rgba(255, 255, 255, 0.15);
+}
+.envBoundRight {
+  right: 10px;
+  border-right: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.envGrid3D {
+  position: absolute;
+  width: 120%;
+  height: 120%;
+  background: linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+              linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+  background-size: 8px 8px;
+  transform: rotateX(65deg);
+  transform-origin: center center;
+  opacity: 0.65;
+}
+
+.envDefault {
+  background: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0);
+  background-size: 6px 6px;
+}
+
+/* ── Keyframe Animations (Auto-playing Real-time) ── */
+
+.fade-in {
+  animation: fadeInAnim 1.2s ease infinite;
+}
+@keyframes fadeInAnim {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+.fade-out {
+  animation: fadeOutAnim 1.2s ease infinite;
+}
+@keyframes fadeOutAnim {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.pop-in {
+  animation: popInAnim 1.2s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+@keyframes popInAnim {
+  0% { transform: scale(0); opacity: 0; }
+  25% { transform: scale(0); opacity: 0; }
+  75% { transform: scale(1.2); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.spin {
+  animation: spinAnim 1.2s ease-in-out infinite;
+}
+@keyframes spinAnim {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.pulse {
+  animation: pulseAnim 1s ease-in-out infinite;
+}
+@keyframes pulseAnim {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.4); }
+}
+
+.bounce-in {
+  animation: bounceInAnim 1.4s ease infinite;
+}
+@keyframes bounceInAnim {
+  0% { transform: scale(0.3) translateY(0); opacity: 0; }
+  25% { transform: scale(1.15) translateY(-10px); opacity: 1; }
+  45% { transform: scale(0.9) translateY(0); }
+  65% { transform: scale(1.04) translateY(-3px); }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.slide-in-left {
+  animation: slideLeftAnim 1.2s ease infinite;
+}
+@keyframes slideLeftAnim {
+  0% { transform: translateX(-24px); opacity: 0; }
+  50% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+
+.slide-in-right {
+  animation: slideRightAnim 1.2s ease infinite;
+}
+@keyframes slideRightAnim {
+  0% { transform: translateX(24px); opacity: 0; }
+  50% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+
+.rise-up {
+  animation: riseUpAnim 1.2s ease infinite;
+}
+@keyframes riseUpAnim {
+  0% { transform: translateY(20px); opacity: 0; }
+  50% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+.drop-in {
+  animation: dropInAnim 1.2s ease infinite;
+}
+@keyframes dropInAnim {
+  0% { transform: translateY(-20px); opacity: 0; }
+  45% { transform: translateY(0); opacity: 1; }
+  65% { transform: translateY(-6px); }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+.shake {
+  animation: shakeAnim 0.7s ease infinite;
+}
+@keyframes shakeAnim {
+  0%, 100% { transform: translateX(0); }
+  15%, 55%, 85% { transform: translateX(-5px); }
+  35%, 75% { transform: translateX(5px); }
+}
+
+.flip-in-3d {
+  animation: flipIn3DAnim 1.2s ease infinite;
+}
+@keyframes flipIn3DAnim {
+  0% { transform: rotateY(-90deg); opacity: 0; }
+  50% { transform: rotateY(0deg); opacity: 1; }
+  100% { transform: rotateY(0deg); opacity: 1; }
+}
+
+.card-flip-3d {
+  animation: cardFlipAnim 1.4s ease-in-out infinite;
+}
+@keyframes cardFlipAnim {
+  0% { transform: rotateY(0deg); }
+  100% { transform: rotateY(180deg); }
+}
+
+.swing-in-3d {
+  animation: swingInAnim 1.2s ease infinite;
+}
+@keyframes swingInAnim {
+  0% { transform: rotateX(-80deg); opacity: 0; }
+  50% { transform: rotateX(15deg); opacity: 1; }
+  100% { transform: rotateX(0deg); opacity: 1; }
+}
+
+.depth-push-in {
+  animation: depthPushAnim 1.2s ease infinite;
+}
+@keyframes depthPushAnim {
+  0% { transform: translateZ(-60px); opacity: 0; }
+  50% { transform: translateZ(0); opacity: 1; }
+  100% { transform: translateZ(0); opacity: 1; }
+}
+
+.orbit-tilt-3d {
+  animation: orbitTiltAnim 1.6s ease-in-out infinite;
+}
+@keyframes orbitTiltAnim {
+  0%, 100% { transform: rotateX(0deg) rotateY(0deg); }
+  33% { transform: rotateX(20deg) rotateY(10deg); }
+  66% { transform: rotateX(-10deg) rotateY(-20deg); }
+}
+
+/*
+ * Plugin markers in the layer tree.
+ *
+ * A generated child is about to be overwritten by its plugin — or, once the
+ * user edits it, deliberately not. A user who cannot tell a managed layer from
+ * their own will edit one and be surprised either way, which is the whole
+ * reason the ownership mark is stored in the document rather than inferred.
+ */
+.pluginManagedRow,
+.pluginInertRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Dimmed, not hidden: it is still the user's layer, it is just not theirs to
+   author while the plugin manages it. */
+.pluginManagedRow { color: var(--color-text-secondary); }
+.pluginManagedRow svg { color: var(--color-text-tertiary); flex: 0 0 auto; }
+
+/* The layer renders and is selectable; the one thing it will not do is respond
+   to its own properties. Worth a warning colour rather than a neutral one. */
+.pluginInertRow svg { color: var(--color-warning); flex: 0 0 auto; }
+
+/* ── Assets: an Explorer-style tree ─────────────────────────────────
+ *
+ * This replaced a list of thumbnail CARDS. Three things drove it, and all
+ * three came from the same place — a media library is a FILE list, and the
+ * card layout was answering a question nobody asks of one:
+ *
+ *  • Thumbnails told you least about the files that look alike, which in a
+ *    real project is most of them. A type glyph plus a Type column says what
+ *    the row IS, which is what you scan for, and costs no decode.
+ *  • The bordered tile around each icon made every line read as a card in a
+ *    list of cards. A file row is a line of text with an icon on it.
+ *  • Two action buttons per row — one destructive — sat beside the row you
+ *    click to select, and ate the width Type and Size now use. Both moved to
+ *    the right-click menu.
+ */
+
+.assetHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 5px 10px 5px 8px;
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+  /* The panel `label` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  color: var(--color-text-tertiary);
+  user-select: none;
+  flex: 0 0 auto;
+}
+
+.assetHeadName { flex: 1 1 auto; min-width: 0; }
+/* Same widths as the row cells below, so the headings sit over their column. */
+.assetHeadType { flex: 0 0 44px; }
+.assetHeadSize { flex: 0 0 70px; text-align: right; }
+
+.assetTree {
+  display: flex;
+  flex-direction: column;
+}
+
+/*
+ * One line per item. 22px so a folder and a file are the same height and the
+ * indent reads as structure rather than as items of different importance.
+ */
+.assetRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 26px;
+  padding-right: 10px;
+  /* The panel `label` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  color: var(--color-text-secondary);
+  cursor: default;
+  user-select: none;
+  border-radius: var(--radius-sm);
+}
+
+.assetRow:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+.assetRowActive {
+  background: var(--color-surface-2);
+  color: var(--color-text-primary);
+}
+
+/* Selected: a lighter grey row (see Timeline.module.css `.trackHeaderSelected`). */
+.assetRowSelected,
+.assetRowSelected:hover {
+  background: color-mix(in srgb, var(--color-text-primary) 16%, transparent);
+  color: var(--color-text-primary);
+}
+
+/* Drop target while dragging an asset onto a folder. */
+.assetRow.dropActive {
+  background: var(--color-primary-subtle);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+/* The disclosure triangle. Files get the same 11px of space from their row's
+   padding, so names line up whether or not a row can expand. */
+.assetTwisty {
+  flex: 0 0 auto;
+  color: var(--color-text-tertiary);
+}
+
+/*
+ * File-type COLOURS, the way a real file manager tints them.
+ *
+ * A monochrome list makes you read every filename to find the one video in it;
+ * colour lets the eye jump straight to a kind. That only works if each kind
+ * owns a hue, so these are literal values rather than the chrome tokens — the
+ * palette is semantic (this is what "video" looks like), not thematic, and
+ * pointing them all at --color-primary would defeat the whole point.
+ *
+ * Chosen to stay legible on both themes: mid-tone and saturated enough to read
+ * on the dark pasteboard, dark enough not to glare on the light one.
+ */
+.assetGlyph {
+  flex: 0 0 auto;
+}
+
+/* Real Manila Folder Amber — authentic warm golden directory color */
+.assetGlyphFolder {
+  flex: 0 0 auto;
+  color: var(--color-amber-500);
+}
+
+/* Media & file type colours — the `--color-filetype-*` families from
+   `tokens/domain.css`. Seven hues, not thirteen: PSD, RAW, SVG and GIF are
+   all IMAGES to the eye scanning a bin, and pro video is video. The theme
+   layer darkens each one a step on light grounds, which thirteen literal
+   hexes could never do. */
+.assetGlyphImage,
+.assetGlyphSvg,
+.assetGlyphPsd,
+.assetGlyphRaw,
+.assetGlyphGif { color: var(--color-filetype-image); }
+.assetGlyphVideo,
+.assetGlyphVideoPro { color: var(--color-filetype-video); }
+.assetGlyphAudio { color: var(--color-filetype-audio); }
+.assetGlyphCode { color: var(--color-filetype-data); }
+.assetGlyphFont { color: var(--color-filetype-font); }
+.assetGlyph3D { color: var(--color-filetype-other); }
+.assetGlyphComp { color: var(--color-filetype-comp); }
+.assetGlyphFile { color: var(--color-filetype-other); }
+
+/* NAME has priority. It used to be the only cell allowed to shrink, beside
+   130px of fixed Type and Size — so at the sidebar's default ~215px every
+   name was cut to a letter ("c…", "i…") while "Image" and "1.2 MB" were shown
+   in full. The name keeps a floor; the container queries below drop Type (and
+   the tag chips) first, then Size. The row's tooltip carries the full name. */
+.assetRowName {
+  flex: 1 1 auto;
+  min-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assetRowType {
+  flex: 0 0 44px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+
+.assetRowSize {
+  flex: 0 0 70px;
+  text-align: right;
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.assetRename {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 20px;
+  padding: 0 4px;
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  /* The panel `value` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-value);
+  outline: none;
+}
+
+.assetBulkBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-1);
+  flex: 0 0 auto;
+}
+
+.assetBulkCount {
+  flex: 1 1 auto;
+  /* The panel `label` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  color: var(--color-text-secondary);
+}
+
+/* ── Library browsing chrome ─────────────────────────────────────────
+   Search, the favourites filter, per-card stars and the empty state — shared
+   by every section of the Library tab so the four of them browse the same way
+   instead of each growing its own category strip. */
+
+.libSearchRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--color-panel);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+/* The star is a control INSIDE a card that is itself a button. It has to stay
+   hit-testable without inheriting the card's padding or stretching its row. */
+.libStar,
+.libStarFilter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-standard),
+    color var(--motion-duration-fast) var(--motion-ease-standard),
+    background var(--motion-duration-fast) var(--motion-ease-standard),
+    border-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+/* The filter lives in the toolbar, not on a card — always visible. */
+.libStarFilter {
+  opacity: 1;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-1);
+}
+
+.libStarOn {
+  composes: libStar;
+  opacity: 1;
+  color: var(--color-accent);
+}
+
+.libStarFilterOn {
+  composes: libStarFilter;
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 15%, var(--color-surface-1));
+  border-color: var(--color-accent);
+}
+
+/* An unstarred star stays hidden until the row is hovered or the button itself
+   is keyboard-focused — otherwise every row in the list carries a permanent
+   grey star, which reads as "already starred" and adds a column of noise. */
+.libMotionItem:hover .libStar,
+.libChip:hover .libStar,
+.libStar:focus-visible {
+  opacity: 1;
+}
+
+.libStar:hover,
+.libStarFilter:hover {
+  color: var(--color-text-primary);
+  background: var(--color-hover);
+}
+
+.libStar:focus-visible,
+.libStarFilter:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+
+/* Grid tiles have no row to sit in, so their star overlays the thumbnail. */
+.libChipStar {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: flex;
+}
+
+.libEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--color-text-muted);
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+}
+
+/* ── Assets: footage readout ─────────────────────────────────────────
+   Pinned under the list or as a header card: name on the left, facts on the right.
+   Same tokens as the rows above it so it reads as part of the panel. */
+.assetMetaFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-1);
+  min-width: 0;
+}
+
+.assetMetaName {
+  /* The panel `label` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.assetMetaFacts {
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ── Assets: AE Top Footage Header Card ────────────────────────────── */
+.assetHeaderCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--color-surface-1);
+  border-bottom: 1px solid var(--color-border);
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+.assetHeaderThumb {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.assetHeaderThumbImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.assetHeaderDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.assetHeaderName {
+  /* The panel `label` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.assetHeaderFacts {
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Assets: Outer Panel Root Container ────────────────────────────── */
+.assetPanelRoot {
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.assetPanelRoot > div {
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Assets: Container Shell ───────────────────────────────────────── */
+.assetShell {
+  /* The columns fold on the PANEL's width (`@container assets` below), which the
+     window's width says nothing about — one container, so the headings and the
+     rows fold at the same width. */
+  container: assets / inline-size;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ── Assets: Bottom Section (Details + Action Dock fixed at bottom) ── */
+.assetBottomSection {
+  flex: 0 0 auto;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-1);
+  z-index: 2;
+  position: relative;
+  max-height: 48%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.assetBottomSection .assetDrawer {
+  border-top: none;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.assetBottomSection .assetDrawerBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
+}
+
+/* ── Assets: Bottom Action Dock ────────────────────────────────── */
+.assetBottomDock {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 0 var(--space-2);
+  height: 32px;
+  border-top: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-1);
+  flex: 0 0 auto;
+  box-sizing: border-box;
+}
+
+.dockBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-standard),
+              color var(--motion-duration-fast) var(--motion-ease-standard),
+              border-color var(--motion-duration-fast) var(--motion-ease-standard),
+              transform 100ms ease;
+  flex: 0 0 auto;
+}
+
+.dockBtn:hover:not(:disabled) {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+  border-color: var(--color-border-subtle);
+}
+
+.dockBtn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.dockBtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.dockBtnDropActive {
+  background: var(--color-primary-subtle);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.dockBtnEnd {
+  margin-left: auto;
+}
+
+/* ── Assets: bin / browse tabs, search bar, toolbar ───── */
+.assetSearchRow {
+  display: flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-panel);
+  border-bottom: 1px solid var(--color-border-subtle);
+  flex: 0 0 auto;
+}
+
+.assetToolbarRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-1);
+  flex: 0 0 auto;
+  min-width: 0;
+  height: 36px;
+  box-sizing: border-box;
+}
+
+.assetToolbarGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.assetToolbarBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+}
+
+.assetToolbarBtn:hover:not(:disabled) {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+  border-color: var(--color-border-strong);
+}
+
+/* The list / grid toggle: the Sort button's edge and height, not Segmented's
+   bevelled well (it sat 2px lower and darker than its neighbours). */
+.assetViewSeg.assetViewSeg {
+  height: 24px;
+  padding: 1px;
+  gap: 1px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+  box-shadow: none;
+  box-sizing: border-box;
+}
+
+.assetViewSeg.assetViewSeg button[role="radio"] {
+  height: 100%;
+  width: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+
+.assetViewSeg.assetViewSeg button[role="radio"][data-checked] {
+  background: var(--color-surface-3);
+  border: none;
+  box-shadow: none;
+}
+
+.assetToolbarBtn:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.assetTopRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.assetTopRow > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.assetFilterRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border-subtle);
+  flex: 0 0 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
+.assetFilterRow::-webkit-scrollbar {
+  display: none;
+}
+
+.assetFilterLabelBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-0);
+  color: var(--color-text-secondary);
+  /* The panel `button` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-button);
+  cursor: pointer;
+  transition: background-color 0.1s, color 0.1s, border-color 0.1s;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.assetFilterLabelBtn:hover {
+  background: var(--color-surface-0);
+  color: var(--color-text-primary);
+  border-color: var(--color-border-strong);
+}
+
+.assetFilterLabelBtn[aria-pressed='true'] {
+  background: var(--color-primary-subtle);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.assetFilterLabelBtn:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/* The column headings are BUTTONS now: click sorts, click again flips. */
+.assetHeadBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assetHeadBtn:hover { color: var(--color-text-primary); }
+.assetHeadBtn:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+.assetHeadBtnActive { color: var(--color-text-primary); }
+.assetHeadDate { flex: 0 0 64px; }
+.assetHeadUsed { flex: 0 0 34px; text-align: right; }
+.assetRowDate {
+  flex: 0 0 64px;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.assetRowUsed {
+  flex: 0 0 34px;
+  text-align: right;
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Assets: thumbnails ─────────────────────────────────────────────── */
+/* A 16:9 well. The list row has a 32x18 one; the grid card fills its width. */
+.assetThumb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--color-surface-2);
+  border-radius: var(--radius-sm);
+  flex: 0 0 auto;
+}
+
+.assetThumbRow {
+  width: 32px;
+  height: 18px;
+}
+
+.assetThumbImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* The scrub video sits over the poster and only shows while hovered. */
+.assetThumbVideo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.assetThumbVideoOn { opacity: 1; }
+
+.assetDurationBadge {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  padding: 0 3px;
+  border-radius: var(--radius-sm);
+  background: var(--color-overlay-scrim);
+  color: var(--color-text-inverse);
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.assetScrubBar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--color-primary);
+  pointer-events: none;
+}
+
+/* ── Assets: grid view ──────────────────────────────────────────────── */
+.assetGridRow {
+  display: grid;
+  grid-template-columns: repeat(var(--asset-grid-cols, 2), minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: 3px var(--space-2);
+  height: 100%;
+  box-sizing: border-box;
+  align-items: stretch;
+}
+
+/* Inside an expanded folder: consistent column sizing with a subtle guide line */
+.assetGridRowFolder {
+  padding-left: calc(var(--space-2) + 12px);
+  position: relative;
+}
+
+.assetGridRowFolder::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--color-border);
+  border-radius: 1px;
+}
+
+.assetCard {
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-1);
+  min-width: 0;
+  cursor: pointer;
+  user-select: none;
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-standard),
+    border-color var(--motion-duration-fast) var(--motion-ease-standard),
+    box-shadow var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.assetCard:hover {
+  background: var(--color-surface-2);
+  border-color: var(--color-border-strong);
+}
+
+.assetCardSelected,
+.assetCardSelected:hover {
+  background: color-mix(in srgb, var(--color-text-primary) 16%, transparent);
+  border-color: var(--color-text-tertiary);
+  box-shadow: none;
+}
+
+.assetCardThumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--color-surface-2);
+  flex-shrink: 0;
+}
+
+.assetCardName {
+  margin-top: 4px;
+  height: 16px;
+  line-height: 16px;
+  /* The panel `label` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.assetCardMeta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  height: 14px;
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.assetCardMeta > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Assets: grid folder header & container ────────────────────────── */
+.assetGridFolder {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 30px;
+  margin: 2px var(--space-2);
+  padding: 0 var(--space-2);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  /* The panel `label` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-standard),
+    border-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.assetGridFolder:hover {
+  background: var(--color-surface-3);
+  border-color: var(--color-border);
+}
+
+.assetGridFolderActive {
+  border-color: var(--color-primary);
+  background: var(--color-primary-subtle);
+}
+
+.assetGridFolder.dropActive {
+  border-color: var(--color-primary);
+  background: var(--color-primary-subtle);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+.assetGridFolderBadge {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-1);
+  color: var(--color-text-tertiary);
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+
+/* ── Assets: grid empty folder drop target ─────────────────────────── */
+.assetGridEmptyFolder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 34px;
+  margin: 2px var(--space-2) 4px calc(var(--space-2) + 12px);
+  padding: 0 var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+  color: var(--color-text-tertiary);
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  box-sizing: border-box;
+  user-select: none;
+  cursor: default;
+  transition:
+    border-color var(--motion-duration-fast) var(--motion-ease-standard),
+    background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.assetGridEmptyFolder.dropActive {
+  border-color: var(--color-primary);
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+}
+
+/* ── Assets: grid section header (e.g. Root Media when folders exist) ── */
+.assetGridSectionHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 24px;
+  margin: 4px var(--space-2) 2px;
+  padding: 0 var(--space-2);
+  color: var(--color-text-tertiary);
+  /* The panel `subgroup` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-subgroup);
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.assetGridSectionHeaderLine {
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--color-border-subtle);
+}
+
+/* A colour label reads as a stripe on the card edge and a dot on the list
+   row, the way Finder tags a file. The colour is data (what the user picked),
+   so it is the one inline style these rules allow. */
+.assetLabelDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.assetCardStripe {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 2px;
+}
+
+.assetRowTags {
+  display: inline-flex;
+  gap: 3px;
+  flex: 0 0 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* ── Assets: metadata drawer ───────────────────────────────────────── */
+.assetDrawer {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-1);
+  display: flex;
+  flex-direction: column;
+  max-height: 46%;
+  min-height: 0;
+}
+
+/* The details strip at the TOP of the Project panel: the rule moves under it. */
+.assetTopInfo {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  max-height: 40%;
+  min-height: 0;
+}
+
+/* Open, the details area keeps ONE height whether a file is selected or not
+   (its facts scroll inside it). It used to grow when a file was selected, which
+   pushed the list down under the pointer — so the second click of a
+   double-click landed on a different row and the file never opened. */
+.assetTopInfo:has(> .assetDrawer > .assetDrawerHead[aria-expanded="true"]) {
+  height: 96px;
+}
+
+.assetTopInfo .assetDrawerBody,
+.assetTopInfo .assetDrawerEmpty {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.assetTopInfo .assetDrawer {
+  border-top: none;
+  border-bottom: 1px solid var(--color-border);
+  max-height: none;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+/* The picture, left of the facts: a fixed tile, the image fitted inside it. */
+.assetDrawerThumb {
+  flex: 0 0 auto;
+  width: 96px;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+  color: var(--color-text-tertiary);
+  overflow: hidden;
+}
+
+.assetDrawerThumb > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* Two or three short lines, no labels: what it is, its time, where it is used. */
+.assetDrawerFacts {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.assetDrawerFacts > span,
+.assetDrawerUsed > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assetDrawerUnused {
+  color: var(--color-text-tertiary);
+}
+
+/* "Used by N layers": a quiet link that selects those layers. */
+.assetDrawerUsed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.assetDrawerUsed:hover > span { text-decoration: underline; }
+.assetDrawerUsed:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/* A button: click collapses the drawer. Reset so it reads as a strip. */
+.assetDrawerHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 6px var(--space-2) 4px 8px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  /* The panel `subgroup` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-subgroup);
+  text-align: left;
+  color: var(--color-text-primary);
+  user-select: none;
+  cursor: pointer;
+}
+
+.assetDrawerHead > svg { color: var(--color-text-tertiary); flex: 0 0 auto; }
+.assetDrawerHead:hover > svg { color: var(--color-text-secondary); }
+.assetDrawerHead:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+
+/* The virtual list's box: measured, so the list can be given a pixel
+   height (a percentage of a flex item is not reliably definite). */
+.assetListHost {
+  container-type: inline-size;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  outline: none;
+  overflow: hidden;
+}
+
+.assetListHost:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+
+/* The row keyboard traversal is on — distinct from selected, which it
+   usually also is, so a Shift-range still shows where the cursor sits. */
+.assetRow[data-focused],
+.assetCard[data-focused] {
+  box-shadow: inset 0 0 0 1px var(--color-focus-ring);
+}
+
+.assetDrawerHead > span:not(.assetLabelDot) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assetDrawerBody {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 0;
+  overflow: hidden;
+  padding: 2px var(--space-2) var(--space-2) 8px;
+}
+
+.assetDrawerEmpty {
+  padding: var(--space-1) var(--space-2) var(--space-2) 8px;
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-tertiary);
+}
+
+/* ── Assets: media browser (Browse tab) ───────────────────────────── */
+.mediaBrowserRoot {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.mediaBrowserBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.mediaBrowserPath {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-tertiary);
+  /* The panel `label` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  color: var(--color-text-secondary);
+}
+
+.mediaBrowserEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-tertiary);
+}
+
+.mediaRowLoading {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+/* An added folder that could not be read (moved, renamed, drive unplugged). */
+.mediaRowMissing {
+  color: var(--color-warning);
+}
+
+/* A file the project already holds: placing it reuses that item. */
+.mediaRowInProject {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-success);
+}
+
+/* The added folders: the top level of the tree. */
+.mediaRootRow .assetRowName {
+  font-weight: 600;
+}
+
+.mediaBrowserRecent {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  width: 100%;
+  max-width: 360px;
+  text-align: left;
+}
+
+.mediaBrowserRecentTitle {
+  padding: 0 var(--space-1) var(--space-1);
+  color: var(--color-text-tertiary);
+}
+
+.mediaBrowserRecentRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 2px var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mediaBrowserRecentRow > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mediaBrowserRecentRow:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+/* ── Layers panel: label swatch + filter bar ───────────────────────── */
+.labelSwatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: var(--space-2);
+  vertical-align: baseline;
+  flex: none;
+}
+
+/* ── Layers panel (owner redesign 2026-10-14) ──────────────────────────
+   One button size for every control in a row (IconButton `sm`), glyphs
+   centred; the filter state is spelled as chips, not as lit icons. */
+/* The search field at the buttons' height, so the row is one strip. */
+.sceneSearch {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--control-height-sm);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+}
+
+/* The Filter button carries a dot when a filter is on. */
+.sceneFilterTrigger {
+  position: relative;
+}
+
+/* "Something is filtered" — visible even when the chips are scrolled away. */
+.sceneToolDot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.sceneChips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-3) var(--space-2);
+  flex: none;
+}
+
+.sceneChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  height: var(--control-height-xs);
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-label);
+  cursor: pointer;
+}
+.sceneChip:hover { color: var(--color-text-primary); border-color: var(--color-text-tertiary); }
+.sceneChipText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sceneChipClear {
+  height: var(--control-height-xs);
+  padding: 0 var(--space-2);
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  cursor: pointer;
+}
+.sceneChipClear:hover { color: var(--color-text-primary); }
+
+/* AE's A/V switch columns: a fixed gutter at the left of every row, and the
+   same four cells as a column head above them. */
+.avGutter {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding-left: var(--space-1);
+  flex: none;
+}
+
+.avCell,
+.avHead {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 100%;
+  min-height: 20px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  flex: none;
+}
+
+.avHead { color: var(--color-text-muted); }
+
+button.avCell { cursor: pointer; }
+button.avCell:hover { color: var(--color-text-primary); background: var(--color-hover); }
+button.avCell:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+
+/* The eye is always drawn. Solo and lock are state: drawn when set, a faint
+   affordance on the row under the pointer, and otherwise an empty cell that
+   still holds the column. */
+button.avCell[data-kind='solo']:not([data-on]),
+button.avCell[data-kind='lock']:not([data-on]) {
+  opacity: 0;
+}
+[role='treeitem']:hover button.avCell[data-kind='solo']:not([data-on]),
+[role='treeitem']:hover button.avCell[data-kind='lock']:not([data-on]),
+button.avCell:focus-visible {
+  opacity: 0.5;
+}
+button.avCell[data-kind='visible'][data-on] { color: var(--color-text-muted); }
+button.avCell[data-kind='audio'][data-on] { color: var(--color-text-muted); }
+button.avCell[data-kind='solo'][data-on] { color: var(--color-accent); }
+button.avCell[data-kind='lock'][data-on] { color: var(--color-text-primary); }
+
+.layerColumns {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  border-top: 1px solid var(--color-divider);
+  border-bottom: 1px solid var(--color-divider);
+  flex: none;
+}
+
+.layerColumnName {
+  padding-left: var(--space-3);
+  color: var(--color-text-muted);
+  font-family: var(--panel-font-family);
+  font-size: var(--font-size-micro);
+  font-weight: var(--panel-weight-group);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sceneBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  /* TreeView owns the scroll — overflow here would stretch the tree to full
+     content height and defeat row virtualization at 10k layers. */
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.sceneFooter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border-top: 1px solid var(--color-divider);
+  /* The panel `help` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+/* Label swatches inside the filter menu. */
+.filterSwatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-1) var(--space-4) var(--space-2);
+}
+
+.filterSwatch {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+.filterSwatch[aria-pressed='true'] {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 1px;
+}
+
+.filterSwatchNone {
+  height: 18px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  cursor: pointer;
+}
+.filterSwatchNone[aria-pressed='true'] {
+  border-color: var(--color-text-primary);
+  color: var(--color-text-primary);
+}
+
+/* ── Assets: list columns at narrow panel widths ───────────────────────
+   Least useful first. Type repeats what the row's glyph colour already says;
+   Size goes only when the panel is about as narrow as it can be dragged.
+   Heading and cell fold at the same width so a heading never sits over
+   nothing. Sorting by a folded column stays available from the sort menu. */
+@container assets (max-width: 260px) {
+  .assetHeadType,
+  .assetRowType,
+  .assetRowTags {
+    display: none;
+  }
+}
+
+@container assets (max-width: 190px) {
+  .assetHeadSize,
+  .assetRowSize {
+    display: none;
+  }
+}
+
+/* Library ▸ Transitions: the two groups, named by how they are added. */
+.libSectionTitle {
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  /* The panel `subgroup` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-subgroup);
+  color: var(--color-text-secondary);
+}
+
+.libCutRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: 0 var(--space-3) var(--space-2);
+}
+
+.libCutItem {
+  height: var(--control-height-md);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-1);
+  color: var(--color-text-primary);
+  font: inherit;
+  /* The panel `label` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  text-align: left;
+  cursor: grab;
+}
+
+.libCutItem:hover {
+  border-color: var(--color-text-tertiary);
+}
+
+.libCutItem:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}

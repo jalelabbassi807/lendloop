@@ -1,0 +1,22 @@
+/*
+ * The Guides group of the transport bar (`ViewportTools.tsx`): the Smart
+ * Guides toggle, and the motion-path toggle while a layer with a path is
+ * selected.
+ *
+ * The button itself is the bar's one button (`viewportToolButton.module.css`
+ * — `.tool`, `.group`, `.divider`); what used to be here — a pill of its own
+ * with a border, a radius, a shadow and a backdrop blur, then a 28px header
+ * button, a select, two badges and a REC label — belonged to the floating
+ * strip this was and to tools that have since moved to their AE homes
+ * (2026-10-07). This wrapper is all that is left: shrink-wrapped and
+ * `nowrap`, because the bar sheds other groups rather than reflowing when
+ * the toggle appears.
+ */
+.tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  user-select: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+}

@@ -1,0 +1,589 @@
+/**
+ * Export composition dialog.
+ *
+ * Two columns: the preview is the decision surface, settings are a form.
+ * The footer (filename + actions) stays pinned so Export never scrolls away.
+ */
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: calc(100vh - 160px);
+  margin: calc(var(--space-5) * -1);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 1fr);
+  gap: var(--space-5);
+  align-items: stretch;
+  padding: var(--space-5);
+  flex: 1;
+  min-height: 0;
+  height: 480px;
+  overflow: hidden;
+}
+
+.previewCol,
+.settingsCol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.settingsCol {
+  gap: var(--space-3);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: var(--space-2);
+}
+
+.settingsCol::-webkit-scrollbar,
+.previewCol::-webkit-scrollbar {
+  width: 6px;
+}
+
+.settingsCol::-webkit-scrollbar-track,
+.previewCol::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.settingsCol::-webkit-scrollbar-thumb,
+.previewCol::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: var(--radius-full);
+}
+
+.settingsCol::-webkit-scrollbar-thumb:hover,
+.previewCol::-webkit-scrollbar-thumb:hover {
+  background: var(--color-border-strong);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stats dt {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+.stats dd {
+  margin: 0;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dataPreview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 220px;
+  padding: var(--space-6);
+  text-align: center;
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-tertiary);
+}
+
+.dataPreviewTitle {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.dataPreviewHint {
+  margin: 0;
+  max-width: 28ch;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  line-height: var(--line-height-normal);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.label {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+.categoryTabs {
+  display: flex;
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  gap: 2px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.categoryTab {
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--control-height-row);
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  transition: all var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.categoryTab:hover:not(:disabled) {
+  background: var(--color-surface-2);
+  color: var(--color-text-primary);
+}
+
+.categoryTabOn {
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.formatGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.formatCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  text-align: left;
+  transition: all var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.formatCard:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-2);
+  color: var(--color-text-primary);
+}
+
+.formatCard:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+.formatCard:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.formatCardOn {
+  background: var(--color-surface-2);
+  border-color: var(--color-primary);
+  color: var(--color-text-primary);
+}
+
+.formatName {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  line-height: var(--line-height-tight);
+}
+
+.formatExt {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.formatCardOn .formatExt {
+  color: var(--color-primary);
+  font-weight: 500;
+}
+
+.formatHint,
+.fieldNote,
+.audioNote {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  line-height: var(--line-height-normal);
+  flex-shrink: 0;
+}
+
+.hdrNote {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-normal);
+  flex-shrink: 0;
+}
+
+.hdrNoteOk {
+  border-color: color-mix(in srgb, var(--color-success) 45%, var(--color-border));
+}
+
+.hdrNoteWarn {
+  border-color: color-mix(in srgb, var(--color-warning) 50%, var(--color-border));
+  color: var(--color-text-primary);
+}
+
+.seg {
+  display: flex;
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.segChip {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-height-row);
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.segChip:hover:not(:disabled) {
+  color: var(--color-text-primary);
+  background: var(--color-surface-2);
+}
+
+.segChip:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+.segChip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.segChipOn {
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.switchRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+
+.switchCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.switchTitle {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.switchHint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  line-height: var(--line-height-normal);
+}
+
+.progressRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-5) var(--space-3);
+  flex-shrink: 0;
+}
+
+.progressWrap {
+  position: relative;
+  flex: 1;
+  height: var(--control-height-row);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-1);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+}
+
+.progressBar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--color-primary);
+}
+
+.progressText {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  mix-blend-mode: difference;
+}
+
+
+.fileMeta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-text-secondary);
+}
+
+.fileName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+
+@media (max-width: 720px) {
+  .layout {
+    grid-template-columns: 1fr;
+    height: auto;
+    max-height: none;
+  }
+
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .formatCard {
+    transition: none;
+  }
+}
+
+/* ── Panel host ─────────────────────────────────────────────────────
+   The same form in a dock slot: the preview sits ABOVE the settings, and
+   the shell is the panel's scroll area rather than a dialog body. */
+.shellPanel {
+  height: auto;
+  min-height: 0;
+  margin: 0;
+}
+
+.layoutStacked {
+  grid-template-columns: 1fr;
+  height: auto;
+  max-height: none;
+  padding: var(--space-4) var(--space-6);
+  gap: var(--space-4);
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.layoutStacked .previewCol,
+.layoutStacked .settingsCol {
+  overflow: visible;
+  padding-right: 0;
+}
+
+/* The in-form Cancel during an export — a plain secondary button, sized to
+   sit on the progress row. */
+.cancelBtn {
+  flex: none;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-3);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.cancelBtn:hover {
+  background: var(--color-hover);
+}
+
+/* The out-of-process export queue (ExportQueueList): one row per job main is
+   rendering in a hidden window, with the same fields the in-form progress row
+   shows — frame, rate, time left, Cancel. */
+.queueList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 var(--space-5) var(--space-3);
+  flex-shrink: 0;
+  max-height: 200px;
+  overflow-y: auto;
+  /* The list also sits in the Render dock panel, which defaults to ~280px. */
+  container-type: inline-size;
+}
+
+.queueRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 160px) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-1);
+}
+
+.queueRowFailed {
+  border-color: var(--color-danger);
+}
+
+.queueMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.queueLabel {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.queueStatus {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.queueRowFailed .queueStatus {
+  color: var(--color-danger);
+}
+
+.queueActions {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+/* Narrow host (the dock panel): three columns squeezed the label to "Com…"
+   and the status to "Done …". Label + actions share the first line and the
+   progress bar takes its own full-width line under them.
+   Must stay AFTER the base .queueRow/.queueLabel rules: same specificity, so
+   source order decides, and placed earlier it silently never applied. */
+@container (max-width: 420px) {
+  .queueRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .queueRow > .progressWrap {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .queueLabel {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Extra output modules: format, codec, remove. */
+.outputRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.outputSelect {
+  min-width: 0;
+  height: var(--control-height-row);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+}
+
+.templateRow {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}

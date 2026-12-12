@@ -1,0 +1,384 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-divider);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-uppercase);
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+.fx {
+  color: var(--color-text-tertiary);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.remove,
+.toggle {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-xs);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.remove:hover,
+.toggle:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+/* A disabled expression is retained, not removed, so the toggle has to read as
+   "off" rather than as "absent" — the source below it is still there. */
+.toggleOff {
+  color: var(--color-text-disabled);
+  opacity: 0.65;
+}
+
+/* The editor is a transparent-text textarea layered over a highlighted mirror.
+   Both MUST share identical box metrics so glyphs line up exactly. */
+.codeWrap {
+  position: relative;
+  display: flex;
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-0);
+  transition: var(--motion-hover-transition);
+}
+
+.codeWrap:hover:not(:focus-within) {
+  background: var(--color-surface-2);
+  border-color: var(--color-field-border-hover);
+}
+
+.codeWrap:focus-within {
+  border-color: var(--color-primary);
+  background: var(--color-surface-0);
+}
+
+/* Code does not soft-wrap: a wrapped line would put the gutter's numbers on
+   the wrong rows. Long lines scroll sideways, the mirror follows. */
+.codeArea {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.gutter {
+  flex: none;
+  overflow: hidden;
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
+  border-right: 1px solid var(--color-divider);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-normal);
+  text-align: right;
+  color: var(--color-text-disabled);
+  user-select: none;
+}
+
+.gutterLine {
+  min-width: 2ch;
+}
+
+.gutterError {
+  color: var(--color-danger);
+  font-weight: var(--font-weight-semibold);
+}
+
+.editor,
+.highlight {
+  margin: 0;
+  padding: var(--space-3);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-normal);
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+  tab-size: 2;
+}
+
+.editor {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  resize: vertical;
+  background: transparent;
+  border: none;
+  outline: none;
+  /* Text is transparent; only the caret shows. The mirror provides color. */
+  color: transparent;
+  caret-color: var(--color-text-primary);
+}
+
+.editor::placeholder {
+  color: var(--color-text-muted);
+}
+
+.highlight {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--color-text-primary);
+}
+
+/* Token colors — calm, distinct, spec palette. */
+.tNum { color: var(--color-warning); }
+.tStr { color: var(--color-success); }
+.tApi { color: var(--color-primary); font-weight: var(--font-weight-medium); }
+.tIdent { color: var(--color-text-primary); }
+.tOp { color: var(--color-text-tertiary); }
+.tParen { color: var(--color-text-secondary); }
+.tKw { color: var(--color-violet-400); }
+.tComment { color: var(--color-text-muted); font-style: italic; }
+
+/* Matching bracket pair highlight. */
+.tMatch {
+  color: var(--color-text-primary);
+  background: var(--color-active);
+  border-radius: 2px;
+}
+
+/* ── Autocomplete popup ───────────────────────────────────────────────────
+   Positioned by the component in `em`/`ch` of the SAME mono token the editor
+   uses, so `line`/`column` land on the caret without measuring anything. That
+   only holds while this block's font matches `.editor` above — change one and
+   change both. */
+.complete {
+  position: absolute;
+  z-index: 5;
+  min-width: 240px;
+  max-width: calc(100% - var(--space-3));
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-caption);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-2);
+  box-shadow: var(--shadow-lg, 0 8px 24px rgba(0, 0, 0, 0.35));
+  overflow: hidden;
+}
+
+.completeList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 176px;
+  overflow-y: auto;
+}
+
+.completeItem {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: 2px var(--space-3);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.completeItem:hover {
+  background: var(--color-hover);
+}
+
+.completeItemActive,
+.completeItemActive:hover {
+  background: var(--color-active);
+}
+
+.completeLabel {
+  color: var(--color-primary);
+  font-weight: var(--font-weight-medium);
+}
+
+.completeHint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-micro);
+  color: var(--color-text-muted);
+}
+
+/* The example form of the highlighted row — what Enter would insert. */
+.completeSignature {
+  padding: 2px var(--space-3);
+  border-top: 1px solid var(--color-divider);
+  background: var(--color-surface-1);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-micro);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status {
+  min-height: 16px;
+  font-size: var(--font-size-xs);
+}
+
+.value {
+  font-family: var(--font-family-mono);
+  color: var(--color-success);
+}
+
+.at {
+  color: var(--color-text-muted);
+}
+
+.error {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-danger);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+/* The full API, collapsed. Open it and the chips are exactly what they were. */
+.reference {
+  border-top: 1px solid var(--color-divider);
+  padding-top: var(--space-2);
+}
+
+.referenceSummary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  cursor: pointer;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  user-select: none;
+}
+
+.referenceSummary:hover {
+  color: var(--color-text-secondary);
+}
+
+.referenceHint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-micro);
+}
+
+.api {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  max-height: 132px;
+  overflow-y: auto;
+}
+
+.apiChip {
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-field-border);
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-micro);
+  cursor: pointer;
+  transition: var(--motion-hover-transition);
+}
+
+.apiChip:hover {
+  color: var(--color-primary-hover);
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-2);
+}
+
+.assist {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-xs);
+  background: rgba(139, 92, 246, 0.06);
+  border: 1px solid var(--color-ai-subtle);
+  transition: var(--motion-hover-transition);
+}
+
+.assist:focus-within {
+  border-color: var(--color-ai-primary);
+  background: rgba(139, 92, 246, 0.08);
+}
+
+.assistIcon {
+  color: var(--color-ai-primary);
+  flex: none;
+  margin-left: var(--space-1);
+}
+
+.assistInput {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+}
+
+.assistInput::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.assistBtn {
+  flex: none;
+  padding: 0 var(--space-4);
+  height: 22px;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: var(--radius-xs);
+  background: linear-gradient(180deg, var(--color-ai-hover) 0%, var(--color-ai-primary) 100%);
+  color: var(--color-text-on-accent);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: var(--motion-hover-transition);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.assistBtn:hover:not(.assistBtnOff) {
+  filter: brightness(1.05);
+}
+
+.assistBtn:active:not(.assistBtnOff) {
+  background: var(--color-ai-primary);
+}
+
+.assistBtnOff {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

@@ -1,0 +1,251 @@
+/*
+ * The editor's Plugins sidebar (NativePluginsPanel.tsx), the way VS Code lists
+ * extensions — owner-approved mockup board 1 (2026-11-03): a search field, two
+ * collapsible sections, one hairline row per plugin with ONE bordered button,
+ * a small button row at the foot. Panel type roles only, theme tokens only.
+ */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  line-height: var(--panel-line-height);
+}
+
+.search {
+  flex: none;
+  padding: var(--space-3) var(--space-3) var(--space-2);
+}
+
+.list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* INSTALLED 4 ........ 1 update — uppercase group label, count, a note or the sort menu at the right. */
+.sectionHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-xs);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  background: var(--color-panel);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sectionToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sectionToggle:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.twirl {
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+
+.sectionLabel {
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-group);
+  letter-spacing: var(--letter-spacing-uppercase);
+  text-transform: uppercase;
+}
+
+.sectionCount {
+  font-family: var(--panel-font-family-value);
+  font-size: var(--panel-font-size-help);
+  color: var(--color-text-tertiary);
+}
+
+.sectionNote {
+  font-size: var(--panel-font-size-help);
+  color: var(--color-warning);
+}
+
+/* One plugin: icon | name version / description / meta ......... [Button] */
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border-subtle);
+  color: var(--color-text-primary);
+  cursor: default;
+  user-select: none;
+}
+
+.row:hover {
+  background: var(--color-hover);
+}
+
+.row:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+
+.row[data-selected] {
+  background: var(--color-selected);
+  color: var(--color-text-on-accent);
+}
+
+.rowBody {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.rowTitle {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--panel-weight-group);
+}
+
+.version {
+  flex: none;
+  font-family: var(--panel-font-family-value);
+  font-size: var(--panel-font-size-help);
+  color: var(--color-text-tertiary);
+}
+
+.description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--panel-font-size-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-secondary);
+}
+
+.descriptionError {
+  color: var(--color-danger);
+}
+
+.metaLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control-height-xs);
+  font-size: var(--panel-font-size-help);
+  line-height: var(--panel-line-height-help);
+}
+
+.meta {
+  flex: none;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+
+.status {
+  flex: none;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+
+.status[data-tone='ok'] {
+  color: var(--color-success);
+}
+
+.status[data-tone='warning'] {
+  color: var(--color-warning);
+}
+
+.status[data-tone='danger'] {
+  color: var(--color-danger);
+}
+
+.row[data-selected] .version,
+.row[data-selected] .description,
+.row[data-selected] .meta,
+.row[data-selected] .status {
+  color: inherit;
+}
+
+/* The row's one button keeps its size when the meta line is tight. */
+.metaLine > :last-child {
+  flex: none;
+}
+
+.note {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--panel-font-size-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-tertiary);
+}
+
+.noteError {
+  color: var(--color-danger);
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  font-size: var(--panel-font-size-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-tertiary);
+}
+
+.emptyState strong {
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-subgroup);
+  color: var(--color-text-primary);
+}
+
+.messageLine {
+  flex: none;
+  padding: var(--space-2) var(--space-4) 0;
+}
+
+.footError {
+  padding: var(--space-2) var(--space-4) 0;
+  font-size: var(--panel-font-size-help);
+  color: var(--color-danger);
+}
+
+/* The foot: the plugins folder and Refresh at the right. */
+.foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.spacer {
+  flex: 1;
+}

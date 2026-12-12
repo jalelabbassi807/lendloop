@@ -1,0 +1,206 @@
+/*
+ * The tab strip and the body beneath it.
+ *
+ * The one rule that is not cosmetic: `.scenePane` is ALWAYS rendered, and
+ * hidden with `visibility` — never `display: none`, and never a conditional
+ * render. See the note in `EditorTabs.tsx`.
+ */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: var(--color-panel);
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex: 0 0 auto;
+  height: 34px;
+  background: var(--color-panel-header);
+  border-bottom: 1px solid var(--color-border-subtle);
+  overflow: hidden;
+  padding: 0 6px;
+  gap: 3px;
+}
+
+/*
+ * The tab run — the strip's left column. It takes the row's spare width and
+ * clips; the tabs inside do NOT shrink, so a crowded strip overflows rather
+ * than crushing its labels, and the tabs past the edge stay reachable through
+ * the "All open tabs" chevron. The right column is only the lock and the
+ * panel menu now, so there is nothing left in this row to shed.
+ */
+.tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  max-width: 220px;
+  min-width: 0;
+  flex: 0 0 auto;
+  height: 26px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-sans);
+  /* 12px on a 16px line: at 11px with `line-height: 1` the descenders of
+     "Layer" / "Footage" were clipped (owner 2026-10-14). */
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tab:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-text-primary);
+}
+
+.tab:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* The selected viewer: a dark well, no border or bevel (owner 2026-10-14). */
+.tabActive {
+  background: var(--color-surface-0) !important;
+  color: var(--color-text-primary) !important;
+  font-weight: 500;
+}
+
+/* Visible keyboard focus, everywhere. */
+.tab:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+/* Unsaved-changes marker on the Composition tab — the same token and size as
+   the ProjectStatus dot in the top bar, so "dirty" looks like one thing. */
+.dirtyDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-modified);
+  flex-shrink: 0;
+}
+
+/* The × of an open Layer / Footage tab. */
+.tabClose {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 2px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-tertiary);
+}
+
+.tabClose:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+.tabClose:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+
+.tabLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  line-height: 16px;
+}
+
+.panelActions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding-right: 4px;
+}
+
+.panelActionBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.panelActionBtn:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+/* The view-lock button while the view IS locked: the primary tint says "on". */
+.panelActionBtnOn {
+  color: var(--color-primary);
+}
+
+.body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  background: var(--color-panel);
+}
+
+/*
+ * Scene.
+ *
+ * Always in the tree, always laid out. `visibility: hidden` rather than
+ * `display: none` on purpose: `display: none` collapses the element's box, the
+ * canvas inside it resizes to zero, and coming back gives a black or
+ * wrongly-scaled stage until something forces a resize. Keeping the box means
+ * the drawing buffer keeps its dimensions the whole time it is off screen.
+ */
+.scenePane {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-panel);
+}
+
+.sceneHidden {
+  visibility: hidden;
+  /* Off the interaction path while hidden — a viewport that still swallowed
+     clicks from behind an open tab would be a genuinely baffling bug. */
+  pointer-events: none;
+}
+
+.tabPane {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--color-panel);
+}

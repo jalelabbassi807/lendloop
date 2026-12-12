@@ -1,0 +1,1428 @@
+/* One ground for the whole panel — the same `--color-panel` the sidebar and the
+   inspector sit on. See the note on `--color-timeline-bg`. */
+.root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-panel);
+  border-top: 1px solid var(--color-border-structural);
+  overflow: hidden;
+  font-family: var(--font-family-sans);
+}
+
+/* ── Topside AE-style Progress Bar ────────────────────────────────── */
+.topProgressBarContainer {
+  position: relative;
+  width: 100%;
+  height: 20px;
+  background: var(--color-timeline-well);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  overflow: hidden;
+  flex: none;
+  box-sizing: border-box;
+}
+
+.topProgressBarContainer:hover {
+  background: var(--color-timeline-row-alt);
+}
+
+.topProgressBarTrack {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.topProgressBarFill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-primary) 25%, transparent) 0%,
+    color-mix(in srgb, var(--color-primary) 50%, transparent) 100%
+  );
+  border-right: 1px solid var(--color-primary);
+  transition: width 0.05s linear;
+}
+
+.topProgressBarThumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-timeline-playhead);
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.topProgressBarTimeText {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  pointer-events: none;
+  letter-spacing: 0.02em;
+}
+
+.topProgressBarCurrentTime {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.topProgressBarDivider {
+  color: var(--color-text-muted);
+}
+
+.topProgressBarTotalTime {
+  color: var(--color-text-secondary);
+}
+
+.topProgressBarPctText {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+  margin-left: 2px;
+}
+
+/* ── Header / transport bar ──────────────────────────────────────── */
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  /* The dock strip's height and ground (the 2026-10-19 sheet): every panel
+     in the app opens with the same 28px strip on the darker surface. */
+  height: 28px;
+  /* No left padding — the tab strip owns the row and starts at its edge. */
+  padding: 0 10px 0 0;
+  background: var(--color-surface-0);
+  box-shadow: inset 0 -1px 0 var(--color-border-structural);
+  border-bottom: none;
+  flex: none;
+  user-select: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+
+  /*
+   * A CONTAINER, so the clusters inside can respond to the space this row
+   * actually has rather than to the window. The row sits between two docks
+   * whose widths the viewport knows nothing about, so a `@media` query would
+   * be measuring the wrong box — open both panels on a wide screen and this
+   * row is narrower than it is on a small laptop with them closed.
+   */
+  container-type: inline-size;
+  container-name: tl-toolbar;
+}
+
+/*
+ * The scrollbar is VISIBLE now, and that is the point.
+ *
+ * It was `scrollbar-width: none` on an `overflow-x: auto` row, which is the
+ * worst of both: content past the right edge was reachable only by a horizontal
+ * wheel gesture, with nothing on screen saying it existed. Controls did not
+ * "crash" — they were scrolled off and silently unreachable.
+ *
+ * Below the breakpoints in `ViewportTools.module.css` the row sheds its
+ * lowest-value controls instead, so this bar should now be a rare last resort
+ * rather than the normal state. Thin and dim so it reads as a hint.
+ */
+.header {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+.header::-webkit-scrollbar {
+  height: 4px;
+}
+
+.header::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border-radius: 2px;
+}
+
+.header::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.header::-webkit-scrollbar {
+  display: none;
+}
+
+/* `flex: none`, not `1 1 auto`: this cluster is a fixed set of buttons, and the
+   tab strip beside it is the part that should absorb the row's spare width. */
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-width: max-content;
+  justify-content: flex-start;
+}
+
+/**
+ * The header's centre slot — the composition tabs and the render queue.
+ *
+ * It held the transport until the transport moved under the stage. The tabs
+ * took the space rather than leaving a gap, because they are what this panel
+ * is showing you: `Comp 1` belongs in the panel's chrome, not trailing the
+ * zoom slider on the row below where it read as part of the slider.
+ *
+ * `flex: 1 1 auto` with `min-width: 0`, unlike the fixed cluster that was here
+ * before: a tab strip grows with the project, so it has to be the thing that
+ * gives way when the row runs out of room, and it scrolls inside itself.
+ */
+.headerTabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  /* Flush left. The 12px inset was there to hold the strip off a cluster that
+     no longer shares the row, so all it did was float the first tab away from
+     the corner the panel starts in. */
+  margin: 0;
+  height: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.headerTabs::-webkit-scrollbar {
+  display: none;
+}
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  min-width: max-content;
+  justify-content: flex-end;
+}
+
+.transportCluster {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.transportDivider {
+  width: 1px;
+  height: 16px;
+  background: var(--color-border-subtle);
+  margin: 0 4px;
+  flex-shrink: 0;
+}
+
+.transportBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height-lg);
+  height: var(--control-height-row);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  flex-shrink: 0;
+}
+
+.transportBtn:hover {
+  background: var(--color-surface-3);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-primary);
+  transform: translateY(-0.5px);
+}
+
+.transportBtn:active {
+  transform: scale(0.94);
+}
+
+.transportBtnActive {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--color-primary) !important;
+  box-shadow: none;
+}
+
+
+
+
+.zoomCluster {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.zoomSlider {
+  width: 80px;
+  height: 4px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+
+
+
+/* ── The toolbar row ─────────────────────────────────────────────── */
+/**
+ * ONE row between the comp tabs and the tracks, in TWO columns that are the
+ * two columns beneath it — see the comment in BottomTimeline.tsx.
+ *
+ *   `.toolsCol`      the buttons, exactly the track-header column's width
+ *   `.navigatorCol`  the time navigator, exactly over the lanes
+ *
+ * Same ground as the panel, and one dark rule under it — the boundary between
+ * the panel's chrome and the track list itself.
+ *
+ * It cannot wrap: `nowrap` and `overflow: hidden`. The hidden overflow is the
+ * ROW's edge only — the left column has none, so a control that runs past the
+ * header width shows up as a real deficit for `useTransportDemote` to read
+ * and shed (chips, then tools, then everything into one `⋯`) rather than
+ * being silently cut off. No padding on the row: the left column carries its
+ * own, so its outer width IS the header width and the seam lines up with the
+ * header/lanes seam to the pixel.
+ */
+.subHeaderRow {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 0;
+  /* AE's header row: room for the two-line timecode at its real size (44px,
+     the 2026-10-19 sheet: an 18px figure and a 10px footnote). */
+  height: 44px;
+  /* 2px of clearance above the rule. The timecode's descender and the filter
+     field's border were landing on it, which read as the row overflowing its
+     own boundary rather than sitting inside one. */
+  padding: 0 0 2px;
+  box-sizing: border-box;
+  background: var(--color-panel);
+  border-bottom: 1px solid var(--color-timeline-ruler-border);
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/**
+ * The left column. Its `width` is inline — the header width, from the same
+ * resolver `<Timeline>` uses — and `border-box`, so the 8px of padding either
+ * side sit INSIDE that width. `flex: none`: the row must not squeeze it, or
+ * the seam would drift from the header column's edge below.
+ *
+ * `overflow: visible` on purpose (the default). The measured ladder needs to
+ * see a real overflow to shed, and clipping a live control is exactly the
+ * failure the ladder exists to prevent. The filter is the one flexible member
+ * and gives up its width first; everything else is `flex: none`.
+ */
+.toolsCol {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--space-4);
+  flex: none;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0 8px;
+  min-width: 0;
+}
+
+/* Between the timecode, the tools and the chips. */
+.toolbarDivider {
+  width: 1px;
+  height: 16px;
+  background: var(--color-border-subtle);
+  flex: none;
+}
+
+/* The View menu's chevron, a step quieter than the word beside it. */
+.triggerChevron {
+  opacity: 0.6;
+}
+
+.timecodeBlock {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 92px;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+/**
+ * The panel's current-time readout — the number you look at while scrubbing.
+ *
+ * It was `--font-size-xs` (11px), the same size as the frame count sitting
+ * under it, so the two read as one block of small mono type and neither was
+ * the one you could find at a glance. `lg` (14px) and heavier makes it the
+ * thing this corner is for; the frame count stays at micro underneath as its
+ * footnote. Two steps of separation is what makes one of them the headline.
+ */
+/* AE's timecode: large blue figures in the panel face, the frame count and
+   rate under it in the same blue (2026-10-14). */
+.timecodeMain {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--color-primary-text);
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  text-align: left;
+  line-height: 1;
+}
+
+.timecodeMain:hover {
+  text-decoration: underline;
+}
+
+/* The frame count and rate: the figure's footnote, in the tertiary grey. */
+.timecodeSub {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-tertiary);
+  line-height: 1;
+  margin-top: 3px;
+  white-space: nowrap;
+}
+
+.timelineSwitchesGroup {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  flex: none;
+}
+
+/**
+ * The right column — the time navigator alone.
+ *
+ * Two forms. UNPINNED (this rule alone) it is a flex member taking what is
+ * left of the row: the fallback while there are no lanes to align to (the
+ * graph editor is open, or nothing is mounted yet). PINNED (`.navigatorColPinned`,
+ * with an inline `left` and `width`) it is placed absolutely over the lanes'
+ * measured span — from the ruler's time origin to the visible clips' right
+ * edge — so the bar's scale is the ruler's own: a click at an x seeks the
+ * frame the ruler shows at that x, and the window sits over the clips it
+ * stands for. Absolute rather than a flex sibling so a one-frame overflow of
+ * the left column, before the ladder sheds, cannot push it sideways.
+ */
+.navigatorCol {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  height: 100%;
+  padding: 0 8px;
+  flex: 1 1 160px;
+  min-width: 120px;
+}
+
+/* The cache lanes under the navigator: RAM (green) over disk (blue), 1.5px
+   each, on the navigator's own scale (NavCacheStrip). */
+.navCacheStrip {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  height: 4px;
+  flex: none;
+}
+
+.navCacheLane {
+  position: relative;
+  height: 1.5px;
+}
+
+.navCacheRam,
+.navCacheDisk {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--color-timeline-cache);
+}
+
+.navCacheDisk {
+  background: var(--color-timeline-disk-cache);
+}
+
+.navigatorColPinned {
+  position: absolute;
+  top: 0;
+  /* Above the row's 2px bottom padding, level with the left column. */
+  bottom: 2px;
+  height: auto;
+  padding: 0;
+  flex: none;
+  min-width: 0;
+}
+
+/* ── AE Time Navigator Overview Zoom Track ── */
+/**
+ * Time navigator — a pill, not a rectangle with softened corners.
+ *
+ * `--radius-xs` on a short bar reads as a rectangle someone forgot to finish:
+ * the corner is small enough to look like a rendering artefact rather than a
+ * shape. `999px` commits, and a fully rounded track is the shape every other
+ * scrubber in the app already uses.
+ *
+ * 14px, not 10: it is the panel's one progress readout, sitting alone in its
+ * row now that the tabs have moved up, and at 10px it read as a hairline rule
+ * rather than something you can aim a click at.
+ *
+ * No `max-width`. It was capped at 480px, so on any panel wider than that the
+ * bar stopped short and left dead space to its right — and, worse, its scale
+ * no longer matched the ruler beneath it, which DOES span the lanes. Spanning
+ * the same width means a click at the same x lands on the same frame.
+ */
+.timeNavigatorTrack {
+  position: relative;
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  /* A scrollbar for time (2026-10-21): a recessed well with the visible
+     span as a thumb floating 2px inside it, so the bar reads as something to
+     drag rather than a progress fill. It is the lanes' only horizontal
+     scroll now. Nothing in it is blue but the hairline playhead. */
+  height: 12px;
+  background: var(--color-timeline-switch-well);
+  border: none;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--color-border-subtle);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+/**
+ * The window over the comp — the stretch the lanes are currently showing.
+ *
+ * Drag its body to pan, either end to zoom. It is deliberately translucent
+ * rather than solid: the playhead line sits under it, and at high zoom the
+ * window is narrow enough that a solid fill would hide the one mark telling
+ * you where in the comp that narrow window is.
+ */
+.timeNavigatorWindow {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  min-width: 12px;
+  /* The app's scrollbar thumb (its hover step: the resting one is too dim
+     on the well), with a grip line just inside each end —
+     the two things that zoom. */
+  background: var(--color-scrollbar-thumb-hover);
+  border: none;
+  border-radius: 4px;
+  cursor: grab;
+  box-sizing: border-box;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.timeNavigatorTrack:hover .timeNavigatorWindow {
+  background: color-mix(in srgb, var(--color-scrollbar-thumb-hover) 80%, var(--color-text-primary));
+}
+
+.timeNavigatorWindow:active {
+  cursor: grabbing;
+}
+
+.timeNavigatorWindow::before,
+.timeNavigatorWindow::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+.timeNavigatorWindow::before {
+  left: 3px;
+}
+
+.timeNavigatorWindow::after {
+  right: 3px;
+}
+
+/* The two resize ends. Wider than they look — the visible rule is 1px of
+   border, and 8px of grab area is the difference between a handle you can hit
+   and one you chase. `navigatorHit` uses the same 6px either side. */
+.timeNavGrip {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 12px;
+  cursor: ew-resize;
+}
+
+.timeNavGrip[data-edge='start'] {
+  left: -6px;
+}
+
+.timeNavGrip[data-edge='end'] {
+  right: -6px;
+}
+
+/* The current frame, under the window. */
+.timeNavPlayhead {
+  /* Spans the track; the 2px line is ::before at its left edge, moved by a
+     translateX percentage of this width (BottomTimeline.tsx). */
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  will-change: transform;
+  /* Above the window: the window is an opaque grey bar now (AE's), so a
+     playhead drawn under it vanished and the navigator looked dead. It takes
+     no pointer events, so the window's body and ends stay draggable. */
+  z-index: 2;
+}
+
+.timeNavPlayhead::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: var(--color-primary-text);
+}
+
+/**
+ * The go-to-time field — the readout, in place, once you click it.
+ *
+ * Sized and coloured exactly like `.timecodeMain` so the swap does not move
+ * anything: what changes on click is that the number became typable, and a
+ * field that jumped a pixel or changed weight would read as a different
+ * control appearing rather than the same one opening.
+ */
+.timecodeInput {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.01em;
+  color: var(--color-primary);
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-xs);
+  padding: 0 2px;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  line-height: 1.1;
+  outline: none;
+}
+
+.tabDivider {
+  width: 1px;
+  height: 14px;
+  background: var(--color-border-subtle);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+/**
+ * The layer / property filter field.
+ *
+ * It had `border-top: none; border-bottom: none` — two vertical strokes and
+ * nothing across the top or bottom, which is not a field, it is a pair of
+ * lines. That shape only worked while the row it sat in was a darker surface
+ * than the panel: the colour change drew the horizontal edges for free. Once
+ * the whole timeline moved onto one ground, `--color-surface-1` against
+ * `--color-panel` was a few points of luminance apart and the field vanished.
+ *
+ * A closed border on all four sides, on the recessed-well surface the app uses
+ * for inputs elsewhere. It now reads as something you can type into whether or
+ * not the row behind it happens to contrast.
+ */
+/*
+ * The property filter is a <SearchField> now — icon, clear button, Escape
+ * semantics and focus ring all come from the component, so what is left here
+ * is only what is TRUE OF THIS ROW and of no other search box in the app: it
+ * sits in a 32px sub-header, so it keeps the dense 22px timeline control
+ * height rather than the 28px panel one, and it uses the timeline's own well
+ * colour so it reads as part of the ruler chrome.
+ *
+ * Doubled class on purpose. `.searchContainer` and SearchField's own `.sm` are
+ * both single-class selectors, so which one wins would otherwise depend on the
+ * order the two CSS modules happen to land in the bundle. 0,2,0 beats 0,1,0
+ * regardless of order.
+ */
+.searchContainer.searchContainer {
+  flex: 1 1 180px;
+  /* The floor is low: the filter is the column's ONE flexible member and
+     gives up its width before any button leaves the row, and at the header's
+     narrowest (260px) the icon plus a few characters is what fits beside the
+     timecode, Graph Editor and the `⋯`. */
+  min-width: 64px;
+  /* AE's search: one wide dark field taking what the timecode and the
+     switches leave. */
+  max-width: none;
+  height: var(--control-height-lg);
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-md);
+  background: var(--color-timeline-switch-well);
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  outline: none;
+}
+
+.searchContainer.searchContainer:focus-within {
+  border-color: var(--color-primary);
+  background: var(--color-surface-0);
+  outline: none;
+  box-shadow: none;
+}
+
+/* ── Transport controls ────────────────────────────────────────────── */
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+/* Play button — matches editor toolbar design vibe */
+button.play {
+  border-radius: var(--radius-control);
+  width: var(--control-height-lg);
+  height: var(--control-height-lg);
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  border: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.12s;
+  flex-shrink: 0;
+}
+button.play:hover {
+  background: var(--color-primary-hover);
+}
+
+/* ── Loop + quality toggles ────────────────────────────────────────── */
+.toggleGroup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  border-left: 1px solid var(--color-border);
+  border-right: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+
+.toggleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  /* The row's own control height. It was a literal 26px beside 20px tool
+     buttons and a 20px search field, so Graph Editor and View stood proud of
+     everything else in the row. */
+  height: var(--control-height-sm);
+  padding: 0 8px;
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-micro);
+  font-family: var(--font-family-sans);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  cursor: pointer;
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.toggleBtn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-3);
+  border-color: var(--color-border-strong);
+  transform: translateY(-0.5px);
+}
+.toggleBtn:active {
+  transform: scale(0.95);
+}
+.toggleBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.toggleBtnActive {
+  composes: toggleBtn;
+  color: var(--color-primary);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.toggleIcon {
+  composes: toggleBtn;
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
+.toggleIconActive {
+  composes: toggleBtnActive;
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
+
+/* The Graph Editor switch: an icon AND its name (see BottomTimeline.tsx). */
+.graphToggle {
+  composes: toggleBtn;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+}
+
+.graphToggleActive {
+  composes: toggleBtn;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-on-accent);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.graphToggleActive:hover {
+  color: var(--color-text-on-accent);
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+
+/*
+ * The graph, over the whole timeline body. It brings its own time axis,
+ * playhead and list of curves, so it covers the layer list and the ruler too.
+ */
+.graphOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--color-panel);
+  border-left: 1px solid var(--color-border-structural);
+}
+
+.aeHeaderTools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* ── Zoom cluster ─────────────────────────────────────────────────── */
+.zoom {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.zoomLabel {
+  min-width: 44px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-surface-1);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  text-align: center;
+  transition: var(--motion-hover-transition);
+  letter-spacing: 0.02em;
+}
+.zoomLabel:hover:not(:disabled) {
+  background: var(--color-surface-3);
+  color: var(--color-text-primary);
+  border-color: var(--color-border-strong);
+}
+.zoomLabel:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.zoomLabel:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Row-height cycle */
+.rowHeightBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-surface-1);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-size: var(--font-size-xs);
+  font-family: var(--font-family-sans);
+  transition: var(--motion-hover-transition);
+}
+.rowHeightBtn:hover {
+  background: var(--color-surface-3);
+  color: var(--color-text-primary);
+  border-color: var(--color-border-strong);
+}
+.rowHeightBtn:active {
+  transform: scale(0.95);
+}
+
+.rowHeightKey {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-micro);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* Hairline separators */
+.zoomDivider {
+  width: 1px;
+  height: 14px;
+  margin: 0 3px;
+  background: var(--color-border);
+  flex-shrink: 0;
+}
+
+/* ── Body (tracks + graph editor) ──────────────────────────────────── */
+.body {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  /* No padding. It inset the timeline from the panel edges, which read as a
+     card floating on a different surface — the point of one ground is that
+     there is no card. */
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* When the timeline region is collapsed, hide the track body — the header
+   stays fully visible since the SplitPane keeps a 38px minimum. */
+.bodyCollapsed {
+  display: none;
+}
+
+/* The Render Queue tab's page: covers the tracks (and an open graph). */
+.queueOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--color-panel);
+}
+
+/* ── Keyframe interpolation toolbar ──────────────────────────────── */
+.interpGroup {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 1px;
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  margin: 0 4px;
+}
+
+.interpBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: var(--motion-hover-transition);
+  white-space: nowrap;
+}
+.interpBtn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-3);
+}
+.interpBtn:active {
+  transform: scale(0.92);
+}
+
+/* ── Timeline Tabs ──────────────────────────────────────────────── */
+.tabBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 12px;
+  background: var(--color-surface-0);
+  border-bottom: 1px solid var(--color-border);
+  flex: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabBar::-webkit-scrollbar {
+  display: none;
+}
+
+/* The dock strip's grammar (DockPanel.module.css, the 2026-10-19 sheet): tabs
+   the full height of the strip, the front one lifted onto the panel surface
+   with a 2px accent along its top edge. */
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 12px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--panel-font-size);
+  font-family: var(--panel-font-family);
+  font-weight: var(--panel-weight-tab);
+  cursor: pointer;
+  transition: color var(--motion-duration-fast) var(--motion-ease-standard);
+  white-space: nowrap;
+}
+.tab:hover {
+  color: var(--color-text-secondary);
+  background: var(--color-hover);
+}
+
+/* The front tab is marked by its text alone, as the dock panels' tabs are
+   (owner 2026-10-21): no fill, no accent bar, and no bolder weight — a bold
+   front tab grew wider and pushed the tabs after it along the strip. */
+.tabActive,
+.tabActive:hover {
+  color: var(--color-text-primary);
+  background: transparent;
+}
+
+.tabChevron {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-micro);
+  flex-shrink: 0;
+  margin: 0 1px;
+}
+
+.tabClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  margin-left: 2px;
+  border-radius: 2px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-micro);
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: all 0.12s ease;
+}
+.tabClose:hover {
+  color: var(--color-text-primary);
+  background: rgba(255, 255, 255, 0.12);
+  opacity: 1;
+}
+
+/* ── Timeline grip / reposition button ────────────────────────── */
+.tlGripWrap {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin-right: 2px;
+}
+
+.tlGripBtn {
+  display: grid;
+  place-items: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  border-radius: 4px;
+  cursor: pointer;
+  padding: 0;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.tlGripBtn:hover {
+  background: var(--color-hover);
+  color: var(--color-text-secondary);
+}
+
+.tlGripBtnActive {
+  background: var(--color-active) !important;
+  color: var(--color-primary) !important;
+}
+
+.tlMoveMenu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  z-index: 1360;
+  min-width: 180px;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  padding: 4px;
+  list-style: none;
+  margin: 0;
+  box-shadow:
+    0 4px 16px var(--color-black-a40),
+    0 1px 4px var(--color-black-a24);
+}
+
+.tlMoveMenuLabel {
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 4px 8px 6px;
+  pointer-events: none;
+}
+
+.tlMoveMenuItem {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  padding: 5px 8px;
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition: background-color 100ms ease, color 100ms ease;
+  white-space: nowrap;
+}
+
+.tlMoveMenuItem:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+/* Composition context chip in the timeline header */
+.compCenter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 8px;
+}
+
+.compBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  max-width: 320px;
+  min-width: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-primary);
+  transition: border-color 0.1s, background-color 0.1s;
+}
+
+.compBtn:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-3);
+}
+
+.compIcon {
+  color: var(--color-text-tertiary);
+}
+
+.compName {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compMeta {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+
+/* ── AE Timeline Bottom Bar ────────────────────────────────────────── */
+.bottomBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 22px;
+  padding: 0 8px;
+  background: var(--color-statusbar);
+  border-top: 1px solid var(--color-border-structural);
+  flex: none;
+  user-select: none;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.bottomBarLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bottomBarRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.zoomSliderContainer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.zoomIconBtn {
+  background: transparent;
+  border: none;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.zoomIconBtn:hover {
+  color: var(--color-primary);
+}
+
+.zoomRangeInput {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 90px;
+  height: 3px;
+  background: var(--color-surface-3);
+  border-radius: 2px;
+  outline: none;
+}
+
+.zoomRangeInput::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 8px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--color-primary);
+  cursor: pointer;
+}
+
+
+/* The settings chevron beside the onion-skin toggle. Half width and butted
+   against it, so the pair reads as one control with a disclosure rather than
+   as two independent toggles. */
+.toggleIconChevron {
+  composes: toggleBtn;
+  width: 16px;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
+
+/*
+ * The panel in use gets the accent outline (see DockPanel.module.css). A
+ * pseudo-element over the panel, so it draws above the picture / the lanes
+ * without taking any room or any pointer events.
+ */
+.root {
+  position: relative;
+}
+
+.root:focus-within::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--color-primary);
+  pointer-events: none;
+  z-index: 50;
+}
+
+/* AE's composition switches in the timeline header: Shy, Motion Blur, Draft 3D. */
+/* ── Footer (AE's): render time + Switches / Modes | zoom ── */
+.footer {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  height: 26px;
+  border-top: 1px solid var(--color-timeline-ruler-border);
+  background: var(--color-panel);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  color: var(--color-text-secondary);
+}
+
+.footerLeft {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex: none;
+  box-sizing: border-box;
+  padding: 0 var(--space-5);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.footerReadout {
+  font-variant-numeric: tabular-nums;
+}
+
+/* AE prints the figure in green: a readout, not a warning. */
+.footerValue {
+  color: var(--color-success);
+  font-weight: var(--font-weight-medium);
+}
+
+.footerToggle {
+  padding: 0 var(--space-2);
+  height: 18px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.footerLeft .footerToggle {
+  margin-left: auto;
+}
+
+/* In the status bar these go first as the window narrows (its query container). */
+@container statusbar (max-width: 1500px) {
+  .footerCache { display: none; }
+}
+
+@container statusbar (max-width: 1280px) {
+  .footerRenderTime { display: none; }
+}
+
+@container statusbar (max-width: 900px) {
+  .footerToggle { display: none; }
+}
+
+.footerToggle:hover {
+  background: var(--color-hover);
+}
+
+.footerToggle:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+
+.footerRight {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-6);
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--space-4);
+}
+
+/* AE's comp switches: one size, monochrome; on is the blue glyph alone. */
+.compSwitches {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+
+.compSwitch {
+  display: grid;
+  place-items: center;
+  width: var(--control-height-lg);
+  height: var(--control-height-lg);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.compSwitch:hover {
+  color: var(--color-text-primary);
+  background: var(--color-hover);
+}
+
+.compSwitchOn {
+  color: var(--color-primary-text);
+}
+
+/* Auto-Keyframe while recording: the record colour, as a stopwatch that is armed. */
+.compSwitchRec {
+  color: var(--color-danger);
+}
+
+.compSwitch:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}

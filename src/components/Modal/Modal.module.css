@@ -1,0 +1,259 @@
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-index-modal);
+  display: grid;
+  place-items: center;
+  background: var(--color-overlay-scrim);
+  padding: var(--space-7);
+}
+
+.scrim[data-state="open"] {
+  animation: scrimIn var(--motion-duration-base) var(--motion-ease-standard);
+}
+.scrim[data-state="closed"] {
+  animation: scrimOut var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+@keyframes scrimIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scrimOut { from { opacity: 1; } to { opacity: 0; } }
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  /* A DEFINITE width per size (Radix Content in a centered grid otherwise
+     shrink-wraps to content and clips). Capped to the viewport. */
+  width: 520px;
+  max-width: calc(100vw - 2 * var(--space-7));
+  max-height: calc(100vh - 2 * var(--space-7));
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--color-border-subtle);
+  outline: none;
+  overflow: hidden;
+}
+
+.dialog[data-state="open"] {
+  animation: dialogIn var(--motion-duration-base) var(--motion-ease-emphasized);
+}
+.dialog[data-state="closed"] {
+  animation: dialogOut var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+@keyframes dialogIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes dialogOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to   { opacity: 0; transform: translateY(6px) scale(0.98); }
+}
+
+/* ── Floating (tool-window) variant ─────────────────────────────────
+   No scrim, so the dialog positions itself: `left/top/width` (and `height`
+   when resizable) are set inline from the remembered, clamped geometry.
+   Same elevation as a blocking dialog — it is still the front-most surface
+   until something blocking opens over it (later portals paint later). */
+.dialog.floating {
+  position: fixed;
+  margin: 0;
+  max-width: calc(100vw - var(--space-4));
+  max-height: calc(100vh - var(--space-4));
+  z-index: var(--z-index-modal);
+  /* A parked tool should not shout: a touch less lift than the blocking one. */
+  box-shadow: var(--shadow-xl), 0 0 0 1px var(--color-border-subtle);
+}
+
+.dialog.floating[data-state="open"] {
+  animation: floatingIn var(--motion-duration-fast) var(--motion-ease-standard);
+}
+.dialog.floating[data-state="closed"] {
+  animation: dialogOut var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+@keyframes floatingIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.dragHandle {
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+
+.resizeGrip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--space-5);
+  height: var(--space-5);
+  cursor: nwse-resize;
+  touch-action: none;
+  /* Two short diagonal strokes, the way native windows mark a grip. */
+  background:
+    linear-gradient(135deg, transparent 0 55%, var(--color-border-strong) 55% 62%, transparent 62% 75%, var(--color-border-strong) 75% 82%, transparent 82%);
+  border-bottom-right-radius: var(--radius-lg);
+}
+
+.dialog.sm         { width: 420px; }
+.dialog.md         { width: 540px; }
+.dialog.lg         { width: 860px; }
+.dialog.xl         { width: 1000px; }
+.dialog.fullscreen { max-width: 100%; max-height: 100%; width: 100%; height: 100%; border-radius: 0; border: none; }
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+  flex: none;
+}
+
+.headerText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.title {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.description {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  margin: 0;
+  line-height: var(--line-height-normal);
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-5);
+  /* Modals never scroll sideways — content wraps/fits, only vertical scroll. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-border-subtle);
+  flex: none;
+  background: var(--color-surface-0);
+  border-radius: 0;
+}
+
+
+/* ── The dialog frame (2026-10) ──────────────────────────────────────
+   One frame for every dialog in the app — editor and dashboard: a raised grey
+   sheet, a plain title row, the body, and the actions as pills at the bottom
+   right with no band behind them. It started on the dashboard; the editor's
+   dialogs (Export, Composition Settings, …) take it at the editor's own
+   compact text size. */
+/* Dialogs sit on the app's ground — the same sheet on the dashboard and in the
+   editor (themes/dark.css); the hairline keeps the sheet's edge against the
+   panels behind the scrim. */
+.dialog {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-structural);
+  border-radius: var(--radius-surface);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+}
+
+.dialog.fullscreen {
+  border-radius: 0;
+}
+
+.header {
+  align-items: center;
+  border-bottom-color: var(--color-divider);
+}
+
+.footer {
+  border-top: none;
+  background: transparent;
+  padding-bottom: var(--space-4);
+}
+
+/* The actions (the `Button` component, never an icon-only one) are pills. */
+.footer button[data-variant]:not([data-icon-only]),
+.body :global([data-dialog-actions]) button[data-variant]:not([data-icon-only]) {
+  min-height: var(--control-height-lg);
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-full);
+  font-weight: var(--font-weight-semibold);
+}
+
+.footer button[data-variant="ghost"],
+.footer button[data-variant="secondary"],
+.body :global([data-dialog-actions]) button[data-variant="secondary"] {
+  background: transparent;
+  border: 2px solid var(--color-border-strong);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+}
+
+.footer button[data-variant="ghost"]:hover,
+.footer button[data-variant="secondary"]:hover,
+.body :global([data-dialog-actions]) button[data-variant="secondary"]:hover {
+  border-color: var(--color-text-secondary);
+  background: var(--color-hover);
+}
+
+/* ── Dashboard surface ───────────────────────────────────────────────
+   The dashboard reads at a larger scale than the editor (see
+   DashboardPage.module.css) and sets `data-surface="dashboard"` on <html>
+   while it is mounted. Dialogs portal outside the page, so the scale is
+   restated here, scoped to that attribute, with the roomier measurements that
+   go with it. The frame itself is the shared one above. */
+:global(html[data-surface="dashboard"]) .dialog {
+  --font-size-micro: 11px;
+  --font-size-xs: 13px;
+  --font-size-sm: 13px;
+  --font-size-md: 14px;
+  --radius-sm: 3px;
+  --radius-control: 4px;
+}
+
+:global(html[data-surface="dashboard"]) .dialog.sm { width: 400px; }
+:global(html[data-surface="dashboard"]) .dialog.md { width: 520px; }
+
+:global(html[data-surface="dashboard"]) .header {
+  min-height: 42px;
+  padding: 0 var(--space-2) 0 18px;
+}
+
+/* The title row says what the dialog is; the body says the rest. */
+:global(html[data-surface="dashboard"]) .description {
+  display: none;
+}
+
+:global(html[data-surface="dashboard"]) .body {
+  padding: 18px;
+}
+
+:global(html[data-surface="dashboard"]) .footer {
+  padding: 0 18px 16px;
+}
+
+:global(html[data-surface="dashboard"]) .footer button[data-variant]:not([data-icon-only]),
+:global(html[data-surface="dashboard"]) .body :global([data-dialog-actions]) button[data-variant]:not([data-icon-only]) {
+  height: 32px;
+  padding: 0 18px;
+  font-size: var(--font-size-xs);
+}

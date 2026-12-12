@@ -1,0 +1,97 @@
+/* src/layout/SceneControls/SceneControls.module.css */
+.sceneControls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  user-select: none;
+}
+
+/* Matches TopNav .toolDivider exactly — this bar sits inside that row, so a
+   sub-group rule here and a group rule there must be the same line. */
+/* AE's axis-mode buttons sit closer together than separate controls. */
+.axisModes {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.divider {
+  width: 1px;
+  height: 16px;
+  background: var(--color-border);
+  margin: 0 var(--space-1);
+}
+
+/* Matches TopNav .toolDropdownTrigger exactly — this bar sits inside that row
+   and its four menus are the same control as the pointer / pen / shape menus
+   beside them, so they cannot be a second dialect of it. No chip, no border,
+   no radius: the glyph is the control. */
+/* The tool row's button (TopNav.module.css `.tool`, the 2026-10-19 sheet):
+   28px with the `md` glyph, AE's pressed well for the armed state, the same
+   size as its neighbours. */
+.trigger,
+.triggerActive {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-height-lg);
+  min-width: var(--control-height-lg);
+  padding: 0 var(--space-1);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font: inherit;
+  transition:
+    color var(--motion-duration-fast) var(--motion-ease-standard),
+    background-color var(--motion-duration-fast) var(--motion-ease-standard);
+  outline: none;
+}
+
+.trigger {
+  color: var(--color-text-primary);
+}
+
+.trigger:hover {
+  color: var(--color-text-primary);
+}
+
+/* Armed: as After Effects shows its tools (owner, 2026-10-26) — no well, no
+   hover fill; the armed glyph takes the accent (TopNav .toolActive). */
+.triggerActive {
+  color: var(--color-primary-text);
+}
+
+.triggerActive:hover {
+  color: var(--color-primary-text);
+}
+
+/* A trigger that holds a flyout gets its own gutter for the mark. The `lg`
+   glyph fills the 28px box edge to edge, so a mark drawn inside that box sat
+   on the glyph's ink and the two read as one smudge (owner, 2026-10-27). The
+   button widens by the gutter instead; the glyph keeps its place and size. */
+.trigger:has(> .flyoutMark),
+.triggerActive:has(> .flyoutMark) {
+  padding-right: 10px;
+}
+
+/* The flyout mark — TopNav .flyoutMark, the same corner triangle. */
+.flyoutMark {
+  position: absolute;
+  right: 3px;
+  bottom: 5px;
+  width: 0;
+  height: 0;
+  border-left: 3px solid transparent;
+  border-right: 3px solid transparent;
+  border-top: 4px solid currentColor;
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.trigger:focus-visible,
+.triggerActive:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}

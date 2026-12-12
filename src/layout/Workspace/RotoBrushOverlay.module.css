@@ -1,0 +1,116 @@
+/*
+ * Roto Brush stroke layer. Above the picture, below the transform handles —
+ * and INERT unless the tool is active, so nothing here can ever intercept a
+ * pointer meant for a gizmo.
+ */
+.root {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  /* The brush circle (.cursor) is the pointer; the OS arrow would sit on top of it. */
+  cursor: none;
+  touch-action: none;
+}
+
+.svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* The Selection Brush's instant footprint: what the matte will be, under the SVG. */
+.footprint {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* ── The brush circle ────────────────────────────────────────────── */
+.cursor {
+  pointer-events: none;
+}
+
+.cursorRing {
+  fill: none;
+  stroke: var(--color-overlay-handle);
+  stroke-width: 1;
+}
+
+/* A dark ring just outside the bright one, so the circle reads over white footage. */
+.cursorHalo {
+  fill: none;
+  stroke: var(--color-overlay-handle-halo);
+  stroke-width: 1;
+}
+
+/* Where the brush is fully opaque (hardness < 100 %): a dashed inner ring. */
+.cursorHardness {
+  fill: none;
+  stroke: var(--color-overlay-handle);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.8;
+}
+
+.cursorDot {
+  fill: var(--color-overlay-handle);
+}
+
+/* The stroke in flight (its colour follows the kind through the parent's attribute). */
+.liveStroke {
+  fill: none;
+  stroke: var(--color-success);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+
+.live {
+  pointer-events: none;
+}
+
+.live[data-kind='bg'] .liveStroke {
+  stroke: var(--color-danger);
+}
+
+/* Foreground = "keep this". Background = "cut this". Two hues rather than
+   two dash patterns, because the strokes overlap and a pattern is unreadable
+   against footage. */
+.fg {
+  fill: none;
+  stroke: var(--color-success);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+
+.bg {
+  fill: none;
+  stroke: var(--color-danger);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+
+/* A dark halo under both, so a stroke stays visible over white footage. */
+.halo {
+  fill: none;
+  stroke: var(--color-overlay-handle-halo);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ── Status chip ─────────────────────────────────────────────────── */
+/* The selected subject's boundary (subjectBoundary.ts): AE's magenta line. */
+.boundary {
+  fill: none;
+  stroke: var(--color-overlay-subject-boundary);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 1px var(--color-overlay-handle-halo));
+}

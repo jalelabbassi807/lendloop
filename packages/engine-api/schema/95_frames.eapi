@@ -1,0 +1,270 @@
+// Frame channel: the engine's SECOND connection, separate from EngineMessage.
+//
+// docs/VIEWPORT_ROUTE.md (C1) decided that pixels never travel over the command
+// pipe: the engine renders into a ring of shared GPU textures and only announces
+// "frame ready in slot N"; the host releases a slot when Chromium has finished
+// with it; a full ring drops a frame and never blocks. These messages, plus the
+// supervisor's heartbeat, travel on their own pipe pair — the engine's fd 3
+// (engine → host) and fd 4 (host → engine) — so that a large query result never
+// delays a frame announcement or a slot release, and so that a heartbeat proves
+// the document core drains its queue (pong is answered by the core thread).
+//
+// Framing is the command pipe's: 4-byte little-endian length + one encoded
+// FrameChannelMessage. A payload is at most 4096 bytes (kMaxFramePayload in
+// native/protocol/include/premation/protocol/framing.hpp). These are NOT events:
+// they never enter EventBatch and carry no document revision of their own
+// (`revision` fields are what the frame shows / where the core was). The event
+// ids 2100–2199 that ENGINE_API.md §13 reserved for the frame route stay unused.
+
+family "FrameChannel";
+
+enum PixelFormat { rgba8unorm = 0; }
+
+/// Engine → host. The ring changed (first viewport, resize, GPU restart). Every slot of an older generation is gone; the host drops its imports of them.
+struct FrameSlots {
+  generation: u32 = 1;
+  viewport: u32 = 2;
+  width: u32 = 3;
+  height: u32 = 4;
+  format: PixelFormat = 5;
+  /// true: shared slots for sharedTexture import — Windows: NT handles valid in the host process, owned by the ENGINE (the host never closes one); macOS: global IOSurfaceIDs the host resolves with IOSurfaceLookup and holds while the ring is current. false: offscreen slots (headless, tests, the route-A copy); handles are 0.
+  shared: bool = 6;
+  /// One per slot, at most 16.
+  handles: u64[] = 7;
+  /// Linux dmabuf slots only (shared, `handles` = the dmabuf fd numbers IN THE ENGINE, which the host duplicates with pidfd_getfd): per slot, the single plane's row stride and offset in bytes and its size; empty elsewhere.
+  strides: u32[] = 8;
+  offsets: u32[] = 9;
+  sizes: u64[] = 10;
+  /// Linux dmabuf: the DRM format modifier of every slot (DRM_FORMAT_MOD_LINEAR = 0 — the engine allocates linear). 0 elsewhere.
+  modifier: u64 = 11;
+}
+
+/// Engine → host. A finished frame is in `slot` (the GPU work is complete: Electron's rgba import takes no fence). The slot belongs to the host until it sends FrameRelease for this generation + slot.
+struct FrameReady {
+  generation: u32 = 1;
+  slot: u32 = 2;
+  viewport: u32 = 3;
+  /// Frames not delivered since the previous FrameReady (ring full, or the clock ran ahead of the GPU).
+  dropped: u32 = 4;
+  /// Comp frame index.
+  frame: i64 = 5;
+  time: Time = 6;
+  /// Document revision the frame shows.
+  revision: Revision = 7;
+  /// Epoch microseconds — MEASUREMENT ONLY, never an input to pixels.
+  renderStartUs: f64 = 8;
+  renderDoneUs: f64 = 9;
+  width: u32 = 10;
+  height: u32 = 11;
+  /// Preview resolution: the frame fills only this top-left part of the slot (the page scales it up, nearest). 0 = the whole slot.
+  contentWidth: u32 = 12;
+  contentHeight: u32 = 13;
+}
+
+/// B4 — one subscribed layer's overlay geometry at the frame's time (setOverlayGeometry). Fields of kinds not subscribed are empty. Composition space is comp px, y down; `t` values are the layer's keyframe-axis seconds (what a Position key stores — the page's motion-path window and hover test compare them). One layer's geometry may arrive as SEVERAL records in a frame (the payload cap): the host merges them, CONCATENATING arrays in arrival order.
+struct OverlayLayerGeometry {
+  layer: LayerId = 1;
+  /// transform: the column-major 4×4 layer → comp matrix (getLayerTransforms: a 3D layer's world matrix, else the 2D chain as a 4×4).
+  matrix: f64[] = 2;
+  /// bounds: readGeometry's LOCAL box as x, y, width, height (getLayerBounds, layer space) …
+  box: f64[] = 3;
+  /// … and its four corners through the 2D world chain: x0, y0 … x3, y3 (getLayerBounds, comp space).
+  corners: f64[] = 4;
+  /// motionPath: the trajectory of the layer's Position, sampled over its keyed span (16 per key segment, at least 8), as t, x, y, z quadruples: x / y through the parent's world matrix at the frame's time (comp space), z the layer's raw z (0 for 2D; the page projects a 3D layer through its view camera).
+  path: f64[] = 5;
+  /// motionPath: one entry per Position key time: t, x, y, z, inX, inY, outX, outY — the key's point and its spatial tangent handles at their effective positions (comp space; NaN where a handle does not exist: the path's ends, a linear vertex).
+  pathKeys: f64[] = 6;
+  /// rig: unused — superseded by `rig` (B4 round 5, layer-space pins, bones, mesh); both engines send them empty.
+  pins: f64[] = 7;
+  bones: f64[] = 8;
+  /// textBox: a text layer's measured box, LOCAL x, y, width, height (the fixed paragraph box, else the font-metric selection box).
+  textBox: f64[] = 9;
+  /// motionPath: the trajectory at every composition frame of the keyed span (AE's velocity dots): t, x, y, z quadruples as `path`.
+  pathFrames: f64[] = 10;
+  /// motionPath: the position at the frame's own time: x, y, z (comp space as `path`), then that time on the layer's keyframe axis (seconds — the axis `path` / `pathKeys` times are on; block 3: what the viewport's motion-path display window centres on).
+  pathNow: f64[] = 11;
+  /// transform (block 3): the layer's OWN transform at the frame, stored units, animated values winning (what the 2D chain and the 3D compose read): x, y, z, rotation (Z, degrees), scaleX, scaleY (multipliers), anchorX, anchorY, anchorZ. The 2D `matrix` has no anchor term: the drawn content sits at matrix · T(−anchor) — what the viewport's selection box and hit test need. Empty for a layer with no geometry.
+  local: f64[] = 12;
+  /// scene3d (B4 round 5): a camera's, light's or 3D layer's reference-geometry inputs at the frame; absent for any other layer. Rides the layer's first record.
+  scene?: OverlayScene3D = 40;
+  /// rig (B4 round 5): the layer's puppet pins / skeleton at the frame (OverlayRig); absent without a rig to show. A long rig spans several records: the `rig` arrays of a layer's records concatenate in arrival order.
+  rig?: OverlayRig = 50;
+  /// plugin (SDK 1.1): what the layer's native plugin effects draw over the viewer (PR_CMD_DRAW_OVERLAY), evaluated at the frame's time, LAYER space. Items travel whole in plugin-only records (concatenate in arrival order).
+  plugin: OverlayPluginItem[] = 60;
+}
+
+/// Plugin SDK 1.1 — one item of a plugin effect's viewer overlay, LAYER px (the layer's local space, as `box`).
+struct OverlayPluginItem {
+  /// The effect's path under the layer (`effects/<id>`), for dragEffectOverlay.
+  effect: string = 1;
+  /// `line` | `path` | `handle`.
+  kind: string = 2;
+  /// x, y pairs: a line's two ends, a path's points, a handle's position.
+  points: f64[] = 3;
+  closed: bool = 4;
+  /// Straight rgba 0..1; empty = the viewer's handle colour.
+  color: f64[] = 5;
+  /// A handle's id (dragEffectOverlay `handle`).
+  handle: u32 = 6;
+  /// A handle's shape: 0 square, 1 circle, 2 crosshair.
+  shape: u32 = 7;
+  /// SDK 1.2 (PR_OVERLAY_SPACE_*): 0 = `points` are LAYER px (mapped with the layer), 1 = COMPOSITION px (a point the plugin projected through the comp camera itself; mapped by the viewer's comp → screen only).
+  space: u32 = 8;
+}
+
+/// B4 round 5 — one puppet pin as the rig resolves it at a time (OverlayRig, getRigPose). Layer space: the layer's local px, the space readGeometry's box is in.
+struct RigPinPose {
+  id: string = 1;
+  /// pinKindOf: advanced (the default), position, bend, starch, overlap.
+  kind: string = 2;
+  /// Where the pin is DRAWN: its live position — a bend pin's solved mesh vertex — carried through the skeleton pose (identity without one).
+  x: f64 = 3;
+  y: f64 = 4;
+  /// The same point before the skeleton (the puppet's rest space): the pivot a rotate / scale gesture measures from.
+  cx: f64 = 5;
+  cy: f64 = 6;
+  /// Live rotation (degrees) and scale (1 = 100%) at the time.
+  rotation: f64 = 7;
+  scale: f64 = 8;
+}
+/// B4 round 5 — one bone of a skeleton at a time (OverlayRig, getRigPose).
+struct RigBonePose {
+  id: string = 1;
+  /// The LIVE pose before IK: the bone's tracks at the time over its stored values (parent space; rotation in radians, the rig's unit).
+  x: f64 = 2;
+  y: f64 = 3;
+  rotation: f64 = 4;
+  scaleX: f64 = 5;
+  scaleY: f64 = 6;
+  /// The SOLVED pose (FK + the IK goals in IK mode), same space.
+  posedX: f64 = 7;
+  posedY: f64 = 8;
+  posedRotation: f64 = 9;
+  /// The solved world matrix a, b, c, d, e, f (layer space): the root is (e, f), the tip the matrix at (length, 0).
+  world: f64[] = 10;
+}
+/// B4 round 5 — one stored IK goal at a time (OverlayRig, getRigPose), in the rig's stored order, disabled ones included.
+struct RigIkGoal {
+  bone: string = 1;
+  enabled: bool = 2;
+  /// The goal and its pole live at the time (their tracks over the stored values; layer space).
+  x: f64 = 3;
+  y: f64 = 4;
+  /// x, y; empty = none.
+  pole: f64[] = 5;
+  /// As stored (absent = the solver's default of 2).
+  chainLength?: f64 = 6;
+  /// The chain's mode at the time: the ikMode track (≥ 0.5 = ik) over the stored mode, `ik` by default. Only an enabled goal in `ik` mode solves.
+  mode: string = 7;
+}
+/// B4 round 5 — what the Puppet Pin and Bone overlays draw for one layer at the frame, resolved as buildSnapshot resolves the rig (the puppet solve in rest space, then the skeleton pose on top). Every point is LAYER space (the layer's local px — the space `box` is in).
+struct OverlayRig {
+  /// The puppet pins, stored order.
+  pins: RigPinPose[] = 1;
+  /// The skeleton's bones, stored order: live and solved pose, solved world matrix.
+  bones: RigBonePose[] = 2;
+  /// Every stored IK goal, live at the frame.
+  ik: RigIkGoal[] = 3;
+  /// The deformed mesh as it renders — puppet, then skeleton: x, y per vertex …
+  vertices: f64[] = 4;
+  /// … the REST mesh, index-aligned: x, y per vertex (weights and paint address these indices) …
+  rest: f64[] = 5;
+  /// … its triangles, vertex index triples in the authored order …
+  triangles: u32[] = 6;
+  /// … and the puppet lattice: its unique edges as index pairs (a grid mesh keeps the rest-axis edges only — boxes, not triangles; an outline mesh keeps every edge).
+  edges: u32[] = 7;
+  /// The focus bone's (OverlayRigOptions.bone) bind weight per vertex; empty without one.
+  weights: f64[] = 8;
+  /// The focus pin's (OverlayRigOptions.pin) Position trajectory through the pose: x, y pairs, 24 per key span; empty under two keys.
+  pinPath: f64[] = 9;
+  /// The focus pin's Position keys (two or more): per key t (keyframe-axis s), restX, restY (the stored point), x, y (posed), inX, inY, outX, outY (the posed tangent handles; NaN where none).
+  pinKeys: f64[] = 10;
+}
+
+/// B4 round 5 — which of the viewport's 3D reference objects a scene3d record describes.
+enum Scene3DRole { camera = 0; light = 1; layer = 2; }
+
+/// B4 round 5 — what the viewport's 3D chrome (frustums, light cones, layer cages, device handles, the focus plane, the 3D gizmo) reads for one layer at the frame, resolved as the renderer resolves it (sceneGizmoData.ts / deviceHandles.ts). World = composition space, y down; animated values win over stored ones, parents lifted.
+struct OverlayScene3D {
+  role: Scene3DRole = 1;
+  /// camera: the resolved Camera3D (cameraFromNode, parent-lifted): position x, y, z, focalLength, principal x, y, yaw, pitch, roll (degrees; zero = no orientation).
+  lens: f64[] = 2;
+  /// camera: the Point of Interest, parent-lifted (readCameraPoi; empty = a one-node camera). light: its POI, parent-lifted (empty = none).
+  poi: f64[] = 3;
+  /// camera: readCameraFocusDistance (px).
+  focusDistance: f64 = 4;
+  /// camera: readNodeDof — strength, focus, aperture, focalLength, fStop (NaN = the legacy ramp); empty = depth of field off.
+  dof: f64[] = 5;
+  /// light: readNodeLight's type (parallel, spot, point, ambient, environment).
+  lightType: string = 6;
+  /// light: the world position (deviceWorldPosition).
+  position: f64[] = 7;
+  /// light: radius, cone, coneFeather, and the aim in degrees (lightAngle + the layer's world Z rotation) — what buildLightGizmo takes.
+  light: f64[] = 8;
+  /// layer: the local transform sampled at the frame (sampleTransform3DAtPlayhead): x, y, z, rotationX, rotationY, rotation, scaleX, scaleY, scaleZ, orientationX, orientationY, orientationZ (stored units; position in the parent's space — `parent` lifts it to the world).
+  local: f64[] = 9;
+  /// layer: the extrusion depth (animated winning, ≥ 0).
+  extrusion: f64 = 10;
+  /// every role: the parent chain's world 4×4, column-major (parentWorldMatrixAt; empty = no parent) — what a device drag inverts to write parent-space values.
+  parent: f64[] = 11;
+}
+
+/// B4 round 5 — a subscribed view mode's resolved view camera at the frame (setOverlayGeometry `views`).
+struct OverlayView {
+  /// The mode as subscribed.
+  mode: string = 1;
+  /// The camera layer the view looks through at the frame's time — the renderer's own pick (threed_port.cpp view_camera_node): a `camera:<id>` view's camera, else the composition's topmost enabled camera that is inside its in/out bar at the frame; empty = none (the default camera). The chrome, the gizmos and the camera tools all use it, so they sit on the frame drawn. Reported for the axis and custom views too.
+  camera: LayerId = 2;
+  /// The same layer as `camera` (kept for readers that asked for the renderer's pick by this name); empty = none.
+  liveCamera: LayerId = 3;
+  /// `camera` resolved at the frame's time (cameraFromNode, parent-lifted; the default camera when none): position x, y, z, focalLength, principal x, y, yaw, pitch, roll. The axis views project without it; a custom view replaces it with its stored camera (editor state).
+  lens: f64[] = 4;
+  /// The composition size the view was resolved at.
+  compWidth: f64 = 5;
+  compHeight: f64 = 6;
+}
+
+/// Engine → host. The overlay geometry of the NEXT FrameReady of `viewport` with this generation and frame (B4, setOverlayGeometry). One frame's records may span several messages (the 4096-byte payload cap; a layer's kinds can arrive in separate records, and they merge): the host collects them until `last`, then delivers them with that FrameReady. Sent only while the viewport has a subscription.
+struct FrameGeometry {
+  viewport: u32 = 1;
+  generation: u32 = 2;
+  frame: i64 = 3;
+  time: Time = 4;
+  revision: Revision = 5;
+  layers: OverlayLayerGeometry[] = 6;
+  last: bool = 7;
+  /// B4 round 5: the subscribed views' cameras (setOverlayGeometry `views`), in subscription order; they ride the frame's first message.
+  views: OverlayView[] = 10;
+}
+
+/// Engine → host. Heartbeat answer, sent by the document core thread.
+struct FramePong {
+  nonce: u64 = 1;
+  revision: Revision = 2;
+  playing: bool = 3;
+  /// Messages waiting in the core queue when the ping was served.
+  queued: u32 = 4;
+  /// Liveness is not idleness: when the core thread has been inside ONE item
+  /// (a request, a tick's frame build) for a while, the engine's watchdog
+  /// thread answers the ping instead, with how long the core has been on it.
+  /// 0 from the core thread itself (it drained its queue to this ping).
+  busyMs?: u32 = 5;
+  /// What the core is on when busyMs > 0 (`command createLayer`, `tick (playing)`); "" otherwise.
+  busy?: string = 6;
+}
+
+/// Host → engine. Chromium is done with a slot. A stale generation is ignored.
+struct FrameRelease { generation: u32 = 1; slot: u32 = 2; }
+
+/// Host → engine. Heartbeat.
+struct FramePing { nonce: u64 = 1; }
+
+/// Every message on the frame channel (fd 3 / fd 4). Unknown variants are skipped by both sides.
+union FrameChannelMessage flat {
+  slots: FrameSlots = 1;
+  frameReady: FrameReady = 2;
+  pong: FramePong = 3;
+  geometry: FrameGeometry = 4;
+  release: FrameRelease = 16;
+  ping: FramePing = 17;
+}

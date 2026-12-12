@@ -1,0 +1,13 @@
+{
+  "name": "@motion/render-worker",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Private POST /render service for motion-back's Automation API — renders an EditorDocument to mp4 through premation-engine --export.",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "electron electron/main.cjs",
+    "smoke": "node smoke.mjs",
+    "smoke:tiktok": "node tiktok-smoke.mjs",
+    "benchmark": "node benchmark.mjs"
+  }
+}

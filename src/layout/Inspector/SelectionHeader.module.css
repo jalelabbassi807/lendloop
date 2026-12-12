@@ -1,0 +1,128 @@
+/*
+ * SelectionHeader — the identity row at the top of the Properties body: label
+ * colour, kind glyph, name (double-click to rename) and the kind chip. The
+ * layer switches are rows in the panel's ≡ menu, not buttons here.
+ */
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+}
+
+.swatchBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-standard),
+    color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.swatchBtn:hover {
+  background: var(--color-hover);
+}
+
+.swatchBtn:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.colorItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.kindIcon {
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+
+/* The layer's name is its renamable VALUE, not a heading: the panel `value`
+   role's weight in the text face (the panel's only title is its tab). It is
+   what gives way in a narrow panel; the kind chip after it does not. */
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-value);
+  color: var(--color-text-primary);
+  cursor: default;
+  user-select: none;
+}
+
+/* "3 layers" is short and is the point; the breakdown chip yields instead. */
+.nameCount {
+  flex: 1 0 auto;
+}
+
+.name:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+  border-radius: var(--radius-control);
+}
+
+.nameInput {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-focus-ring);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-0);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-value);
+}
+
+.nameInput:focus {
+  outline: none;
+}
+
+/*
+ * The kind, as a small bordered chip in the panel `label` role (2026-10-08).
+ * As muted text at the row's end it was the first thing cut off, and read like
+ * a second title. `flex: none`: it never truncates — the name gives way.
+ */
+.kindChip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-height-2xs);
+  /* Plain muted text after the name (2026-10-14): a bordered chip read as a
+     second button in a row that already has the name and the swatch. */
+  padding: 0;
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-label);
+  line-height: 1;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+
+/* A multi-selection's breakdown can run long; that chip alone may yield. */
+.kindChipShrink {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-block;
+  line-height: calc(var(--control-height-2xs) - 2px);
+}

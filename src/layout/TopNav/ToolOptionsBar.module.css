@@ -1,0 +1,287 @@
+/* Contextual tool-options strip under the toolbar. */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 30px;
+  padding: 0 var(--space-4);
+  background: var(--color-surface-1);
+  border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.bar::-webkit-scrollbar {
+  display: none;
+}
+
+/*
+ * The same options as a run INSIDE the tool row (TopNav): no strip of its own.
+ * It takes what the tools leave and scrolls sideways if a tool has more
+ * options than there is room for; empty, it takes no room at all.
+ */
+.barInline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  /* What the tools leave, and no more: its own width is not a claim on the
+     row. A container, so the hints below can step aside as it narrows. */
+  flex: 1 1 0;
+  min-width: 0;
+  container: tool-options / inline-size;
+  height: 100%;
+  padding-left: var(--space-3);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.barInline::-webkit-scrollbar {
+  display: none;
+}
+
+/* The strip scrolls; its controls never squeeze into one another. */
+.bar > *,
+.barInline > * {
+  flex-shrink: 0;
+}
+
+/* Roto's Refine popover: the matte-edge controls that would not fit in the row. */
+.refinePanel {
+  display: grid;
+  grid-template-columns: auto;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  min-width: 200px;
+}
+
+.refinePanel > .opt {
+  justify-content: space-between;
+}
+
+.barInline:empty {
+  display: none;
+}
+
+.opt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  white-space: nowrap;
+  --value-field-bg: var(--color-surface-2);
+  --value-field-border: var(--color-border);
+  --value-field-color: var(--color-text-primary);
+}
+
+.optLabel {
+  font-size: var(--font-size-micro);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-tertiary);
+  user-select: none;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Fill & Stroke type dropdowns in shape/pen tool options */
+.paintSelect,
+.opt select {
+  height: 22px;
+  padding: 0 var(--space-2);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+  color-scheme: inherit;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-standard),
+    border-color var(--motion-duration-fast) var(--motion-ease-standard),
+    color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.paintSelect:hover,
+.opt select:hover {
+  background: var(--color-surface-3);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-primary);
+}
+
+.paintSelect:focus-visible,
+.opt select:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.paintSelect option,
+.opt select option {
+  background: var(--color-surface-2);
+  color: var(--color-text-primary);
+}
+
+/* Tactile swatch button matching the 22px height of tool-options controls */
+.paintSwatchTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  flex: none;
+  box-sizing: border-box;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-standard),
+    border-color var(--motion-duration-fast) var(--motion-ease-standard),
+    transform var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.paintSwatchTrigger:hover {
+  background: var(--color-surface-3);
+  border-color: var(--color-border-strong);
+}
+
+.paintSwatchTrigger:active {
+  transform: scale(0.95);
+}
+
+.paintSwatchTrigger:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.paintSwatchTrigger span[class*="compactSwatch"] {
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+
+/* The eraser's "Undo last stroke". A button among the value fields, so it takes
+   the same height and sits on the same baseline as the Rows beside it. */
+.action {
+  height: var(--control-height-md);
+  padding: 0 var(--space-3);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.action:hover {
+  background: var(--color-surface-3);
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.kinds {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.kind,
+.kindActive {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.kind:hover {
+  background: var(--color-surface-2);
+  color: var(--color-text-primary);
+}
+
+.kindActive {
+  background: var(--color-surface-3);
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
+}
+
+.kind:focus-visible,
+.kindActive:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.kindSwatch {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+/* A hint is prose, not a control: in the inline strip it is the one thing
+   that gives way — ending in an ellipsis rather than being cut mid-letter at
+   the strip's edge. The strip's other children keep `flex-shrink: 0`. */
+.barInline > .hint {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A secondary tip leaves first, then every hint: a few words ending in "…"
+   read as clutter, and the controls are what the row is for. The warning
+   stays — it says why the tool will not act. */
+@container tool-options (max-width: 520px) {
+  .hintSecondary {
+    display: none;
+  }
+}
+
+@container tool-options (max-width: 220px) {
+  .hint:not(.hintWarning) {
+    display: none;
+  }
+}
+
+/* Warning-tinted hint: a tool that cannot act until the selection changes. */
+.hintWarning {
+  color: var(--color-warning);
+}
+
+/* Pushes the snap-to-pixel mode badge to the far end of the bar, so its
+   position does not shift as the tool options beside it change width. */
+.snapSpacer {
+  flex: 1 1 auto;
+  min-width: var(--space-2);
+}

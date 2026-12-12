@@ -1,0 +1,199 @@
+/**
+ * The two footage-assembly gestures, as one flow each.
+ *
+ * Both are reachable from four places — the Assets panel's context menu, the
+ * Composition menu, the command palette, and (for Assemble) a selected video
+ * layer — so the dialog, the progress reporting, the notification wording and
+ * above all the history boundary live HERE rather than being written once per
+ * entry point. Four copies of "wrap this in one undo entry" is four chances to
+ * get the boundary wrong, and a half-wrapped assembly is unrecoverable by the
+ * user.
+ *
+ * Layout rather than core because both flows are conversations: they open
+ * modals, report progress and notify. The parts that edit the document are
+ * engine edits in `@layout/Workspace/footageEdits` (`newCompFromClipsEdit`,
+ * `assembleShotsEdit`), each ONE undo entry, callable without any of this.
+ */
+
+import { useUIStore } from '@stores/uiStore';
+import { customPrompt } from '@components/Modal';
+import type { ImportedAsset } from '@stores/assetStore';
+import { useSelectionStore } from '@stores/selectionStore';
+import { documentMirror } from '@stores/documentMirror';
+import { settingsFps } from '@core/mirror/compFacts';
+import { DEFAULT_COMPOSITION } from '@stores/compositionStore';
+import { detectForAssembly } from '@core/composition/assembleFromFootage';
+import { assembleShotsEdit, newCompFromClipsEdit, newCompFromFootageEdit } from '@layout/Workspace/footageEdits';
+import { openAssembleDialog } from './AssembleDialog';
+import { t } from '@core/i18n';
+
+type Level = 'info' | 'success' | 'warning' | 'error';
+
+function notify(message: string, level: Level = 'info', durationMs = 3600): void {
+  useUIStore.getState().notify({ level, message, durationMs });
+}
+
+// ── New Composition from Selected Clips ────────────────────────────
+
+/**
+ * Ask for the overlap, then build the comp.
+ *
+ * FRAMES, not the seconds Sequence Layers asks for: this dialog appears before
+ * the comp exists, so "0.5s" would be quoted against a frame rate the user
+ * cannot see yet and which the first clip is about to decide. A frame is a
+ * frame whatever the rate turns out to be.
+ */
+export async function runNewCompFromClips(assets: ReadonlyArray<ImportedAsset>): Promise<void> {
+  if (assets.length === 0) {
+    notify(t('assets.assembly.selectFootage', 'Select footage in the Assets panel first'), 'warning');
+    return;
+  }
+
+  let overlapFrames = 0;
+  if (assets.length > 1) {
+    const raw = await customPrompt(
+      t('assets.assembly.fromClipsTitle', 'New Composition from Selected Clips'),
+      `${t(
+        'assets.assembly.fromClipsBody',
+        'Build a composition sized and timed to “{name}”, and lay all {n} clips end-to-end in panel order.',
+        { name: assets[0]!.name, n: assets.length },
+      )}\n\n${t(
+        'assets.assembly.overlapHelp',
+        'Overlap in FRAMES — 0 butts them together; above 0 overlaps each pair by that much and cross-dissolves opacity across the overlap.',
+      )}`,
+      '0',
+      { placeholder: t('assets.assembly.overlapPlaceholder', 'e.g. 12'), confirmLabel: t('assets.assembly.create', 'Create') },
+    );
+    if (raw === null) return;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      notify(t('assets.assembly.overlapInvalid', 'Overlap must be a number of frames, 0 or more'), 'warning');
+      return;
+    }
+    overlapFrames = Math.round(parsed);
+  }
+
+  try {
+    // Not `assembleComposition`: it has neither the router's fitting nor the dissolves, nor
+    // the pristine-comp adoption. The engine refusing is toasted by the edit.
+    const result = await newCompFromClipsEdit(assets, overlapFrames);
+    if (!result) return;
+    const n = result.layers.length;
+    notify(
+      result.sequenced && result.overlapFrames > 0
+        ? t('assets.assembly.builtDissolve', 'Composition built from {n} clips with a {frames}-frame cross-dissolve', { n, frames: result.overlapFrames })
+        : result.sequenced
+          ? t('assets.assembly.builtSequenced', 'Composition built from {n} clips, end-to-end', { n })
+          : n === 1
+            ? t('assets.assembly.builtOne', 'Composition built from the clip')
+            : t('assets.assembly.builtOther', 'Composition built from {n} clips', { n }),
+      'success',
+    );
+  } catch (err) {
+    notify(
+      t('assets.assembly.fromClipsFailed', 'New Composition from Clips failed: {error}', { error: err instanceof Error ? err.message : String(err) }),
+      'error',
+      6000,
+    );
+  }
+}
+
+// ── Assemble from Footage ──────────────────────────────────────────
+
+/** What an assembly can start from. */
+export type AssembleTarget =
+  | { kind: 'layer'; nodeId: string }
+  | { kind: 'asset'; asset: ImportedAsset };
+
+/** The first selected layer whose source is a video item, or null (B4: the document mirror). */
+export function selectedVideoLayerId(): string | null {
+  const m = documentMirror();
+  for (const id of useSelectionStore.getState().ids) {
+    const source = m.layer(id)?.source;
+    const item = source ? m.item(source) : undefined;
+    if (item?.kind === 'footage' && item.mediaType === 'video') return id;
+  }
+  return null;
+}
+
+/**
+ * Detect the cuts in the target and assemble it.
+ *
+ * ## The two history entries an ASSET target produces, on purpose
+ *
+ * Starting from an asset needs a comp to assemble in, and building that comp is
+ * `newCompFromFootageEdit` — the same act as the panel's own "New Comp
+ * from Footage", which has always been its own undo step. Folding it into the
+ * assembly would mean one Ctrl+Z threw away the composition as well as the cut,
+ * which is not what "undo the assembly" means to anyone.
+ *
+ * So: the comp is created as its own step (only after the dialog is confirmed,
+ * so cancelling leaves the project untouched), and the ASSEMBLY — every split,
+ * every drop, the sequencing and its crossfades — is exactly one entry, which
+ * is the thing this feature promises.
+ */
+export async function runAssembleFromFootage(target: AssembleTarget): Promise<void> {
+  const m = documentMirror();
+
+  // The dialog opens FIRST, before anything is created or read, so Cancel is
+  // free. Its frame rate is the one the result will be quoted in: the layer's
+  // comp, or the rate the file itself reports for footage with no comp yet.
+  const fps =
+    target.kind === 'layer'
+      ? settingsFps(m.comp(m.layer(target.nodeId)?.comp ?? '')?.settings, 0) || DEFAULT_COMPOSITION.fps
+      : target.asset.metadata?.fps && target.asset.metadata.fps > 0
+        ? target.asset.metadata.fps
+        : DEFAULT_COMPOSITION.fps;
+  const name =
+    target.kind === 'layer'
+      ? (m.layer(target.nodeId)?.name ?? 'the clip')
+      : target.asset.name;
+
+  const opts = await openAssembleDialog(name, fps);
+  if (!opts) return;
+
+  try {
+    let nodeId: string;
+    if (target.kind === 'layer') {
+      nodeId = target.nodeId;
+    } else {
+      const made = await newCompFromFootageEdit(target.asset);
+      if (!made) {
+        notify(t('assets.assembly.placeFailed', 'Assemble from Footage: the clip could not be placed in a composition.'), 'error', 6000);
+        return;
+      }
+      nodeId = made.layer;
+    }
+
+    // B4-kept: scene-edit detection is an engine job run from the UI (decodes the clip's frames) — not
+    // registered as an engine job yet (G).
+    const { cutsCompSec, status } = await detectForAssembly(nodeId, opts);
+    if (status === 'cancelled') {
+      notify(t('assets.assembly.cancelled', 'Assemble from Footage: cancelled.'), 'info');
+      return;
+    }
+    if (cutsCompSec.length === 0) {
+      notify(t('assets.assembly.noCuts', 'Assemble from Footage: no cuts found in this clip.'), 'info');
+      return;
+    }
+
+    const report = await assembleShotsEdit(nodeId, { cutsCompSec, fps, dissolveFrames: opts.dissolveFrames, minShotFrames: opts.minShotFrames });
+    if (!report) return;
+
+    const cuts = cutsCompSec.length;
+    const shots = report.shots.length;
+    const parts = [
+      cuts === 1 ? t('assets.assembly.cutsOne', '{n} cut', { n: cuts }) : t('assets.assembly.cutsOther', '{n} cuts', { n: cuts }),
+    ];
+    parts.push(shots === 1 ? t('assets.assembly.shotsOne', '{n} shot', { n: shots }) : t('assets.assembly.shotsOther', '{n} shots', { n: shots }));
+    if (report.dropped > 0) parts.push(t('assets.assembly.dropped', '{n} dropped', { n: report.dropped }));
+    if (opts.dissolveFrames > 0) parts.push(t('assets.assembly.dissolves', '{n}-frame dissolves', { n: opts.dissolveFrames }));
+    notify(t('assets.assembly.assembled', 'Assembled: {parts}.', { parts: parts.join(', ') }), 'success', 5000);
+  } catch (err) {
+    notify(
+      t('assets.assembly.failed', 'Assemble from Footage failed: {error}', { error: err instanceof Error ? err.message : String(err) }),
+      'error',
+      6000,
+    );
+  }
+}

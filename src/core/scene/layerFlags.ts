@@ -1,0 +1,161 @@
+/**
+ * layerFlags — the AE switch column as ONE set of verbs.
+ *
+ * The eight switches AE puts beside a layer (shy, collapse/rasterize, quality,
+ * fx, frame blend, motion blur, adjustment, guide, preserve transparency, 3D)
+ * each write somewhere different: some are node props, some are effect-stack
+ * state, two need a second gate turned on with them, and one — `shy` — is view
+ * state with no render meaning at all. That knowledge was written out inline in
+ * `App.tsx`'s `onTrackToggleFlag`, which is where the TIMELINE happens to
+ * render its switches. Anything else that wanted the same switch had to copy
+ * it, and two things already had: `CompositingSection` and `SelectionHeader`
+ * each re-derive the motion-blur / adjustment pair.
+ *
+ * So the verbs live here, beside the scene graph they write, and the panels
+ * render buttons over them. A switch the Scene tree offers and the timeline
+ * offers are then the same switch — not two that agree today.
+ *
+ * Three questions per flag, and each has one answer here:
+ *   • `readLayerFlag`      — is it on for this node?
+ *   • `layerFlagAvailable` — can this KIND carry it at all? (3D on a camera
+ *     cannot, frame blending on a shape cannot — AE greys those out rather
+ *     than lighting an icon that changes no pixel)
+ *   • `toggleLayerFlag`    — flip it, with the feedback the flag needs.
+ *
+ * `toggleLayerFlag` does NOT open a history entry: it is a builder for
+ * off-document callers (an importer). The panels send engine commands — the
+ * anchored multi-layer toggle is layout/Scene/layerSwitchEdits.ts
+ * `toggleLayerFlagsEdit`, one entry for the whole set.
+ */
+
+import { readNodeKind } from './sceneDerive';
+import {   supportsContinuousRaster } from './continuousRaster';
+import {  readNodeQuality,  type LayerQuality } from '@core/effects/layerQuality';
+import type { SceneNode } from '@core/types';
+import { t } from '@core/i18n';
+
+/** Every switch this module speaks. */
+export type LayerFlag =
+  | 'shy'
+  | 'collapse'
+  | 'quality'
+  | 'fxEnabled'
+  | 'frameBlend'
+  | 'motionBlur'
+  | 'adjustment'
+  | 'guide'
+  | 'preserveTransparency'
+  | 'threeD';
+
+/** How a row draws one switch for one layer. */
+export interface LayerFlagFace {
+  label: string;
+  title: string;
+  icon?: string;
+  glyph?: string;
+}
+
+export interface LayerFlagDef {
+  id: LayerFlag;
+  /** Accessible name and menu label. */
+  label: string;
+  /** Icon when the flag is ON; `glyph` instead for the ones AE draws as text. */
+  icon?: string;
+  glyph?: string;
+  /** Long-form tooltip, shown on the switch. */
+  title: string;
+  /**
+   * Not an on/off flag but a cycle through more than two positions — Quality
+   * is Best → Draft → Wireframe → Best. `readLayerFlag` still answers "is it
+   * off its default", which is what a lit switch means; `describe` says which
+   * position it is actually in.
+   */
+  cycles?: boolean;
+  /**
+   * What this switch is called ON THIS LAYER, when that is not fixed. Two of
+   * them are not: AE's sunburst is Collapse Transformations on a placed comp
+   * and Continuous Rasterize on a vector layer, and Quality names its current
+   * position. Absent means the static fields above apply to every layer.
+   */
+  describe?: (node: SceneNode) => LayerFlagFace;
+}
+
+/** The three positions of the Quality switch, as AE draws them. */
+export const QUALITY_FACE: Readonly<Record<LayerQuality, LayerFlagFace>> = {
+  best: { get label() { return t('core.layerFlags.qualityBest', 'Quality: Best'); }, get title() { return t('core.layerFlags.titleQualityBestClickForDraft', 'Quality: Best — click for Draft'); }, glyph: '/' },
+  draft: { get label() { return t('core.layerFlags.qualityDraft', 'Quality: Draft'); }, get title() { return t('core.layerFlags.titleQualityDraftClickForWireframe', 'Quality: Draft — click for Wireframe'); }, glyph: '\\' },
+  wireframe: {
+    get label() { return t('core.layerFlags.qualityWireframe', 'Quality: Wireframe'); },
+    get title() { return t('core.layerFlags.titleQualityWireframeViewportOnlyExports', 'Quality: Wireframe (viewport only — exports as Best) — click for Best'); },
+    glyph: '□',
+  },
+};
+
+/** The sunburst's two names: Collapse Transformations on a placed comp, Continuous Rasterize on a vector layer. */
+export const COLLAPSE_FACE: Readonly<Record<'collapse' | 'raster', LayerFlagFace>> = {
+  collapse: { get label() { return t('core.layerFlags.collapseTransformations', 'Collapse Transformations'); }, get title() { return t('core.layerFlags.titleCollapseTransformations', 'Collapse Transformations'); }, icon: 'star' },
+  raster: { get label() { return t('core.layerFlags.continuousRasterize', 'Continuous Rasterize'); }, get title() { return t('core.layerFlags.titleContinuousRasterize', 'Continuous Rasterize'); }, icon: 'star' },
+};
+
+/** What AE's single sunburst means on this layer, or null when it means nothing. */
+export function collapseSwitchKind(node: SceneNode | undefined): 'collapse' | 'raster' | null {
+  if (!node) return null;
+  if (readNodeKind(node) === 'comp') return 'collapse';
+  if (supportsContinuousRaster(node)) return 'raster';
+  return null;
+}
+
+/**
+ * The switches, in AE's column order. The Scene panel renders a SUBSET of this
+ * (the user picks which, see `sceneViewStore`); the timeline renders all of it.
+ * One list, so the two panels cannot end up offering different switches.
+ */
+export const LAYER_FLAGS: readonly LayerFlagDef[] = [
+  { id: 'shy', get label() { return t('core.layerFlags.shy', 'Shy'); }, icon: 'shy', get title() { return t('core.layerFlags.titleShyHiddenWhileHideShy', 'Shy — hidden while "Hide Shy Layers" is on'); } },
+  {
+    id: 'collapse',
+    get label() { return t('core.layerFlags.collapseTransformations', 'Collapse Transformations'); },
+    icon: 'star',
+    get title() { return t('core.layerFlags.titleCollapseTransformationsContinuousRasterize', 'Collapse Transformations / Continuous Rasterize'); },
+    // ONE switch, one meaning per layer type — see `collapseSwitchKind`. It is
+    // the reason this def needs `describe`: calling it "Collapse
+    // Transformations" on a text layer would name something that layer cannot do.
+    describe: (node) => COLLAPSE_FACE[collapseSwitchKind(node) === 'collapse' ? 'collapse' : 'raster'],
+  },
+  {
+    id: 'quality',
+    get label() { return t('core.layerFlags.quality', 'Quality'); },
+    glyph: '/',
+    get title() { return t('core.layerFlags.titleQualityBestDraftWireframe', 'Quality: Best / Draft / Wireframe'); },
+    cycles: true,
+    describe: (node) => QUALITY_FACE[readNodeQuality(node)],
+  },
+  { id: 'fxEnabled', get label() { return t('core.layerFlags.effects', 'Effects'); }, glyph: 'fx', get title() { return t('core.layerFlags.titleToggleEffectsFx', 'Toggle Effects (fx)'); } },
+  { id: 'frameBlend', get label() { return t('core.layerFlags.frameBlending', 'Frame Blending'); }, icon: 'video', get title() { return t('core.layerFlags.titleFrameBlending', 'Frame Blending'); } },
+  { id: 'motionBlur', get label() { return t('core.layerFlags.motionBlur', 'Motion Blur'); }, icon: 'motion-blur', get title() { return t('core.layerFlags.titleToggleMotionBlur', 'Toggle Motion Blur'); } },
+  { id: 'adjustment', get label() { return t('core.layerFlags.adjustmentLayer', 'Adjustment Layer'); }, icon: 'adjustment', get title() { return t('core.layerFlags.titleToggleAdjustmentLayer', 'Toggle Adjustment Layer'); } },
+  { id: 'guide', get label() { return t('core.layerFlags.guideLayer', 'Guide Layer'); }, icon: 'frame', get title() { return t('core.layerFlags.titleGuideLayerVisibleWhileEditing', 'Guide layer — visible while editing, omitted from export'); } },
+  {
+    id: 'preserveTransparency',
+    get label() { return t('core.layerFlags.preserveUnderlyingTransparency', 'Preserve Underlying Transparency'); },
+    glyph: 'T',
+    get title() { return t('core.layerFlags.titlePreserveUnderlyingTransparencyVisibleOnly', 'Preserve Underlying Transparency — visible only where layers beneath are opaque'); },
+  },
+  { id: 'threeD', get label() { return t('core.layerFlags.n3dLayer', '3D Layer'); }, icon: '3d', get title() { return t('core.layerFlags.titleToggle3dLayer', 'Toggle 3D Layer'); } },
+];
+
+const FLAG_BY_ID = new Map(LAYER_FLAGS.map((f) => [f.id, f]));
+
+export function layerFlagDef(flag: LayerFlag): LayerFlagDef {
+  const def = FLAG_BY_ID.get(flag);
+  /* istanbul ignore next — the type makes this unreachable from TypeScript. */
+  if (!def) throw new Error(`unknown layer flag: ${flag}`);
+  return def;
+}
+
+/** How this switch should be drawn and named for this layer. */
+export function describeLayerFlag(node: SceneNode, flag: LayerFlag): LayerFlagFace {
+  const def = layerFlagDef(flag);
+  if (def.describe) return def.describe(node);
+  return { label: def.label, title: def.title, icon: def.icon, glyph: def.glyph };
+}

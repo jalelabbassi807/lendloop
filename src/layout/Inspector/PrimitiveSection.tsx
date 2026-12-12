@@ -1,0 +1,213 @@
+/**
+ * PrimitiveSection — the shape parameters of a parametric 3D primitive.
+ *
+ * A sphere/cylinder/cone/torus/capsule/box layer stores NUMBERS, not geometry
+ * (see core/scene/primitiveLayer.ts), so this panel is where those numbers
+ * live: the type itself, its radii/height/tube, and how finely it is
+ * tessellated. Editing any of them mints a new mesh (and a new GPU buffer key)
+ * on the next frame — which is what "re-generate when params change" means
+ * here; nothing is baked at insert time.
+ *
+ * Rows are the whole switch for a type: PRIMITIVE_FIELDS in primitiveLayer.ts
+ * says which parameters a shape actually consumes, so a cone never shows a
+ * "tube" it would ignore, and adding a shape there adds its rows here.
+ *
+ * NOT KEYFRAMEABLE, deliberately. These are not transform channels: animating
+ * `radialSegments` would rebuild and re-upload the mesh every frame, and
+ * animating a radius is what the layer's SCALE is for (it costs one matrix,
+ * keeps the buffers, and already keyframes). They are static LAYER FIELDS of
+ * the engine API (`primitive/<param>`, ENGINE_API.md §15.9) rather than a
+ * stopwatch that would be a performance trap.
+ *
+ * B3z: a parameter write is a CLIENT MACRO — the field plus the layer box the
+ * new mesh fits (`primitiveLayerBox`, pure over the spec; keyed at the playhead
+ * when width/height are animated, as the legacy re-fit did), ONE batch; a
+ * scrub is ONE gesture.
+ */
+
+import type { Command, PropertyWrite } from '@motion/engine-api';
+import { Switch } from '@components/Switch';
+import { ValueField } from '@components/ValueField';
+import { documentMirror } from '@stores/documentMirror';
+import { useMirrorTree } from '@hooks/useMirror';
+import { mirrorPrimitive, mirrorPrimitiveAfter } from '@core/mirror/layerFacts';
+import { getTime } from '@stores/playbackClockStore';
+import { values } from '@core/engine/propRefs';
+import {
+  primitiveLayerBox,
+  PRIMITIVE_FIELDS,
+  PRIMITIVE_LABELS,
+  PRIMITIVE_MESH_TYPES,
+  type PrimitiveMeshType,
+  type PrimitiveSpec,
+} from '@core/scene/primitiveLayer';
+import { hasPath } from './materialEdits';
+import { trackWrites } from './inspectorEdits';
+import { useEngineEdit } from './useEngineEdit';
+import { t } from '@core/i18n';
+import s from './PrimitiveSection.module.css';
+
+/**
+ * One primitive edit as ONE command list: the `primitive/<key>` fields and the
+ * layer box (`layer` width / height) the resulting mesh fits. Empty when the
+ * layer has no such field.
+ */
+export function primitiveCommands(nodeId: string, patch: Partial<PrimitiveSpec>, seconds: number): Command[] {
+  // B4: the STORED primitive params (PropertyInfo.stored) from the mirror — a
+  // type switch fills the UNSTORED ones from the new type's defaults.
+  const tree = documentMirror().tree(nodeId);
+  if (!tree?.nodes.has('primitive')) return [];
+  const writes: PropertyWrite[] = [];
+  for (const [k, v] of Object.entries(patch)) {
+    const path = `primitive/${k}`;
+    if (!hasPath(nodeId, path)) continue;
+    const value = k === 'type' ? values.choice(String(v)) : typeof v === 'boolean' ? values.bool(v) : values.scalar(Number(v));
+    writes.push({ prop: { layer: nodeId, path }, value });
+  }
+  if (writes.length === 0) return [];
+  // The spec as the renderer will read it AFTER the write (a type switch fills
+  // unstored params from the NEW type's defaults).
+  const next = mirrorPrimitiveAfter(tree, patch);
+  if (next) {
+    const box = primitiveLayerBox(next);
+    writes.push(...trackWrites(nodeId, { width: box.width, height: box.height }, seconds));
+  }
+  return [{ type: 'setProperties', writes }];
+}
+
+/** Does this layer have shape parameters at all? Drives whether the inspector
+ *  mounts the section (a mesh primitive; not an extruded cube or a plane). */
+export function hasPrimitiveSection(nodeId: string): boolean {
+  return mirrorPrimitive(documentMirror().tree(nodeId)) !== null;
+}
+
+type SizeField = 'radius' | 'radiusTop' | 'height' | 'width' | 'depth' | 'tube';
+type SegField = 'radialSegments' | 'heightSegments';
+
+/** Row label + range per parameter, per type where the meaning shifts. */
+function sizeRows(): Record<SizeField, { label: string; max: number }> {
+  return {
+    radius: { label: t('inspector.primitive.size.radius', 'Radius'), max: 4000 },
+    radiusTop: { label: t('inspector.primitive.size.topRadius', 'Top Radius'), max: 4000 },
+    height: { label: t('inspector.primitive.size.height', 'Height'), max: 8000 },
+    width: { label: t('inspector.primitive.size.width', 'Width'), max: 8000 },
+    depth: { label: t('inspector.primitive.size.depth', 'Depth'), max: 8000 },
+    tube: { label: t('inspector.primitive.size.tube', 'Tube'), max: 2000 },
+  };
+}
+
+/** The segment rows mean different things per shape — say which. */
+function segLabels(): Record<PrimitiveMeshType, { radialSegments: string; heightSegments: string }> {
+  const around = t('inspector.primitive.seg.around', 'Segments (around)');
+  const sides = t('inspector.primitive.seg.sides', 'Sides');
+  return {
+    sphere: { radialSegments: around, heightSegments: t('inspector.primitive.seg.rows', 'Segments (rows)') },
+    cylinder: { radialSegments: sides, heightSegments: '' },
+    cone: { radialSegments: sides, heightSegments: '' },
+    torus: { radialSegments: t('inspector.primitive.seg.ring', 'Ring Segments'), heightSegments: t('inspector.primitive.seg.tube', 'Tube Segments') },
+    capsule: { radialSegments: around, heightSegments: t('inspector.primitive.seg.capRows', 'Cap Rows') },
+    box: { radialSegments: '', heightSegments: '' },
+  };
+}
+
+/** Row names in undo labels — English always (history labels are not translated). */
+const SIZE_UNDO_NAME: Record<SizeField, string> = {
+  radius: 'Radius', radiusTop: 'Top Radius', height: 'Height', width: 'Width', depth: 'Depth', tube: 'Tube',
+};
+const SEG_UNDO_NAME: Record<PrimitiveMeshType, { radialSegments: string; heightSegments: string }> = {
+  sphere: { radialSegments: 'Segments (around)', heightSegments: 'Segments (rows)' },
+  cylinder: { radialSegments: 'Sides', heightSegments: '' },
+  cone: { radialSegments: 'Sides', heightSegments: '' },
+  torus: { radialSegments: 'Ring Segments', heightSegments: 'Tube Segments' },
+  capsule: { radialSegments: 'Segments (around)', heightSegments: 'Cap Rows' },
+  box: { radialSegments: '', heightSegments: '' },
+};
+
+function hints(): Record<PrimitiveMeshType, string> {
+  return {
+    sphere: t('inspector.primitive.hint.sphere', 'A real UV sphere — smooth per-vertex normals, not an extruded circle.'),
+    cylinder: t('inspector.primitive.hint.cylinder', 'Set a different Top Radius for a truncated cone; uncap it for an open tube.'),
+    cone: t('inspector.primitive.hint.cone', 'A cylinder whose top radius is zero. Its wall normals tilt with the slope.'),
+    torus: t('inspector.primitive.hint.torus', 'Ring Segments rounds the donut; Tube Segments rounds its cross-section.'),
+    capsule: t('inspector.primitive.hint.capsule', 'Height is the TOTAL extent, caps included — set it to 2 × Radius for a sphere.'),
+    box: t('inspector.primitive.hint.box', 'Flat shaded, so the edges stay crisp. For bevels and per-face colours use a 3D Cube (extruded).'),
+  };
+}
+
+export function PrimitiveSection({ nodeId }: { nodeId: string }): JSX.Element | null {
+  const e = useEngineEdit();
+  const spec = mirrorPrimitive(useMirrorTree(nodeId));
+  if (!spec) return null;
+
+  const fields = PRIMITIVE_FIELDS[spec.type];
+  const uses = (f: keyof PrimitiveSpec): boolean => fields.includes(f);
+  const send = (label: string, patch: Partial<PrimitiveSpec>): void => e.send(label, primitiveCommands(nodeId, patch, getTime()));
+  const on = (): boolean => hasPath(nodeId, 'primitive/type');
+  const rows = sizeRows();
+  const segs = segLabels()[spec.type];
+
+
+  return (
+    <div className={s.stack}>
+      <div className={s.row}>
+        <span className={s.label}>{t('inspector.primitive.shape', 'Shape')}</span>
+        <select
+          className={s.select}
+          value={spec.type}
+          onChange={(ev) => send('Set Shape', { type: ev.currentTarget.value as PrimitiveMeshType })}
+          aria-label={t('inspector.primitive.shapeLabel', 'Primitive shape')}
+        >
+          {PRIMITIVE_MESH_TYPES.map((type) => (
+            <option key={type} value={type}>{PRIMITIVE_LABELS[type]}</option>
+          ))}
+        </select>
+      </div>
+
+      {(Object.keys(rows) as SizeField[]).filter(uses).map((f) => (
+        <div className={s.row} key={f}>
+          <span className={s.label}>{rows[f].label}</span>
+          <ValueField
+            value={Math.round(spec[f] * 100) / 100}
+            min={1}
+            max={rows[f].max}
+            step={1}
+            unit="px"
+            onChange={(v) => send(`Set ${SIZE_UNDO_NAME[f]}`, { [f]: v })}
+            {...e.scrub(`Set ${SIZE_UNDO_NAME[f]}`, on)}
+            aria-label={rows[f].label}
+          />
+        </div>
+      ))}
+
+      {(['radialSegments', 'heightSegments'] as SegField[]).filter(uses).map((f) => (
+        <div className={s.row} key={f}>
+          <span className={s.label}>{segs[f]}</span>
+          <ValueField
+            value={spec[f]}
+            min={3}
+            max={256}
+            step={1}
+            onChange={(v) => send(`Set ${SEG_UNDO_NAME[spec.type][f]}`, { [f]: Math.round(v) })}
+            {...e.scrub(`Set ${SEG_UNDO_NAME[spec.type][f]}`, on)}
+            aria-label={segs[f]}
+          />
+        </div>
+      ))}
+
+      {uses('capped') && (
+        <div className={s.row}>
+          <span className={s.label}>{t('inspector.primitive.endCaps', 'End Caps')}</span>
+          <Switch
+            checked={spec.capped}
+            onChange={(ev) => send('Set End Caps', { capped: ev.currentTarget.checked })}
+            aria-label={t('inspector.primitive.endCapsLabel', 'End caps')}
+          />
+        </div>
+      )}
+
+      <p className={s.hint}>{hints()[spec.type]}</p>
+    </div>
+  );
+}
+
+export default PrimitiveSection;

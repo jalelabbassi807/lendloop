@@ -1,0 +1,206 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  padding: 0;
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  contain: strict;
+}
+
+.virtualSpacer {
+  position: relative;
+  width: 100%;
+  flex: none;
+}
+
+.virtualRow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+}
+
+/**
+ * 26px, matching the effects and presets browser rows.
+ *
+ * The layer tree, the effect library and the preset library are the app's three
+ * scannable lists, and they sat at three different row heights. One height is
+ * most of what makes the left sidebar and the right sidebar read as one
+ * product rather than as two panels that happen to dock together.
+ */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-height-row);
+  padding-right: var(--space-4);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  border-left: 2px solid transparent;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  transition: var(--motion-hover-transition);
+}
+
+.row:hover {
+  background: var(--color-hover);
+}
+
+.row:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus-ring);
+}
+
+/* Selected: a lighter grey row, no accent edge (see Timeline.module.css). */
+.row[data-selected] {
+  background: color-mix(in srgb, var(--color-text-primary) 16%, transparent);
+  color: var(--color-text-primary);
+}
+
+.row[data-selected]:hover {
+  background: color-mix(in srgb, var(--color-text-primary) 20%, transparent);
+}
+
+/* A real <button> on rows that disclose, an inert spacer on rows that do not —
+   so the two line up and only the operable one is announced. */
+.chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-tertiary);
+  flex: none;
+  transition: transform var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+button.chevron {
+  cursor: pointer;
+}
+
+button.chevron:hover {
+  color: var(--color-text-primary);
+}
+
+.icon {
+  color: var(--color-text-secondary);
+  flex: none;
+}
+
+/* Host-supplied fixed cell at the row's left edge (AE's switch columns). Not
+   indented; the indent is its right margin, set inline per depth. */
+.gutter {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  flex: none;
+}
+
+/* Host-supplied control between the triangle and the glyph (a pick-whip). */
+.lead {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+/* Source thumbnail, drawn in the kind glyph's slot so the row does not reflow
+   when thumbnails are switched on. Letterboxed rather than cropped: a 16:9
+   frame squeezed into a square reads as the wrong shot. */
+.thumb {
+  width: 24px;
+  height: 16px;
+  flex: none;
+  object-fit: contain;
+  border-radius: var(--radius-xs);
+  background: var(--color-hover);
+}
+
+/* Small per-row label-color dot (AE-style layer label). */
+.labelDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+/* The NAME is what a row is for, so it is the one thing that may not be
+   squeezed out. It used to be `min-width: 0` beside a non-shrinking `.actions`
+   block: in a 215px Layers panel the ~166px of (invisible, opacity-0) switches
+   left the label 0px, and every row read as a bare icon. Now the label holds a
+   floor and `.actions` is what gives way. The full name is in the row's
+   tooltip. */
+.label {
+  flex: 1 1 0;
+  min-width: var(--tree-label-min-width, 72px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--font-weight-medium);
+}
+
+.actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  /* Shrinks (clipping its trailing, least-used switches) before the label
+     drops under its floor. */
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.row:hover .actions,
+.row:focus-within .actions {
+  opacity: 1;
+}
+
+/* Inline rename field — matches row typography, sits in place of the label. */
+.renameInput {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-height-2xs);
+  padding: 0 var(--space-1);
+  font: inherit;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-xs);
+  outline: none;
+}
+
+/* Drag-to-reorder drop indicators. */
+.row[data-drop='before'] {
+  box-shadow: inset 0 2px 0 0 var(--color-primary);
+}
+
+.row[data-drop='after'] {
+  box-shadow: inset 0 -2px 0 0 var(--color-primary);
+}
+
+.row[data-drop='inside'] {
+  background: var(--color-primary-subtle);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+/* The rows travelling with the drag. A multi-row drag shows only the browser's
+   one drag image, so without this the other four give no sign they are moving. */
+.row[data-dragging] {
+  opacity: 0.45;
+}
+
+/* Hovering the empty space under the last row: dropping there moves the layer
+   out to the root, so the whole list gets the same ring a branch would. */
+.root[data-root-drop] {
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+  border-radius: var(--radius-sm);
+}

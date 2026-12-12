@@ -1,0 +1,95 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  outline: none;
+}
+
+.stage,
+.stageTransparent {
+  position: relative;
+  width: 100%;
+  max-height: 280px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  /* Letterbox behind the rendered frame — black in both themes. */
+  background: #000000;
+  margin: 0 auto;
+}
+
+.stageTransparent {
+  background-color: var(--color-surface-2);
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.06) 75%),
+    linear-gradient(45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.06) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
+}
+
+.canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.overlayError,
+.overlayWarn,
+.overlayMuted {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  text-align: center;
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+  backdrop-filter: blur(4px);
+}
+
+.overlayMuted {
+  color: var(--color-text-secondary);
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.overlayWarn {
+  color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 15%, #000 85%);
+  border: 1px solid var(--color-warning);
+}
+
+.overlayError {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 15%, #000 85%);
+  border: 1px solid var(--color-danger);
+}
+
+.scrubRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.scrub {
+  flex: 1;
+  min-width: 0;
+}
+
+.timecode {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+

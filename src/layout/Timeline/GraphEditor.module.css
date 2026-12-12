@@ -1,0 +1,608 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface-0);
+  border-top: 1px solid var(--color-border-strong);
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  /* The ease-library popover is positioned against this, not against the
+     toolbar: the toolbar scrolls horizontally when it runs out of room, and a
+     popover anchored inside a scroller would scroll away from its trigger. */
+  position: relative;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 0 8px;
+  background: var(--color-toolbar);
+  border-bottom: 1px solid var(--color-border-strong);
+  flex-shrink: 0;
+  /* Scroll rather than wrap. The graph's height arithmetic (INNER_H) assumes a
+     single 32px toolbar row, so a wrapped second row would silently overlap
+     the canvas — and this toolbar now has to survive the Motion panel, which
+     is a third of the timeline's width. */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+/* Nothing in the toolbar may be squashed into illegibility by the scroller. */
+.toolbar > * {
+  flex-shrink: 0;
+}
+
+.tab,
+.tabActive {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  height: 22px;
+  background: transparent;
+  border: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  letter-spacing: 0.01em;
+  transition: color 0.12s;
+}
+
+.tab:hover {
+  color: var(--color-text-primary);
+}
+
+/* Active = whiter, bolder text, never a blue bar or fill (owner 2026-10-21). */
+.tabActive {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Graph visibility mode — one control with two states, not two buttons that
+   happen to be adjacent, so "which set am I looking at?" is answered by shape
+   as well as by colour. */
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.segBtn,
+.segBtnActive {
+  padding: 2px 8px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--font-size-micro);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.segBtn:hover {
+  color: var(--color-text-primary);
+}
+
+.segBtnActive {
+  background: color-mix(in srgb, var(--color-primary) 22%, transparent);
+  color: var(--color-text-primary);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  font-style: italic;
+  padding: 0 8px;
+}
+
+.easingLabel {
+  margin-left: 8px;
+  color: var(--color-text-secondary);
+}
+
+.legendItem,
+.legendItemDim {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  padding: 0 6px;
+  margin: 0;
+  border: none;
+  border-left: 1px solid var(--color-border-strong);
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: inherit;
+}
+
+.legendItem:hover {
+  color: var(--color-text-primary);
+}
+
+.legendItemDim {
+  color: var(--color-text-muted);
+  opacity: 0.45;
+}
+
+.legendItemDim:hover {
+  opacity: 0.75;
+}
+
+.legendDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* The curve list (optional) beside the plot. */
+.plotRow {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/*
+ * The graph's own list of what it plots: a layer name, then its animated
+ * properties, each with its curve's colour. A row is a solo switch.
+ */
+.curveList {
+  flex: 0 0 240px;
+  min-width: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  background: var(--color-panel);
+  border-right: 1px solid var(--color-border-structural);
+}
+
+.curveListLayer {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  background: var(--color-panel-header);
+  border-bottom: 1px solid var(--color-divider);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.curveListRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: var(--control-height-md);
+  padding: 0 var(--space-3) 0 var(--space-6);
+  border: none;
+  border-bottom: 1px solid var(--color-divider);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.curveListRow:hover {
+  color: var(--color-text-primary);
+  background: var(--color-hover);
+}
+
+.curveListRow:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+
+.curveListRowOn,
+.curveListRowOn:hover {
+  background: color-mix(in srgb, var(--color-text-primary) 16%, transparent);
+  color: var(--color-text-primary);
+}
+
+.curveListRowDim {
+  color: var(--color-text-tertiary);
+}
+
+.curveListRowDim .curveListDot {
+  opacity: 0.35;
+}
+
+.curveListDot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+}
+
+.curveListName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.curveListNote {
+  margin: 0;
+  padding: var(--space-4) var(--space-3);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  line-height: 1.45;
+}
+
+.canvas {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  background: var(--color-surface-0);
+}
+
+.svg {
+  display: block;
+  cursor: default;
+}
+
+/* ── SVG chrome (theme-aware; presentation attributes can't use var()) ── */
+.gridLine {
+  stroke: color-mix(in srgb, var(--color-text-primary) 9%, transparent);
+  shape-rendering: crispEdges;
+}
+
+.axisLabel {
+  fill: color-mix(in srgb, var(--color-text-primary) 62%, transparent);
+  font-variant-numeric: tabular-nums;
+  /* Stays readable where a curve passes behind it. */
+  paint-order: stroke fill;
+  stroke: var(--color-surface-0);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  user-select: none;
+}
+
+.handleLine {
+  stroke: color-mix(in srgb, var(--color-timeline-graph-key) 70%, transparent);
+}
+
+.handleDot {
+  fill: var(--color-timeline-graph-key);
+  stroke: var(--color-surface-0);
+  cursor: default;
+}
+
+/* Keys are squares, hollow until selected, in one colour over every curve:
+   which curve a key is on is already said by the line running through it. */
+.keyframe,
+.keyframeSelected {
+  stroke: var(--color-timeline-graph-key);
+  shape-rendering: crispEdges;
+  cursor: move;
+}
+
+.keyframe {
+  fill: var(--color-surface-0);
+}
+
+.keyframeSelected {
+  fill: var(--color-timeline-graph-key);
+}
+
+.playheadLine {
+  stroke: var(--color-timeline-playhead);
+}
+
+.playheadCap {
+  fill: var(--color-timeline-playhead);
+}
+
+.btnGroup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  padding-left: 6px;
+  border-left: 1px solid var(--color-border-strong);
+}
+
+/* Base for BOTH states — .iconBtnActive is used ALONE by the ease pills
+   (`pillClass` swaps classes the way the mode tabs do), so it must carry the
+   whole box, not just the tint. */
+.iconBtn,
+.iconBtnActive {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: var(--control-height-sm, 22px);
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm, 3px);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  transition: all var(--motion-duration-fast, 120ms) ease;
+}
+
+.iconBtn:hover,
+.iconBtnActive:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+  border-color: var(--color-border-strong);
+}
+
+.iconBtn:active,
+.iconBtnActive:active {
+  background: var(--color-hover);
+  transform: translateY(0.5px);
+}
+
+.iconBtn:focus-visible,
+.iconBtnActive:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-focus-ring);
+}
+
+/* The applied easing: lit like the active mode tab, with a subtle plate so
+   it reads at a glance among five near-identical glyphs. */
+.iconBtnActive {
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+}
+
+.fieldLabel {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-muted);
+  margin-right: 2px;
+  user-select: none;
+}
+
+/* ── Interaction layer ─────────────────────────────────────────── */
+.svgDragging,
+.svgDragging * {
+  cursor: grabbing !important;
+}
+
+.svgScrubbing {
+  cursor: ew-resize;
+}
+
+.svgBoxZoom {
+  cursor: crosshair;
+}
+
+.boxZoomRect {
+  fill: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  stroke: var(--color-primary);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+
+/* Snap guides — only while a diamond drag is latched onto a target. */
+.snapLine {
+  pointer-events: none;
+  stroke-width: 1;
+}
+.snapPlayhead {
+  stroke: var(--color-timeline-playhead);
+}
+.snapKeyframe {
+  stroke: var(--color-primary);
+}
+.snapValue {
+  stroke: var(--color-primary);
+  stroke-dasharray: 3 3;
+  opacity: 0.85;
+}
+
+.kfLabel {
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke fill;
+  stroke: var(--color-surface-0);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.curve {
+  pointer-events: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  shape-rendering: geometricPrecision;
+}
+
+/* The value a property holds before its first key and after its last. */
+.curveExtension {
+  pointer-events: none;
+  stroke-dasharray: 2 4;
+}
+
+/* The reference ("before") ghost. Dashed and unclickable so it reads as a
+   memory of the curve rather than a second curve competing for the pointer. */
+.referenceCurve {
+  pointer-events: none;
+  stroke-dasharray: 4 3;
+  stroke-linecap: round;
+}
+
+/* Invisible, generous hit targets — the visible dot is 4.5px, the grab radius 10px. */
+.kfHit {
+  fill: transparent;
+  stroke: none;
+  cursor: move;
+}
+
+.handleHit {
+  fill: transparent;
+  stroke: none;
+  cursor: grab;
+}
+
+.handleDot {
+  pointer-events: none;
+}
+
+/* Speed graph: a keyframe whose in/out speeds differ shows the jump. */
+.speedJump {
+  stroke: color-mix(in srgb, var(--color-text-primary) 35%, transparent);
+  pointer-events: none;
+}
+
+.speedInDot {
+  fill: var(--color-surface-0);
+  pointer-events: none;
+}
+
+.playhead {
+  pointer-events: none;
+}
+
+/* ── Keyframe tools: kind selector + ease library popover ───────── */
+
+/* The interpolation-KIND selector. A native <select> deliberately: ten options
+   is too many for a pill strip in a 32px toolbar, and the OS popup already
+   solves keyboard access, overflow and long labels. The ease PILLS beside it
+   stay pills because they are the five you reach for constantly. */
+.select {
+  height: var(--control-height-sm, 22px);
+  max-width: 118px;
+  padding: 0 4px;
+  background: transparent;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm, 3px);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: var(--font-size-micro);
+  cursor: pointer;
+}
+
+.select:hover {
+  color: var(--color-text-primary);
+}
+
+.select:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-focus-ring);
+}
+
+.libraryAnchor {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Anchored to `.root` (see the note there) and pinned under the toolbar. Its
+   own scroller: 24 curves plus the saved row is taller than a graph panel
+   docked at the bottom of a laptop screen. */
+.popover {
+  position: absolute;
+  top: 33px;
+  right: 8px;
+  z-index: var(--z-index-popover);
+  width: 300px;
+  max-height: min(420px, calc(100% - 40px));
+  overflow-y: auto;
+  padding: var(--space-3);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md, 6px);
+  box-shadow: var(--shadow-lg);
+}
+
+/* ── Box-select (Shift-drag on empty graph) ──────────────────────
+   Solid rather than dashed, and in the SELECTION colour rather than the
+   primary: it has to be distinguishable from the Alt-drag box-zoom
+   rectangle above at a glance, because the two gestures start identically
+   and only the modifier says which one is happening. */
+.boxSelectRect {
+  fill: color-mix(in srgb, var(--color-selection) 14%, transparent);
+  stroke: var(--color-selection);
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+/* ── Transform box (two or more selected keys, value graph) ─────── */
+.transformBoxRect {
+  fill: none;
+  stroke: var(--color-selection);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+  pointer-events: none;
+}
+
+.transformBoxHandle {
+  fill: var(--color-surface-0);
+  stroke: var(--color-selection);
+  stroke-width: 1;
+}
+
+.transformBoxHandle:hover {
+  fill: var(--color-selection);
+}
+
+/* The hover read-out. Never intercepts the pointer — it follows the pointer,
+   so a chip that could be hovered would flicker against its own presence. */
+.hoverTip {
+  pointer-events: none;
+}
+
+.hoverTip text {
+  font-family: var(--font-family-mono);
+  paint-order: stroke;
+  stroke: var(--color-surface-0);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+/* ── The selected key's numbers ──────────────────────────────────
+   A single row under the toolbar, not a panel: it exists for the two or three
+   values a drag cannot state exactly, and anything taller would take height
+   from the curves, which are what the editor is for. */
+.numericStrip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-1);
+  font-size: var(--font-size-micro, 10px);
+  overflow-x: auto;
+  flex: 0 0 auto;
+}
+
+.numericLabel {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.numericField {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+
+.numericField > span {
+  min-width: 44px;
+}

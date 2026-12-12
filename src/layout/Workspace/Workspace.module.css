@@ -1,0 +1,275 @@
+/* ── Root wrapper ────────────────────────────────────────────────── */
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-panel);
+  overflow: hidden;
+}
+
+/* ── Viewport (canvas area, below the header bar) ───────────────── */
+.root {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-panel);
+  outline: none;
+  overflow: hidden;
+}
+
+.root:focus-visible {
+  outline: 1px solid var(--color-primary);
+  outline-offset: -1px;
+}
+
+/* ── Scene loading overlay ──────────────────────────────────────────
+ * Shown over the stage until the GPU backend has come up and painted the
+ * first frame, so (re-)entering a project shows a spinner rather than a blank
+ * canvas. Fades itself out; pointer-events off so it never blocks input. */
+.loading {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: var(--color-panel);
+}
+
+.loadingSpinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  animation: workspaceSpin 0.7s linear infinite;
+}
+
+@keyframes workspaceSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* GPU init failed on every tier — visible error card instead of a silent
+ * blank stage (shares the .loading overlay container). */
+.renderError {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 360px;
+  padding: 16px 20px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.renderError strong {
+  font-size: var(--font-size-md);
+}
+
+.renderError span {
+  color: var(--color-text-muted);
+}
+
+/*
+ * Composition stage — the infinite-canvas viewport.
+ * Uses the exact same background color as the sidebars (var(--color-panel)).
+ */
+.stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--color-panel);
+}
+
+/* Transparency checkerboard, CLIPPED TO THE COMP RECT.
+ *
+ * This was a `.stageTransparent` variant of the stage itself — `position:
+ * absolute; inset: 0` — so switching a comp to transparent checkered the WHOLE
+ * viewport. The comp rect and its surround then looked identical, which reads
+ * as "the panel around the comp changed instead of the comp" and is exactly
+ * how the defect was reported. The comp really was transparent; nothing showed
+ * you where it ended.
+ *
+ * Sized and positioned imperatively from the same camera the renderer draws
+ * through — see TransparencyGrid in Workspace.tsx. It sits BEHIND the canvas,
+ * so the browser compositor blends the canvas over it: partial alpha
+ * composites correctly with no premultiplication reasoning, and the renderer's
+ * output is untouched (no FrameScene field, no preview/export seam, no
+ * golden-image impact).
+ *
+ * Checker literals stay hardcoded on purpose: the pattern represents alpha
+ * transparency (a fixed neutral checker, like AE/Photoshop), not themed UI. It
+ * has to read identically against a light or a dark editor theme, which a
+ * themed token would not guarantee. `background-size` is in px, so the squares
+ * are screen-space and stay a constant size at any zoom.
+ */
+.transparencyGrid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  background-color: var(--color-checkerboard-a);
+  background-image:
+    linear-gradient(45deg, var(--color-checkerboard-b) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--color-checkerboard-b) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--color-checkerboard-b) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--color-checkerboard-b) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+}
+
+/* Scene content (below) + interaction overlay (above, receives input). */
+.canvas,
+.overlay {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /*
+   * Pixel-aspect-ratio correction (View ▸ Pixel Aspect Ratio Correction).
+   *
+   * `--viewport-par` is 1 unless the toggle is on AND the composition's
+   * footage declares a non-square pixel aspect, in which case the PREVIEW is
+   * stretched horizontally so a 1.46 anamorphic plate is judged at the shape
+   * it will be shown at. All four canvases carry the SAME transform, so the
+   * picture, the RAM-preview blit, the onion ghosts and every guide the
+   * overlay painter draws stay registered with one another.
+   *
+   * It is a preview aid and nothing more — pointer coordinates and the SVG
+   * handle overlays stay in uncorrected space, exactly as After Effects warns
+   * ("for preview purposes only"). Correcting the INPUT would mean pushing the
+   * aspect into the camera projection, which is a renderer change.
+   */
+  transform: scaleX(var(--viewport-par, 1));
+  transform-origin: 50% 50%;
+}
+
+/*
+ * Wireframe / bounding-box display modes hide the shaded picture and let the
+ * overlay's line work stand alone. `visibility`, not `display`, so the WebGL
+ * context is never torn down and re-created by a mode switch.
+ */
+.canvasHidden {
+  visibility: hidden;
+}
+
+.canvas {
+  pointer-events: none;
+}
+
+.overlay {
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* ── Corner overlays ───────────────────────────────────────────────── */
+.overlayTL,
+.overlayBL,
+.overlayBR,
+.overlayBC {
+  position: absolute;
+  z-index: var(--z-index-overlay);
+  display: flex;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.overlayTL { top: 10px; left: 10px; }
+.overlayBL { bottom: 10px; left: 10px; }
+.overlayBR { bottom: 10px; right: 10px; }
+.overlayBC {
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  flex-direction: column;
+  align-items: center;
+}
+
+.overlayTL > *,
+.overlayBL > *,
+.overlayBR > *,
+.overlayBC > * {
+  pointer-events: auto;
+}
+
+/* Zoom controls are in the timeline's tool row (ViewportTools) — not a
+   floating overlay, and no longer a bar above the canvas either. */
+
+.infoBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--color-surface-0) 82%, transparent);
+  border: 1px solid var(--color-border-strong);
+  backdrop-filter: blur(4px);
+  font-size: var(--font-size-micro);
+  font-family: var(--font-family-mono);
+  color: var(--color-text-muted);
+  letter-spacing: 0.04em;
+}
+.infoBar span { white-space: nowrap; }
+.infoHighlight { color: var(--color-text-secondary); }
+
+/* ── Multi-view geometry ────────────────────────────────────────────
+ *
+ * 1-up / 2-up / 4-up used to be four inline style objects in Workspace.tsx,
+ * carrying a `QUAD_DIVIDER` border string and six `'50%'` literals. Every one
+ * of them was layout, which is this file's job — and the border string had to
+ * repeat `var(--color-border)` with a hardcoded fallback because it lived in
+ * JS, where a missing token cannot be caught by the `cssTokens` guard.
+ *
+ * The interactive stage yields space to the view-only panes; `useWorkspace`'s
+ * ResizeObserver on the stage re-fits the comp to the smaller rect on its own,
+ * so there is no matching change in the TSX beyond the class name.
+ */
+.stage2up {
+  right: 50%;
+}
+
+.stage4up {
+  right: 50%;
+  bottom: 50%;
+}
+
+/* Cells 1–3 of the 2×2 grid (the stage is cell 0, top-left). Dividers are
+ * borders on the right-column / bottom-row cells only, so no edge doubles. */
+.quadTopRight {
+  top: 0;
+  bottom: 50%;
+  left: 50%;
+  right: 0;
+  border-left: 1px solid var(--color-border);
+  border-bottom: none;
+}
+
+.quadBottomLeft {
+  top: 50%;
+  bottom: 0;
+  left: 0;
+  right: 50%;
+  border-left: none;
+  border-top: 1px solid var(--color-border);
+}
+
+.quadBottomRight {
+  top: 50%;
+  bottom: 0;
+  left: 50%;
+  right: 0;
+  border-left: 1px solid var(--color-border);
+  border-top: 1px solid var(--color-border);
+}

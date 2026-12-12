@@ -1,0 +1,401 @@
+/* Trigger — an inset field matching our Input wells. */
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 var(--space-2);
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-duration-fast) var(--motion-ease-standard),
+    box-shadow var(--motion-duration-fast) var(--motion-ease-standard),
+    transform var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.trigger:hover {
+  border-color: var(--color-border-strong);
+}
+
+.trigger:active {
+  transform: scale(0.98);
+}
+
+.trigger:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary-subtle);
+}
+
+.swatch {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+}
+
+.hex {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+  letter-spacing: 0.02em;
+}
+
+/* Popover surface. */
+.content {
+  z-index: var(--z-index-popover);
+  padding: var(--space-3);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
+}
+
+.arrow {
+  fill: var(--color-surface-raised);
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 196px;
+}
+
+/* Compact + squared react-colorful to match the pro chrome. */
+.picker :global(.react-colorful) {
+  width: 196px;
+  height: 168px;
+  gap: 10px;
+}
+
+.picker :global(.react-colorful__saturation) {
+  border-radius: var(--radius-sm);
+  border-bottom: none;
+}
+
+.picker :global(.react-colorful__hue) {
+  height: 12px;
+  border-radius: var(--radius-full);
+}
+
+.picker :global(.react-colorful__pointer) {
+  width: 16px;
+  height: 16px;
+}
+
+/* Alpha slider matches the hue bar. */
+.picker :global(.react-colorful__alpha) {
+  height: 12px;
+  border-radius: var(--radius-full);
+}
+
+/* Eyedropper + hex on one line. */
+.inputsRow {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.eyedropBtn {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  flex: none;
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: border-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.eyedropBtn:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-text-primary);
+}
+
+.eyedropBtn:active {
+  transform: scale(0.92);
+}
+
+/* Numeric channel fields (R/G/B/A). */
+.channels {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.channel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.channelInput {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-1);
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  text-align: center;
+  outline: none;
+}
+
+.channelInput:focus {
+  border-color: var(--color-primary);
+}
+
+.channelLabel {
+  font-size: var(--font-size-micro);
+  text-align: center;
+  color: var(--color-text-muted);
+  user-select: none;
+}
+
+/* ── Swatch strips (project palette / document colors / recents) ──────────
+   One shared skin: three strips that look different would read as three
+   unrelated features rather than three answers to the same question. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-height: 14px;
+}
+
+.sectionLabel {
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+  user-select: none;
+}
+
+.sectionAdd {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1;
+  cursor: pointer;
+  transition: var(--motion-hover-transition);
+}
+
+.sectionAdd:hover {
+  border-color: var(--color-primary);
+  color: var(--color-text-primary);
+}
+
+.sectionEmpty {
+  margin: 0;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+  line-height: 1.4;
+}
+
+.recents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* Inline rename/delete for one project swatch — opened by right-click. */
+.editRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.editSwatch {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+}
+
+.editInput {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-height-xs);
+  padding: 0 var(--space-1);
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  outline: none;
+}
+
+.editDelete {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: var(--control-height-xs);
+  flex: none;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-sm);
+  line-height: 1;
+  cursor: pointer;
+  transition: var(--motion-hover-transition);
+}
+
+.editDelete:hover {
+  border-color: var(--color-red-500);
+  color: var(--color-red-500);
+}
+
+.recentSwatch {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border-radius: 2px;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+}
+
+.recentSwatch:hover {
+  box-shadow:
+    inset 0 0 0 1px var(--color-border-strong),
+    0 0 0 1px var(--color-primary);
+}
+
+/* The swatch whose rename row is open, so the row and its subject are linked. */
+.recentSwatchActive {
+  composes: recentSwatch;
+  box-shadow:
+    inset 0 0 0 1px var(--color-border-strong),
+    0 0 0 2px var(--color-primary);
+}
+
+/* Hex input row — inset field. */
+.hexRow {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control-height-md);
+  padding: 0 var(--space-2);
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.hexRow:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary-subtle);
+}
+
+.hexHash {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.hexInput {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--color-text-primary);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.compactTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  outline: none;
+  flex: none;
+  transition: transform var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.compactTrigger:active {
+  transform: scale(0.92);
+}
+
+.compactSwatch {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-divider);
+}
+
+/* ── Colour-management readout ─────────────────────────────────────────────
+   A quiet caption above the saturation surface, not a control: it names the
+   space a hex is being interpreted in. Muted weight so it reads as chrome and
+   never competes with the swatch strips below. */
+.cmReadout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--color-border-subtle);
+  cursor: help;
+}
+
+.cmLabel {
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+  user-select: none;
+}
+
+.cmValue {
+  font-size: var(--font-size-micro);
+  font-family: var(--font-family-mono);
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

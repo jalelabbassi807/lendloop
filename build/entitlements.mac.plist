@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Hardened-runtime entitlements for notarization.
+
+  hardenedRuntime is mandatory for notarytool, and it forbids several things
+  Electron requires. Each entry below is here because removing it breaks the app,
+  not because it is conventional:
+
+    allow-jit
+    allow-unsigned-executable-memory
+    allow-dyld-environment-variables
+      V8 compiles JavaScript to machine code at runtime. The hardened runtime
+      blocks writable-executable memory by default, so without these the renderer
+      process crashes on launch — not degrades, crashes.
+
+    disable-library-validation
+      Electron loads its own frameworks and helpers, which are signed with our
+      Developer ID rather than Apple's. Library validation refuses to load them.
+
+    device.audio-input
+      The Record Audio panel (voice-over). Under the hardened runtime the
+      microphone is refused outright without it, before macOS ever asks the
+      user; the prompt's wording is NSMicrophoneUsageDescription in
+      electron-builder.yml (mac.extendInfo). Main still asks at runtime
+      (systemPreferences.askForMediaAccess) and grants the page audio only.
+
+  Nothing else here grants network, camera or file access beyond what the app
+  already asks for at runtime; the others are code-execution entitlements only.
+  Keep this file minimal — every entitlement widens the attack surface the
+  hardened runtime exists to narrow, and notarization does not check whether we
+  needed them.
+-->
+<plist version="1.0">
+  <dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+    <key>com.apple.security.cs.allow-dyld-environment-variables</key>
+    <true/>
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+  </dict>
+</plist>

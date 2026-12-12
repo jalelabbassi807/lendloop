@@ -1,0 +1,398 @@
+/**
+ * PathOpControls (MG Phase C) — "Path Operator" inspector section for shape
+ * layers. Deform the outline with Zig-Zag, Round Corners, Pucker & Bloat or
+ * Twist; Amount/Detail are keyframeable (animate Zig-Zag amount for a wobbling
+ * squiggle).
+ */
+
+import { Icon } from '@components/Icon';
+import { ValueField } from '@components/ValueField';
+import { Dropdown, type DropdownItem } from '@components/Dropdown';
+
+import { useMirrorLayer, useMirrorTree } from '@hooks/useMirror';
+import { uiKindOf } from '@core/mirror/layerKinds';
+import { mirrorPathOps } from '@core/mirror/layerFacts';
+import { edit } from '@core/engine/uiEdits';
+import { paths, values } from '@core/engine/propRefs';
+import type { Command } from '@motion/engine-api';
+import {
+  pathOpPropPath,
+  pathOpParamSpecs,
+  type PathOp,
+  type PathOpType,
+  type PathOpParam,
+} from '@core/scene/pathOps';
+import type { RepeaterComposite } from '@core/scene/repeater';
+import type { OffsetLineJoin } from '@core/scene/pathOps';
+import styles from './TextAnimatorControls.module.css';
+import { AnimToggle } from './AnimToggle';
+import { InspectorSection } from './InspectorSection';
+import { useKeyedParam } from './useKeyedParam';
+import { useEngineEdit } from './useEngineEdit';
+import { t } from '@core/i18n';
+
+/** Reorder / remove an operator: the API's property-group commands on `contents/<opId>`. */
+function moveOp(nodeId: string, opId: string, toIndex: number): void {
+  void edit('Move Path Operator', { type: 'movePropertyGroup', group: { layer: nodeId, path: paths.contents(opId) }, toIndex });
+}
+function removeOp(nodeId: string, opId: string): void {
+  void edit('Remove Path Operator', { type: 'removePropertyGroups', groups: [{ layer: nodeId, path: paths.contents(opId) }] });
+}
+
+/**
+ * An operator's discrete field — Type, Composite, Line Join, Trim Multiple
+ * Shapes, Random Seed — as `setProperty` on `contents/<opId>/<key>` (static
+ * fields, shapeFieldSpecs.ts).
+ */
+function opFieldCommand(nodeId: string, opId: string, key: string, value: string | number): Command {
+  return {
+    type: 'setProperty',
+    prop: { layer: nodeId, path: paths.contents(opId, key) },
+    value: typeof value === 'number' ? values.scalar(value) : values.choice(value),
+  };
+}
+function setOpField(label: string, nodeId: string, opId: string, key: string, value: string): void {
+  void edit(label, opFieldCommand(nodeId, opId, key, value));
+}
+
+function pathOpTypes(): { id: PathOpType; label: string }[] {
+  return [
+    { id: 'zigzag', label: t('inspector.pathOp.type.zigZag', 'Zig-Zag') },
+    { id: 'roundCorners', label: t('inspector.pathOp.type.roundCorners', 'Round Corners') },
+    { id: 'pucker', label: t('inspector.pathOp.type.puckerBloat', 'Pucker & Bloat') },
+    { id: 'twist', label: t('inspector.pathOp.type.twist', 'Twist') },
+    { id: 'offset', label: t('inspector.pathOp.type.offsetPaths', 'Offset Paths') },
+    // AE's name for this operator. The stored id stays `roughen` so existing
+    // projects keep loading — the label is what was wrong, not the data.
+    { id: 'roughen', label: t('inspector.pathOp.type.wigglePaths', 'Wiggle Paths') },
+    // Chain-level like Trim and the Repeater: one random affine transform per
+    // RUN, so downstream of a Repeater every copy wanders independently. That
+    // order sensitivity is the operator's whole point — see applyWiggleTransform.
+    { id: 'wiggleTransform', label: t('inspector.pathOp.type.wiggleTransform', 'Wiggle Transform') },
+    // Trim is an operator like any other since document version 1.4.0. It had its
+    // own inspector section and its own fixed slot after the chain, which made its
+    // position unchangeable — and the position is exactly what matters: trimming
+    // by arc length cuts a ruffled outline somewhere quite different from where it
+    // cuts the smooth one it was built from.
+    { id: 'trim', label: t('inspector.pathOp.type.trimPaths', 'Trim Paths') },
+    // Folded in for the same reason Trim was, and the reason is stronger here.
+    // The Repeater applies a per-copy SCALE, and every operator in the chain
+    // measures its effect in absolute px — zigzag's amplitude, Round Corners'
+    // radius, Offset Path's distance. Scaling before an operator changes the
+    // ratio between the two; scaling after it does not. So the position genuinely
+    // changes the picture, which a fixed slot after the chain could not express.
+    { id: 'repeater', label: t('inspector.pathOp.type.repeater', 'Repeater') },
+  ];
+}
+
+/** AE's stacking choice. `above` is this renderer's historical behaviour. */
+function compositeOptions(): { id: RepeaterComposite; label: string }[] {
+  return [
+    { id: 'above', label: t('inspector.pathOp.composite.above', 'Above') },
+    { id: 'below', label: t('inspector.pathOp.composite.below', 'Below') },
+  ];
+}
+
+/** Offset Paths' corner treatment — AE's Line Join. Discrete, like Composite:
+ *  interpolating a join style has no meaning between the stops. */
+function lineJoinOptions(): { id: OffsetLineJoin; label: string }[] {
+  return [
+    { id: 'miter', label: t('inspector.pathOp.lineJoin.miter', 'Miter') },
+    { id: 'round', label: t('inspector.pathOp.lineJoin.round', 'Round') },
+    { id: 'bevel', label: t('inspector.pathOp.lineJoin.bevel', 'Bevel') },
+  ];
+}
+
+/** AE's "Trim Multiple Shapes". `simultaneously` (AE's default) trims every
+ *  path by the same percentages at once; `individually` trims them one after
+ *  another, which is what a staggered reveal of several outlines wants. */
+function trimMultipleOptions(): { id: 'simultaneously' | 'individually'; label: string }[] {
+  return [
+    { id: 'simultaneously', label: t('inspector.pathOp.trimMultiple.simultaneously', 'Simultaneously') },
+    { id: 'individually', label: t('inspector.pathOp.trimMultiple.individually', 'Individually') },
+  ];
+}
+
+/**
+ * The lower bound for an operator's parameter.
+ *
+ * Not every parameter is non-negative: Pucker & Bloat is puckered below zero
+ * and bloated above it, and Twist takes signed angles — clamping both to 0 hid
+ * half of each operator. Counts (ridges, steps) genuinely can't go negative.
+ */
+function paramMin(type: PathOpType, param: PathOpParam): number | undefined {
+  if (param === 'detail') return 0;
+  // Signed amounts: pucker (pucker/bloat), twist (either direction), offset
+  // (contract/expand). Sizes and counts stay non-negative.
+  return type === 'pucker' || type === 'twist' || type === 'offset' ? undefined : 0;
+}
+
+function ParamRow({
+  nodeId,
+  opId,
+  param,
+  label,
+  value,
+  min,
+  max,
+  step,
+  unit,
+}: {
+  nodeId: string;
+  /** Which operator in the chain this row edits. Keyframes are id-scoped. */
+  opId: string;
+  param: PathOpParam;
+  label: string;
+  value: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
+}): JSX.Element {
+  const path = pathOpPropPath(opId, param);
+  // B3: `contents/<opId>/<param>` through the engine API (key at the playhead
+  // when animated, else the static value; a drag is one gesture).
+  const { animated, display, onChange, toggle, scrub } = useKeyedParam(nodeId, path, label, value);
+
+  return (
+    <div className={styles.paramRow}>
+      <span className={styles.rowToggle}>
+        <AnimToggle nodeId={nodeId} tracks={[path]} label={label} animated={animated} onToggle={toggle} values={() => [display]} />
+      </span>
+      <span className={styles.paramLabel}>{label}</span>
+      <ValueField value={display} onChange={onChange} {...scrub} min={min} max={max} step={step} unit={unit} aria-label={label} />
+    </div>
+  );
+}
+
+/**
+ * One operator in the chain.
+ *
+ * The header carries its POSITION and the move controls, because the order is
+ * not cosmetic: Round Corners then Zig-Zag gives soft ridges, the reverse gives
+ * rounded spikes. A stack whose order could not be changed would be a list, not
+ * a chain.
+ */
+function PathOpCard({
+  nodeId,
+  op,
+  index,
+  count,
+}: {
+  nodeId: string;
+  op: PathOp;
+  index: number;
+  count: number;
+}): JSX.Element {
+  const eng = useEngineEdit();
+  const typeLabel = pathOpTypes().find((ty) => ty.id === op.type)?.label ?? t('inspector.pathOp.type.zigZag', 'Zig-Zag');
+  // The picker lists the deformers only (Trim and the Repeater have no type
+  // picker — see below); the engine's `contents/<opId>/type` takes the same set.
+  const items: DropdownItem[] = pathOpTypes().filter((ty) => ty.id !== 'trim' && ty.id !== 'repeater').map((ty) => ({
+    type: 'item',
+    id: ty.id,
+    label: ty.label,
+    icon: ty.id === op.type ? 'check' : undefined,
+    onSelect: () => setOpField('Set Path Operator Type', nodeId, op.id, 'type', ty.id),
+  }));
+
+  return (
+    <InspectorSection
+      nested
+      title={count > 1 ? t('inspector.pathOp.numberedTitle', '{n}. {name}', { n: index + 1, name: typeLabel }) : typeLabel}
+      // The move and remove controls go in the shared actions slot: the
+      // inspector has one place a card's controls live, and it is the right end
+      // of its title row — the same place the layer styles and shape effects
+      // put theirs.
+      actions={
+        <>
+          {index > 0 && (
+            <button
+              type="button"
+              className={styles.remove}
+              onClick={() => moveOp(nodeId, op.id, index - 1)}
+              aria-label={t('inspector.pathOp.moveUpNamed', 'Move {name} up', { name: typeLabel })}
+              title={t('inspector.pathOp.moveUp', 'Move up — operators apply top to bottom')}
+            >
+              <Icon name="chevron-up" size="sm" />
+            </button>
+          )}
+          {index < count - 1 && (
+            <button
+              type="button"
+              className={styles.remove}
+              onClick={() => moveOp(nodeId, op.id, index + 1)}
+              aria-label={t('inspector.pathOp.moveDownNamed', 'Move {name} down', { name: typeLabel })}
+              title={t('inspector.pathOp.moveDown', 'Move down — operators apply top to bottom')}
+            >
+              <Icon name="chevron-down" size="sm" />
+            </button>
+          )}
+          <button
+            type="button"
+            className={styles.remove}
+            onClick={() => removeOp(nodeId, op.id)}
+            aria-label={t('inspector.pathOp.removeNamed', 'Remove {name}', { name: typeLabel })}
+            title={t('inspector.pathOp.remove', 'Remove path operator')}
+          >
+            <Icon name="minus" size="sm" />
+          </button>
+        </>
+      }
+    >
+      {/* No type picker on a Trim or Repeater card. Retyping either into a
+          Zig-Zag would silently reinterpret its own parameters as
+          amount/detail, and there is no sensible value to carry across — both
+          are chosen when added, from the same Add menu as everything else. */}
+      {op.type !== 'trim' && op.type !== 'repeater' && (
+        <div className={styles.selectorRow}>
+          <span className={styles.paramLabel}>{t('inspector.pathOp.typeLabel', 'Type')}</span>
+          <Dropdown
+            placement="left-start"
+            trigger={
+              <button type="button" className={styles.pick}>
+                <span>{typeLabel}</span>
+                <Icon name="chevron-down" size="sm" />
+              </button>
+            }
+            items={items}
+          />
+        </div>
+      )}
+      {/* Composite is the Repeater's one DISCRETE parameter, so it is a picker
+          rather than a numeric row and carries no stopwatch — interpolating it
+          would mean a frame where the copies are halfway between in front of
+          and behind the original. */}
+      {op.type === 'repeater' && (
+        <div className={styles.selectorRow}>
+          <span className={styles.paramLabel}>{t('inspector.pathOp.compositeLabel', 'Composite')}</span>
+          <Dropdown
+            placement="left-start"
+            trigger={
+              <button type="button" className={styles.pick}>
+                <span>{op.composite === 'below' ? t('inspector.pathOp.composite.below', 'Below') : t('inspector.pathOp.composite.above', 'Above')}</span>
+                <Icon name="chevron-down" size="sm" />
+              </button>
+            }
+            items={compositeOptions().map((c) => ({
+              type: 'item' as const,
+              id: c.id,
+              label: c.label,
+              icon: (op.composite ?? 'above') === c.id ? 'check' : undefined,
+              onSelect: () => setOpField('Set Composite', nodeId, op.id, 'composite', c.id),
+            }))}
+          />
+        </div>
+      )}
+      {/* Offset Paths' one discrete parameter — a picker without a stopwatch,
+          exactly as Composite is for the Repeater. */}
+      {op.type === 'offset' && (
+        <div className={styles.selectorRow}>
+          <span className={styles.paramLabel}>{t('inspector.pathOp.lineJoinLabel', 'Line Join')}</span>
+          <Dropdown
+            placement="left-start"
+            trigger={
+              <button type="button" className={styles.pick}>
+                <span>{lineJoinOptions().find((j) => j.id === (op.lineJoin ?? 'miter'))?.label ?? t('inspector.pathOp.lineJoin.miter', 'Miter')}</span>
+                <Icon name="chevron-down" size="sm" />
+              </button>
+            }
+            items={lineJoinOptions().map((j) => ({
+              type: 'item' as const,
+              id: j.id,
+              label: j.label,
+              icon: (op.lineJoin ?? 'miter') === j.id ? 'check' : undefined,
+              onSelect: () => setOpField('Set Line Join', nodeId, op.id, 'lineJoin', j.id),
+            }))}
+          />
+        </div>
+      )}
+      {op.type === 'trim' && (
+        <div className={styles.selectorRow}>
+          <span className={styles.paramLabel}>{t('inspector.pathOp.multipleLabel', 'Multiple')}</span>
+          <Dropdown
+            placement="left-start"
+            trigger={
+              <button type="button" className={styles.pick}>
+                <span>{op.trimMultipleShapes === 'individually' ? t('inspector.pathOp.trimMultiple.individually', 'Individually') : t('inspector.pathOp.trimMultiple.simultaneously', 'Simultaneously')}</span>
+                <Icon name="chevron-down" size="sm" />
+              </button>
+            }
+            items={trimMultipleOptions().map((c) => ({
+              type: 'item' as const,
+              id: c.id,
+              label: c.label,
+              // Same fallback as the label above and `readPathOps`: absent is
+              // Simultaneously, so the checkmark and the trigger always agree.
+              icon: (op.trimMultipleShapes ?? 'simultaneously') === c.id ? 'check' : undefined,
+              onSelect: () => setOpField('Set Trim Multiple Shapes', nodeId, op.id, 'trimMultipleShapes', c.id),
+            }))}
+          />
+        </div>
+      )}
+      {pathOpParamSpecs(op.type).map((row) => (
+        <ParamRow
+          key={row.param}
+          nodeId={nodeId}
+          opId={op.id}
+          param={row.param}
+          label={row.label}
+          value={(op[row.param] ?? 0) as number}
+          min={row.min ?? (row.signed ? undefined : row.unit === '%' ? -100 : paramMin(op.type, row.param))}
+          max={row.max ?? (row.unit === '%' ? 200 : undefined)}
+          step={row.step}
+          unit={row.unit}
+        />
+      ))}
+      {/* The two temporal operators' Wiggles/Second and Correlation are rows of
+          `pathOpParamSpecs` (catalog properties since b4-round3): the others
+          are a pure function of the outline, so a wiggle rate would be a dead
+          control on them. Correlation — Roughen: how alike neighbouring POINTS
+          move (0 shreds the outline, the pre-existing behaviour); Wiggle
+          Transform: how alike the RUNS (repeater copies) move. The seed is
+          not animatable: a plain field. */}
+      {(op.type === 'roughen' || op.type === 'wiggleTransform') && (
+        <>
+          <div className={styles.paramRow}>
+            {/* An empty gutter, not a missing one: the seed cannot be animated,
+                but its label must still start on the same column as the two
+                rows above it. */}
+            <span className={styles.rowToggle} />
+            <span className={styles.paramLabel}>{t('inspector.pathOp.randomSeed', 'Random Seed')}</span>
+            <ValueField
+              value={op.seed ?? 0}
+              {...eng.scrub('Set Random Seed')}
+              onChange={(v) => eng.send('Set Random Seed', opFieldCommand(nodeId, op.id, 'seed', Math.max(0, Math.round(v))))}
+              min={0}
+              aria-label={t('inspector.pathOp.randomSeed', 'Random Seed')}
+            />
+          </div>
+        </>
+      )}
+    </InspectorSection>
+  );
+}
+
+export function PathOpControls({ nodeId }: { nodeId: string }): JSX.Element | null {
+  // B4: the chain from the mirror (`contents/<opId>/…`, Wiggles/Second and
+  // Correlation included since they are catalog properties).
+  const layer = useMirrorLayer(nodeId);
+  const tree = useMirrorTree(nodeId);
+  if (!layer || uiKindOf(layer) !== 'shape') return null;
+
+  const ops = mirrorPathOps(tree);
+  if (ops.length === 0) return null; // added via Effects & Presets
+
+  // Rendered top-to-bottom in APPLICATION order, so the panel reads the way the
+  // geometry evaluates. Keyed by operator id rather than index, or React reuses
+  // a card's state across a reorder and the wrong parameters animate.
+  return (
+    <>
+      {ops.map((op, i) => (
+        <PathOpCard key={op.id} nodeId={nodeId} op={op} index={i} count={ops.length} />
+      ))}
+    </>
+  );
+}
+
+export default PathOpControls;

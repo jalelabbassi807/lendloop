@@ -1,0 +1,493 @@
+/* Plan, trial and subscription billing management */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+/* 1. Status Hero Banner */
+.statusHero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 18px 22px;
+  background: var(--color-card, var(--color-surface-1));
+  border: 1px solid var(--color-card-border, var(--color-border-subtle));
+  border-radius: var(--radius-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  flex-wrap: wrap;
+}
+
+.statusHeroLeft {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  flex: 1;
+  min-width: 280px;
+}
+
+.statusHeroIcon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-primary) 15%, transparent);
+  color: var(--color-primary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.planTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+  flex-wrap: wrap;
+}
+
+.currentPlanName {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.badgeActive {
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-medium);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-success) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-success) 30%, transparent);
+  color: var(--color-success);
+}
+
+.badgeWarning {
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-medium);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
+  color: var(--color-warning);
+}
+
+.badgeNeutral {
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-medium);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+}
+
+.intro {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.statusBlocked {
+  font-size: var(--font-size-xs);
+  line-height: 1.45;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 40%, transparent);
+  background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+  color: var(--color-text-primary);
+}
+
+/* "Premation Cloud · Yearly · renews 12 Mar 2027" under the status sentence. */
+.planLine {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-primary);
+  line-height: 1.45;
+  margin: 6px 0 0;
+}
+
+/* Switch interval / Cancel subscription, below the plan line. */
+.heroActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+/* The cancel dialog's one paragraph (same voice as the stock confirm). */
+.dialogMessage {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.statusHeroMeta {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.metaStat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.metaLabel {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.metaValue {
+  font-size: var(--font-size-xs);
+  font-family: var(--font-family-mono);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+}
+
+/* 2. Alerts & Notices */
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-surface);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface-1));
+}
+
+.paymentWarning {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-surface);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 40%, transparent);
+  background: color-mix(in srgb, var(--color-warning) 8%, var(--color-surface-1));
+}
+
+.warningIcon {
+  color: var(--color-warning);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.calloutIcon {
+  color: var(--color-primary);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.calloutBody {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+}
+
+.calloutBody strong {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.calloutActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.errorAlert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 30%, transparent);
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
+}
+
+.noticeAlert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-success) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-success) 30%, transparent);
+  color: var(--color-success);
+  font-size: var(--font-size-xs);
+}
+
+/* 3. Plans Section */
+.plansSectionHeader {
+  margin-top: 4px;
+}
+
+.sectionTitle {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  margin: 0 0 2px;
+}
+
+.sectionDesc {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border-radius: var(--radius-surface);
+  border: 1px solid var(--color-card-border, var(--color-border-subtle));
+  background: var(--color-card, var(--color-surface-1));
+  min-width: 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+  position: relative;
+}
+
+.planCurrent {
+  border-color: color-mix(in srgb, var(--color-primary) 70%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface-1));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 30%, transparent);
+}
+
+.planHighlighted {
+  border-color: color-mix(in srgb, var(--color-primary) 50%, var(--color-border-subtle));
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+}
+
+.planBadges {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 22px;
+  gap: 8px;
+}
+
+.planHead {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.planName {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.priceBlock {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+}
+
+.priceAmount {
+  font-size: 1.8rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+.priceInterval {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.priceSub {
+  margin: 4px 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The cloud allowance card, between the plan hero and the notices. */
+.usageCard {
+  padding: 16px 22px;
+  background: var(--color-card, var(--color-surface-1));
+  border: 1px solid var(--color-card-border, var(--color-border-subtle));
+  border-radius: var(--radius-surface);
+}
+
+.planDescription {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+
+.popularTag,
+.currentTag {
+  font-size: var(--font-size-micro);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.popularTag {
+  background: color-mix(in srgb, var(--color-primary) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
+  color: var(--color-primary);
+}
+
+.currentTag {
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text-primary);
+}
+
+.features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.feature {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+}
+
+.featureTick {
+  color: var(--color-success);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.featureCross {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.planFoot {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+/* 4. Comparison Table */
+.comparisonWrap {
+  overflow-x: auto;
+  border: 1px solid var(--color-card-border, var(--color-border-subtle));
+  border-radius: var(--radius-surface);
+  background: var(--color-card, var(--color-surface-1));
+}
+
+.comparison {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 480px;
+  font-size: var(--font-size-xs);
+}
+
+.comparison caption {
+  padding: 14px 16px;
+  text-align: left;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.comparison th,
+.comparison td {
+  padding: 10px 14px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.comparison thead th {
+  color: var(--color-text-primary);
+  text-align: center;
+  font-weight: var(--font-weight-semibold);
+}
+
+.comparison thead th:first-child,
+.comparison tbody th {
+  text-align: left;
+}
+
+.comparison tbody th {
+  color: var(--color-text-secondary);
+  font-weight: 400;
+}
+
+.comparison td {
+  color: var(--color-text-primary);
+  text-align: center;
+  font-family: var(--font-family-mono);
+}
+
+/* 5. Footer Management & Security */
+.footerManagement {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding-top: 8px;
+  flex-wrap: wrap;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.securityNote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+}
+
+@media (max-width: 768px) {
+  .statusHero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .footerManagement {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+

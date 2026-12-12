@@ -1,0 +1,1157 @@
+/* The Effects & Presets panel. Its text takes the panel type roles
+   (typography.css): the tab is its only title, so nothing in here is a heading. */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5) var(--space-4);
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  line-height: var(--panel-line-height);
+}
+
+/* One line of help — an empty state or a "nothing matches", never a paragraph. */
+.help {
+  margin: 0;
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  line-height: var(--panel-line-height-help);
+  font-weight: var(--panel-weight-help);
+  color: var(--color-text-tertiary);
+}
+
+/*
+ * The label/control row used by layer styles and by the fill & stroke section.
+ *
+ * Aligned to `PropertyRow`'s conventions and reading its knobs — the row
+ * height (`--control-height-row`) and the numeric field width
+ * (`--prop-field-width`) — rather than re-guessing them here. These sections
+ * cannot use that component (a row may end in a colour swatch, a picker or a
+ * checkbox where a PropertyRow has a value cell), but there is no reason a
+ * drop-shadow distance and a Position X should put their digits on different
+ * columns, and before this they did.
+ */
+.blendRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--control-height-row);
+  min-width: 0;
+}
+
+/* A row's property name: the panel `label` role. */
+.blendLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  color: var(--color-text-secondary);
+}
+
+/* One width for every numeric field on a label/value row — the same
+   declaration `PropertyRow`'s `.values` applies to its own. */
+.blendRow > [data-numeric] {
+  flex: 0 0 var(--prop-field-width, 58px);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.blendTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-height-row);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  /* A dropdown's choice is a value — in the text face: it is a word. */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-value);
+  cursor: pointer;
+  min-width: 88px;
+  justify-content: space-between;
+  transition: border-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.blendTrigger:hover {
+  border-color: var(--color-border-strong);
+}
+
+.maskControls {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+/* Gradient stop row: swatch + offset + remove. */
+.stopRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.stopRow > :first-child { flex: 1; min-width: 0; }
+
+.dashInput {
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  font-family: var(--panel-font-family-value);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-value);
+}
+
+/* A stacked label + field, used two- and three-up inside `.maskControls`.
+   `flex: 1 1 0` so the columns are EQUAL rather than content-sized: a
+   "Distance"/"Spread"/"Size" trio used to give each field whatever width its
+   own label needed, so no two style panels put their fields in the same
+   places. */
+.maskField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1 1 0;
+  min-width: 0;
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  color: var(--color-text-secondary);
+}
+
+/* Label row for a keyframeable style field: stopwatch, then the name. The
+   stopwatch sits inline with the label rather than in its own column so these
+   two-up fields keep the width they had before they became animatable. */
+.styleFieldHead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 16px;
+}
+
+.invertOn {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  color: var(--color-primary-foreground);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-value);
+  cursor: pointer;
+}
+
+.addRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Action chip — a bordered verb (the panel `button` role). 26px to sit level
+   with the rows around it: at 11px in a 20px box these read as a toolbar
+   crammed under a heading rather than as buttons. */
+.addChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 26px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-button);
+  cursor: pointer;
+  transition: border-color var(--motion-duration-fast) var(--motion-ease-standard),
+    color var(--motion-duration-fast) var(--motion-ease-standard),
+    background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.addChip:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-surface-0);
+  color: var(--color-text-primary);
+}
+
+.addChip:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.addChip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* The mask card's leading glyph, occupying the column the effect card's `fx`
+   mark does so the two card headers align. */
+.maskMark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  margin-left: var(--space-2);
+  color: var(--color-primary);
+}
+
+/* A mask's colour swatch (AE's mask row): the outline colour in the viewers.
+   The native picker sits invisibly on top, so a click opens it. */
+.maskSwatch {
+  position: relative;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-left: var(--space-2);
+  border-radius: var(--radius-xs);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-text-primary) 25%, transparent);
+  cursor: pointer;
+}
+.maskSwatch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: none;
+  padding: 0;
+}
+.maskSwatch:focus-within {
+  outline: 1px solid var(--color-primary);
+  outline-offset: 1px;
+}
+.lockOn {
+  color: var(--color-text-primary);
+}
+
+/* GPU-only effect on the Canvas2D renderer: it would render nothing, so it
+   reads as unavailable rather than silently doing nothing when clicked. */
+.addChipUnavailable {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.addChipUnavailable:hover {
+  border-color: var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  /* Hairline separation, not a nested card (same surface as the panel). */
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.itemHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* An effect's (or a mask's) name on its twirl row. Inside a Properties
+   section that row is a `subgroup`; at the top of Effect Controls it is the
+   panel's `group` (see `.controlsBody .itemLabel`). */
+.itemLabel,
+.itemLabelOff {
+  flex: 1 1 0%;
+  min-width: 0;
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-subgroup);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Label of a disabled effect — dimmed. */
+.itemLabelOff {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.itemActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.eyeBtn {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: var(--space-2);
+  border-radius: var(--radius-xs);
+  background: transparent;
+  border: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.eyeBtn:hover { color: var(--color-text-primary); background: var(--color-surface-2); }
+.eyeBtn[aria-pressed="false"] { color: var(--color-text-muted); }
+
+/* Searchable effects browser. */
+/* Edge to edge in the sidebar: `.root`'s padding and scrolling are for the panel's
+   empty state, and here they squeezed every row in from both sides. The list owns
+   the scrolling, and only the search row keeps side padding. */
+.root:has(> .browser) {
+  padding: var(--space-3) 0 0;
+  overflow: hidden;
+}
+
+.browser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  /* Fills the panel: the list below takes whatever height the dock gives it. */
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The panel's one toolbar row: the search takes the width, the favourites
+   filter keeps its square. */
+.searchRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-5);
+}
+
+.searchRow > :first-child {
+  flex: 1 1 auto;
+}
+
+.searchRow > :not(:first-child) {
+  flex: none;
+}
+
+/* Favourites star on a BrowserRow — not a nested <button> (the row is already
+   one). Hidden until its row is hovered, focused or the keyboard row; a starred
+   effect keeps its accent star in view, which is what makes favourites findable
+   by eye. The row carries `.fxLeafRow` from this module, so its hover can
+   reach the star. */
+.fxStar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-standard),
+    color var(--motion-duration-fast) var(--motion-ease-standard),
+    background var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.fxStarOn {
+  composes: fxStar;
+  opacity: 1;
+  color: var(--color-accent);
+}
+
+.fxLeafRow:hover .fxStar,
+.fxLeafRow:focus-visible .fxStar,
+.fxLeafRow[data-selected] .fxStar,
+.fxStar:focus-visible {
+  opacity: 1;
+}
+
+.fxStar:hover {
+  color: var(--color-text-primary);
+  background: var(--color-hover);
+}
+
+.fxStar:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/* Effect Controls header label-colour swatch (AE-style). */
+.labelSwatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.labelSwatch:hover {
+  border-color: var(--color-text-secondary);
+}
+
+.labelSwatch:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/* A note in the stack: the panel `help` role. */
+.hint {
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  color: var(--color-text-tertiary);
+  padding: var(--space-5) var(--space-4);
+  line-height: var(--panel-line-height-help);
+}
+
+.remove {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  border: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.remove:hover:not(:disabled) {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+.remove:disabled { opacity: 0.35; cursor: default; }
+
+.stopwatch,
+.stopwatchOn {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--color-text-tertiary);
+  transition:
+    color var(--motion-duration-fast) var(--motion-ease-standard),
+    background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.stopwatch:hover {
+  background: var(--color-hover);
+  color: var(--color-text-secondary);
+}
+
+.stopwatchOn {
+  color: var(--color-primary);
+}
+
+.stopwatchOn:hover {
+  background: var(--color-primary-subtle);
+}
+
+/* ── Active Applied Effects Accordion Stack ────────────────────── */
+/* AE Effect Controls: a flat, dense list. Cards with radius and fill made
+   six effects look like six separate widgets and wasted the width a sidebar
+   actually has. Hairlines and a selected-row tint are the hierarchy. */
+
+.stackList {
+  display: flex;
+  flex-direction: column;
+}
+
+.effectCardItem {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The effect's header is AE's lighter band: one step up from the panel, a
+   hairline under it, the name in the group weight. */
+.effectCardHead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--control-height-row);
+  padding: 0 4px 0 4px;
+  background: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+  box-shadow: inset 0 -1px 0 var(--color-divider);
+  user-select: none;
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  min-width: 0;
+}
+
+/* At the top of Effect Controls an effect's twirl row IS the panel's group:
+   the `group` role's weight (inside a Properties section it stays a subgroup). */
+.controlsBody .itemLabel,
+.controlsBody .itemLabelOff {
+  font-weight: var(--panel-weight-group);
+}
+
+.effectCardHead:hover {
+  background: color-mix(in srgb, var(--color-text-primary) 7%, transparent);
+}
+
+/* AE's fx switch: an italic "fx" that is the effect's on/off. Off reads as
+   struck through and dim — the state, not a lit checkbox. */
+.fxToggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: var(--font-size-lg);
+  font-style: italic;
+  line-height: 1;
+  text-decoration: line-through;
+  cursor: pointer;
+}
+
+.fxToggle[data-on] {
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.fxToggle:hover {
+  background: var(--color-hover);
+}
+
+.fxToggle:focus-visible,
+.fxMenuBtn:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+
+.fxMenuBtn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-height-md);
+  height: var(--control-height-md);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.fxMenuBtn:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+/* The effect whose handles are on the canvas. A full-row tint, not a side
+   stripe: a 2px inset bar is the accent this app refuses, and the band is
+   the only thing on screen that says which of four Corner Pins the points
+   belong to. */
+.effectCardHeadSelected {
+  background: var(--color-selected);
+}
+
+.effectCardHeadSelected:hover {
+  background: var(--color-selected-hover);
+}
+
+/* AE's `fx` mark, matching the browser rows so an applied effect and its
+   entry in the library read as the same thing. */
+.fxMark {
+  flex: none;
+  width: 14px;
+  font-family: 'Courier New', Courier, monospace, var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-style: italic;
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  color: var(--color-primary);
+  text-align: center;
+}
+
+/* AE's Reset link. Always visible: it is the one word on the header whose
+   meaning an icon would not carry, and hiding it until hover made the
+   control undiscoverable next to five glyphs. */
+.resetLink {
+  flex: none;
+  flex-shrink: 0;
+  padding: 0 4px;
+  background: transparent;
+  border: none;
+  color: var(--color-primary-text);
+  /* A verb, drawn as AE's link: the `button` role's face and weight. */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-button);
+  cursor: pointer;
+}
+
+.resetLink:hover {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+}
+
+.resetLink:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/* A native plugin's header (PluginCardHeader): its icon after the fx switch,
+   and Presets / its panel / About before Reset. */
+.pluginIcon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  border-radius: var(--radius-xs);
+}
+
+.pluginHeaderActions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pluginAbout {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 320px;
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  color: var(--color-text-secondary);
+}
+
+.pluginAbout strong {
+  color: var(--color-text-primary);
+}
+
+.pluginAbout p {
+  margin: var(--space-1) 0 0;
+  white-space: pre-wrap;
+  color: var(--color-text-primary);
+}
+
+/* ── Parameter lines (AE's disclosure gutter) ─────────────────────── */
+
+.paramLine {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1px 0;
+}
+
+.paramLineHead {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Reserved even when the parameter has no slider, so every label in the effect
+   shares one left edge. */
+.paramGutter,
+.paramExpander {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.paramExpander {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-xs);
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.paramExpander:hover {
+  color: var(--color-text-primary);
+  background: var(--color-hover);
+}
+
+.paramExpander:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.paramLineBody {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The revealed slider sits under its row, indented past the gutter so it reads
+   as belonging to the parameter above rather than as a row of its own. */
+.paramSlider {
+  padding: 2px 6px 6px 16px;
+}
+
+.disclosureBtn {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  border: none;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  flex: none;
+  transition: color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.disclosureBtn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-hover);
+}
+
+/**
+ * An effect's parameters, directly under its header — the accordion body.
+ *
+ * Indented past the header's grip + twisty so the parameters read as belonging
+ * to the effect above rather than as a sibling list, and `--prop-*` are set
+ * here so PropertyRow's shared grid runs at panel scale without every other
+ * consumer of that grid (the timeline especially) moving with it.
+ */
+.effectParamsBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0 0 0 12px;
+  background: transparent;
+  min-width: 0;
+
+  /* AE's grid: full-width rows with a hairline each, and every value starting
+     at one column a little left of the middle. */
+  --prop-nav-col: 0px;
+  --prop-value-col: 48%;
+  --prop-field-width: auto;
+  --prop-values-justify: flex-start;
+  --prop-row-rule: var(--color-divider);
+}
+
+/* AE's popup: a dark well with a thin border, as wide as the value column. */
+.paramSelect {
+  width: 100%;
+  max-width: 100%;
+  height: var(--control-height-xs);
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-field-border-hover);
+  color: var(--color-text-primary);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-value);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  box-sizing: border-box;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.paramSelect:hover {
+  border-color: var(--color-field-border-hover);
+}
+
+.paramSelect:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+
+/*
+ * A collapsible parameter section — AE's "▸ Output Cycle": the panel
+ * `subgroup` role.
+ *
+ * The head is deliberately quieter than the effect header above it (no rule, no
+ * background, secondary text until hovered): it divides one effect's controls,
+ * and drawing it with the same weight as the effect title makes a grouped
+ * effect read as several effects.
+ */
+.paramGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A twirl row like AE's "▸ Main": the same height and hairline as a
+   parameter row, so the list reads as one ruled column. */
+.paramGroupHead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: var(--control-height-row);
+  padding: 0 var(--space-2);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: inset 0 -1px 0 var(--color-divider);
+  cursor: pointer;
+  color: var(--color-text-primary);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-subgroup);
+  text-align: left;
+  transition: color var(--motion-duration-fast) var(--motion-ease-standard),
+    background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.paramGroupHead:hover {
+  color: var(--color-text-primary);
+  background: var(--color-hover);
+}
+
+/* A label with a description (a native plugin param's / group's tooltip):
+   dotted underline on hover / keyboard focus, as PropertyRow's name. */
+.paramDescribed {
+  cursor: help;
+  text-decoration: underline dotted transparent;
+  text-underline-offset: 2px;
+}
+
+.paramDescribed:hover,
+.paramDescribed:focus-visible,
+.paramGroupHead:focus-visible .paramDescribed {
+  text-decoration-color: currentColor;
+}
+
+/* Indented to the same left edge the group's own params would have had, so
+   opening a section shifts nothing horizontally. */
+.paramGroupBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding-left: 16px;
+}
+
+/* The browser's own chrome — rows, folders, the `fx` mark — lives in
+   BrowserTree.module.css, shared with the Presets tab. The card treatment that
+   used to live here (bordered rows, 24px icon tiles, hover lift, drop shadow,
+   pill count badges) is gone with it: it fit nine of ninety effects on screen. */
+
+/* ── Effect stack drag-reorder ───────────────────────────────────── */
+/* Order is semantically meaningful in an effect stack — a blur before a glow
+   is a different picture from a glow before a blur — so reordering has to be
+   obvious and cheap. Arrow buttons were neither. */
+
+.dragGrip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+  cursor: grab;
+  flex-shrink: 0;
+}
+
+.effectCardHead:active .dragGrip {
+  cursor: grabbing;
+}
+
+.effectCardDragging {
+  opacity: 0.45;
+}
+
+/* The drop indicator sits IN the gap the effect will land in, not on the card
+   it will displace — a highlighted card reads as "replace this one". */
+.effectDropBefore {
+  box-shadow: inset 0 2px 0 0 var(--color-primary);
+}
+
+.effectDropAfter {
+  box-shadow: inset 0 -2px 0 0 var(--color-primary);
+}
+
+/* ── Left-sidebar Effect Controls chrome ─────────────────────────── */
+/* Header + toolbar stay put; the stack scrolls. AE's panel is a list, not a
+   padded card column, so this root has no gap and no page padding. */
+
+.controlsRoot {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* The identity row: the master fx switch, the layer's name, the lock. */
+.layerHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-panel-header);
+  min-width: 0;
+}
+
+/* The layer's name is the panel's subject — a VALUE, in the text face, the
+   way the Properties identity row draws it. Never a heading: the tab is. */
+.layerName {
+  flex: 1 1 0%;
+  min-width: 0;
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-value);
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* AE's `fx` mark on the master switch: the accent while the layer's effects
+   render, quiet while they are switched off. */
+.masterFx {
+  font-family: var(--panel-font-family-value);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-group);
+  font-style: italic;
+  line-height: 1;
+  color: var(--color-primary);
+}
+
+.masterFxOff {
+  composes: masterFx;
+  color: var(--color-text-tertiary);
+}
+
+.controlsBody {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* The panel's one empty-state line, on the stack's gutter. */
+.controlsEmpty {
+  composes: help;
+  padding: var(--space-3) var(--space-3);
+}
+
+/* ── Virtualised effects browser ─────────────────────────────────────
+   The library is one flat, virtualised list (see `EffectsPanelRows.ts`),
+   so it needs a box of its OWN height inside the scrolling panel — a
+   virtual list cannot size itself to content it does not render. */
+.browserList {
+  /* The panel's height, not a guess at it (owner 2026-10-14): a fixed
+     clamp(180px, 46vh, 460px) left the list short in a tall sidebar and
+     scrolling the whole panel in a short one. The list virtualises and owns
+     the only scrollbar. */
+  flex: 1 1 auto;
+  min-height: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+/* No scrollbar, or every row would stop short of the sidebar's right edge; the
+   wheel and the arrow keys scroll it. `div` so it outranks VirtualList's `.root`
+   whichever stylesheet loads first. */
+.browserList > div {
+  scrollbar-width: none;
+}
+
+.browserList:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+
+/* Hover host around a row — the row itself is the shared BrowserRow. */
+.fxRowHost {
+  display: block;
+  min-width: 0;
+}
+
+/* A leaf (an effect, a preset, a shape operator, a simulation): the `label`
+   role in the primary colour — it is the thing you pick, not a caption.
+   Two classes deep so it wins over BrowserRow's own `.row` whichever
+   stylesheet loads first; the keyboard row keeps BrowserRow's on-accent colour. */
+.browserList .fxLeafRow {
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+}
+
+.browserList .fxLeafRow:not([data-selected]) {
+  color: var(--color-text-primary);
+}
+
+/* Folder header, as a ROW: the same chrome BrowserFolder draws, minus the
+   accordion, because an open folder's children are now siblings in the list.
+   A folder opens and closes: the panel `group` role. */
+.fxFolderRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  color: var(--color-text-primary);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-group);
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.fxFolderRow:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+
+.fxFolderRow:hover,
+.fxFolderRow[data-active] {
+  background: var(--color-hover);
+}
+
+.fxFolderTwisty {
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+
+.fxFolderIcon {
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+
+.fxFolderRow:hover .fxFolderIcon,
+.fxFolderRow[aria-expanded='true'] .fxFolderIcon {
+  color: var(--color-primary);
+}
+
+.fxFolderName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Orientation, not a metric — a quiet value, shown once the folder is hovered
+   or open. */
+.fxFolderCount {
+  flex: none;
+  font-family: var(--panel-font-family-value);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-value);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-tertiary);
+  opacity: 0;
+}
+
+.fxFolderRow:hover .fxFolderCount,
+.fxFolderRow[aria-expanded='true'] .fxFolderCount {
+  opacity: 1;
+}
+
+/* ── Hover preview card ──────────────────────────────────────────────
+   Fixed to the viewport (the panel scrolls; the card must not) and inert
+   to the pointer, so it can sit over the row that spawned it. */
+.fxPreviewCard {
+  position: fixed;
+  z-index: var(--z-index-tooltip);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover);
+  pointer-events: none;
+}
+
+.fxPreviewImg {
+  display: block;
+  border-radius: var(--radius-sm);
+}
+
+.fxPreviewFallback {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 54px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+  color: var(--color-text-tertiary);
+}
+
+.fxPreviewCaption {
+  display: flex;
+  flex-direction: column;
+  max-width: 96px;
+}
+
+.fxPreviewName {
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  color: var(--color-text-primary);
+}
+
+.fxPreviewCat {
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  color: var(--color-text-tertiary);
+}
+
+/* Effect header extras (grip, empty label swatch, ↑ ↓ ✕) — drawn on hover or
+   keyboard focus only, so the resting header reads as AE's: ▾ [fx] Name … Reset. */
+.effectCardHead .headHover {
+  opacity: 0;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.effectCardHead:hover .headHover,
+.effectCardHead:focus-within .headHover {
+  opacity: 1;
+}

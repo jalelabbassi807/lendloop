@@ -1,47 +1,100 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# Dependencies
+node_modules/
 
-# dependencies
-/node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
+# Build output
+dist/
+dist-electron/
+# The render worker's page bundle, built by packages/render-worker before it
+# serves. Same status as dist-harness/ — a build artifact, never committed.
+dist-render/
+out/
+release/
+# build/ holds electron-builder's buildResources (electron-builder.yml), not
+# build output. The app icon MUST be tracked: a CI checkout without it packages
+# installers with Electron's default logo. Ignore the directory's transient
+# contents but never the icon. (`build/*` not `build/` — git cannot re-include
+# a file under a directory that is itself ignored.)
+build/*
+!build/icon.png
+# Required at BUILD time for notarization — not an artifact. Without it the mac
+# build has no hardened-runtime entitlements and notarytool rejects the app.
+!build/entitlements.mac.plist
+# The NSIS include (electron-builder.yml nsis.include): removes Premation from
+# Claude Desktop's config on uninstall (docs/MCP_PLAN.md D9).
+!build/installer.nsh
+# The installer wizard bitmaps (scripts/renderInstallerArt.cjs). Tracked so
+# packaging never has to render them.
+!build/installerSidebar.bmp
+!build/uninstallerSidebar.bmp
+!build/installerHeader.bmp
+.vite/
 
-# testing
-/coverage
+# Test / coverage
+coverage/
 
-# next.js
-/.next/
-/out/
+# TypeScript incremental build info
+*.tsbuildinfo
+tsconfig.tsbuildinfo
 
-# production
-/build
-
-# misc
-.DS_Store
-*.pem
-
-# debug
+# Logs
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-.pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-.env*
-!.env.example
-!n8n/.env.example
+# Environment / local config
+.env
+.env.local
+.env.*.local
+# Per-deployment config, not source. This was tracked, which gave the backend
+# origin TWO sources of truth — this file and the CI variable — and release.yml's
+# guard only ever read the variable, so it could announce "installers point at
+# localhost" while the committed file had set a real origin. CI supplies it from
+# `vars.VITE_BACKEND_ORIGIN`, and the workflow now FAILS when that is missing
+# rather than shipping a localhost build. See .env.production.example.
+.env.production
+!.env.production.example
 
-# vercel
-.vercel
+# OS files
+.DS_Store
+Thumbs.db
 
-# typescript
-*.tsbuildinfo
-next-env.d.ts
+# Editor / IDE
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
 
-# local Convex backend data
-.convex/
+# AI coding-assistant config, skill packs and hooks. Local developer tooling —
+# not part of the application, and not something a contributor needs or should
+# inherit. Kept out of the repo rather than deleted from disk, so whoever uses
+# these tools keeps them locally.
+skills-lock.json
+.claude/
+.agents/
+.cursor/
+.gemini/
+.codex/
+.impeccable/
 
+# playwright (electron main-process e2e)
+/test-results
+/playwright-report
+/blob-report
+
+# Personal VS Code multi-root workspaces. These are per-developer editor state
+# (which folders someone happens to have open together), not project config —
+# one of them had been sitting untracked inside src/ for a while.
+*.code-workspace
+
+# Local micro-benchmarks, never shipped.
+src/__scratch__/
+# `npm run bench` results (JSON per run) — machine-specific, compared locally.
+.artifacts/
+
+# Bundled ML models (electron/models.json, staged by scripts/fetchModels.cjs):
+# ~22 MB of weights that do not belong in git.
+public/models/
+
+# AI eval artifacts (scripts/ai-eval, src/core/ai/author/eval)
+.ai-eval/

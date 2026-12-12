@@ -1,0 +1,333 @@
+# Native core gate (docs/NATIVE_CORE_PLAN.md §2 "Safety gates", §4 N0).
+#
+# Every job here is blocking. The one exception is `format`, which stays
+# non-blocking until the sources have been through a real clang-format once
+# (they were authored on a machine without a C++ toolchain, so the first CI
+# run is the first time they meet the tool; see native/README.md).
+#
+#   build-test   ubuntu / macos / windows: configure preset → build → ctest;
+#                clang-tidy on ubuntu
+#   engine       ubuntu / macos / windows: the *-engine presets (premation-engine
+#                with Dawn, Skia, ffmpeg, OCIO) → build → ctest, with a vcpkg
+#                binary cache (.github/actions/build-engine); the engine and what
+#                ships beside it are uploaded for release rehearsals
+#   sanitizers   ubuntu: ASan+UBSan and TSan builds run the full Catch2 suite
+#   wasm         Emscripten build + Node smoke test over the golden table
+#   format       clang-format --dry-run (non-blocking, see above)
+#
+# Compiler: Clang everywhere. Ubuntu takes clang from apt, Windows takes the
+# LLVM clang-cl the runner image ships with (MSVC SDK/CRT env from
+# ilammy/msvc-dev-cmd), macOS uses Apple clang — good enough for N0/N1; the
+# plan's "one compiler" rule will pin an LLVM release once skia/ffmpeg arrive.
+
+name: Native
+
+on:
+  push:
+    branches: [native-core, dev, main]
+    paths:
+      - 'native/**'
+      - 'packages/engine-api/**'
+      - '.github/workflows/native.yml'
+      - '.github/actions/build-engine/**'
+      - 'scripts/native.mjs'
+  pull_request:
+    paths:
+      - 'native/**'
+      - 'packages/engine-api/**'
+      - '.github/workflows/native.yml'
+      - '.github/actions/build-engine/**'
+      - 'scripts/native.mjs'
+  workflow_dispatch:
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The vcpkg checkout the toolchain file comes from. Same commit as
+  # native/vcpkg.json "builtin-baseline" so the two never disagree.
+  VCPKG_COMMIT: c76c06644034521fb761a39f8f52d8e87d1103d5
+
+jobs:
+  build-test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    continue-on-error: false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ubuntu · clang
+            os: ubuntu-latest
+            preset: linux-clang
+          - name: macos · clang
+            os: macos-latest
+            preset: macos-clang
+          - name: windows · clang-cl
+            os: windows-latest
+            preset: windows-clang-cl
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # ── Toolchain ────────────────────────────────────────────────────────
+      - name: Install clang + ninja (apt)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang clang-tidy clang-format ninja-build
+          clang++ --version
+          run-clang-tidy --help > /dev/null
+
+      - name: Install ninja (brew)
+        if: runner.os == 'macOS'
+        run: |
+          brew install ninja
+          clang++ --version
+
+      - name: MSVC environment for clang-cl (SDK, CRT, lib.exe)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Ninja + LLVM on PATH
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install ninja --no-progress -y
+          # The runner image ships LLVM; make sure its clang-cl wins over any other.
+          Add-Content -Path $env:GITHUB_PATH -Value 'C:\Program Files\LLVM\bin'
+          & 'C:\Program Files\LLVM\bin\clang-cl.exe' --version
+
+      - name: vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgDirectory: ${{ runner.workspace }}/vcpkg
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT }}
+          vcpkgJsonGlob: 'native/vcpkg.json'
+
+      # ── Core library, tests, bench ───────────────────────────────────────
+      - name: Configure (${{ matrix.preset }})
+        working-directory: native
+        run: cmake --preset ${{ matrix.preset }}
+
+      - name: Build
+        working-directory: native
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Test
+        working-directory: native
+        run: ctest --preset ${{ matrix.preset }}
+
+      - name: Bench (smoke — numbers are not ratcheted yet)
+        if: runner.os == 'Linux'
+        working-directory: native
+        run: ./build/${{ matrix.preset }}/bench/motion_bench --benchmark_min_time=0.05s
+
+      - name: clang-tidy (libs)
+        if: runner.os == 'Linux'
+        working-directory: native
+        run: run-clang-tidy -p build/${{ matrix.preset }} -quiet '.*/native/libs/.*'
+
+  # premation-engine itself, on every OS it ships on (and Linux, which it runs
+  # on through the route-A copy). The first run per triplet builds Dawn and the
+  # rest of the `engine` feature from source; the vcpkg binary cache makes the
+  # later ones minutes. GPU tests SKIP where the runner has no usable adapter.
+  engine:
+    name: engine · ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    # A cold vcpkg cache (new toolchain on the runner image) is ~3.5 h on Windows.
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ubuntu · clang · Vulkan
+            os: ubuntu-latest
+            preset: linux-clang-engine
+            triplet: x64-linux
+          - name: macos · clang · Metal (arm64)
+            os: macos-latest
+            preset: macos-clang-engine
+            triplet: arm64-osx
+          - name: windows · clang-cl · D3D12
+            os: windows-latest
+            preset: windows-clang-cl-engine
+            triplet: x64-windows-static-md
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build + test premation-engine
+        id: engine
+        uses: ./.github/actions/build-engine
+        with:
+          preset: ${{ matrix.preset }}
+          triplet: ${{ matrix.triplet }}
+          vcpkg-commit: ${{ env.VCPKG_COMMIT }}
+          test: 'true'
+      # The UI suites on the real engine (`*.native.test.*`, docs/TS_ENGINE_REMOVAL.md
+      # block 3): jest boots the engine with --no-gpu (simulated frames; text, fonts and scene on).
+      - uses: actions/setup-node@v4
+        if: runner.os == 'Linux'
+        with:
+          node-version: 22
+          cache: npm
+      - name: UI suites on the engine (jest *.native.test)
+        if: runner.os == 'Linux'
+        # Advisory until one run here is green (they all pass on Windows since 2026-10-05,
+        # when --no-gpu stopped switching the frame builder off); then drop continue-on-error.
+        continue-on-error: true
+        env:
+          PREMATION_ENGINE_PATH: ${{ github.workspace }}/${{ steps.engine.outputs.engine-dir }}/premation-engine
+        run: |
+          npm ci --ignore-scripts
+          npx jest --testPathPattern '\.native\.test' -w 2
+      # The benchmark ratchet (docs/NATIVE_CORE_PLAN.md §4 T0): `npm run bench:check`
+      # runs the `*.bench.test.ts` set on this engine (panels at 2000 layers, D4
+      # playback, D5 viewport frame time), writes `.artifacts/bench/results.json`
+      # and compares it with `bench/baseline.json` (scripts/bench-check.mjs).
+      # Tolerance 25% rather than the local 15%: a shared runner's clock is
+      # noisier than a laptop. Advisory: the committed baseline still holds the
+      # TypeScript engine's metrics (they report `not run`). Before making it
+      # blocking, download a green run's `bench-results` artifact, copy its
+      # results.json over `.artifacts/bench/results.json` and run
+      # `npm run bench:baseline`, so the baseline carries the runner's machine.
+      - name: Bench ratchet on the engine
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        env:
+          PREMATION_ENGINE_PATH: ${{ github.workspace }}/${{ steps.engine.outputs.engine-dir }}/premation-engine
+        run: npm run bench:check -- --tolerance 25
+      - name: Upload bench results
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-results
+          path: .artifacts/bench/
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Upload the engine
+        uses: actions/upload-artifact@v4
+        with:
+          name: premation-engine-${{ matrix.preset }}
+          path: |
+            ${{ steps.engine.outputs.engine-dir }}/premation-engine
+            ${{ steps.engine.outputs.engine-dir }}/premation-engine.exe
+            ${{ steps.engine.outputs.engine-dir }}/premation-host-bridge.node
+            ${{ steps.engine.outputs.engine-dir }}/*.dll
+            ${{ steps.engine.outputs.engine-dir }}/*.so*
+          if-no-files-found: error
+          retention-days: 7
+
+  sanitizers:
+    name: ubuntu · ${{ matrix.preset }}
+    runs-on: ubuntu-latest
+    continue-on-error: false
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [linux-clang-asan, linux-clang-tsan]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang + ninja (apt)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang ninja-build
+      - name: vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgDirectory: ${{ runner.workspace }}/vcpkg
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT }}
+          vcpkgJsonGlob: 'native/vcpkg.json'
+      - name: Configure
+        working-directory: native
+        run: cmake --preset ${{ matrix.preset }}
+      - name: Build
+        working-directory: native
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Test under the sanitizer
+        working-directory: native
+        env:
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          TSAN_OPTIONS: halt_on_error=1
+        run: ctest --preset ${{ matrix.preset }}
+
+  wasm:
+    name: wasm · emscripten
+    runs-on: ubuntu-latest
+    continue-on-error: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install ninja (apt)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+      - name: emsdk
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+          actions-cache-folder: emsdk-cache
+      - name: Configure (wasm)
+        working-directory: native
+        run: |
+          test -n "$EMSDK" || { echo "EMSDK not set by setup-emsdk"; exit 1; }
+          cmake --preset wasm
+      - name: Build
+        working-directory: native
+        run: cmake --build --preset wasm
+      - name: Smoke test (Node)
+        run: node native/bindings/wasm/smoke.mjs native/build/wasm/bindings/wasm/motion_wasm.mjs
+      - name: Upload module
+        uses: actions/upload-artifact@v4
+        with:
+          name: motion_wasm
+          path: |
+            native/build/wasm/bindings/wasm/motion_wasm.mjs
+            native/build/wasm/bindings/wasm/motion_wasm.wasm
+          if-no-files-found: error
+
+  # The engine API wire protocol (docs/ENGINE_API.md): the generated C++ codec
+  # must decode and re-encode every TS-generated sample to identical bytes.
+  # Separate CMake project, no vcpkg packages. The TS half runs in jest (ci.yml).
+  protocol:
+    name: protocol · ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install clang + ninja (apt)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang ninja-build
+      - name: MSVC environment for clang-cl
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Generated code is current
+        run: node packages/engine-api/codegen/generate.cjs --check
+      - name: Build + round-trip test
+        run: node native/protocol/build.mjs
+
+  format:
+    name: clang-format (non-blocking until first formatted)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang-format
+      - name: clang-format --dry-run
+        run: |
+          git ls-files 'native/**/*.cpp' 'native/**/*.hpp' 'native/**/*.h' \
+            | xargs clang-format --dry-run --Werror --style=file:native/.clang-format

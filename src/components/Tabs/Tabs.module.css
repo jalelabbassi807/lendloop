@@ -1,0 +1,217 @@
+/* Tabs — Premium, clean tabs (spec v2.1) */
+
+.list {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  background: transparent;
+}
+
+.horizontal {
+  flex-direction: row;
+}
+
+.vertical {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* Variants */
+.default { background: transparent; }
+
+.bordered {
+  border-bottom: 1.5px solid var(--color-border-subtle);
+}
+
+/* Segmented control (mode switchers) */
+.pill {
+  background: var(--color-surface-0);
+  border-radius: var(--radius-md);
+  padding: var(--space-1);
+  gap: var(--space-1);
+  border: 1px solid var(--color-border-subtle);
+}
+
+/* Sizes */
+.sm .tab { height: var(--control-height-row); padding: 0 var(--space-3); font-size: var(--font-size-sm); }
+.md .tab { height: var(--control-height-lg); padding: 0 var(--space-4); font-size: var(--font-size-md); }
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  border: none;
+  border-radius: 0;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  transition: var(--motion-hover-transition);
+  user-select: none;
+}
+
+.tab:hover:not([data-selected]) {
+  color: var(--color-text-primary);
+  background: var(--color-hover);
+}
+
+.tab:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus-ring);
+}
+
+.selected {
+  color: var(--color-text-primary);
+}
+
+/* ── Default variant = connected segment tabs ──────────────────── */
+.default.horizontal {
+  gap: 0;
+}
+
+.default.horizontal .tab {
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border);
+  border-bottom: none;
+  border-radius: 0;
+  margin-right: -1px;
+}
+
+.default.horizontal .tab:hover:not([data-selected]) {
+  background: var(--color-surface-1);
+  color: var(--color-text-primary);
+}
+
+/* The front tab is the panel's own surface meeting the strip — After Effects
+   marks it by the surface alone: no lit top edge, no bevel. */
+.default.horizontal .selected {
+  background: var(--color-surface-1);
+  color: var(--color-text-primary);
+  margin-bottom: -1px;
+  z-index: 1;
+  border-top-color: var(--color-border);
+}
+
+/* ── Pill Variant ────────────────────────────────────────────── */
+.pill .tab {
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+}
+
+.pill .tab::after { display: none; }
+
+.pill .selected {
+  background: var(--color-surface-2);
+  color: var(--color-text-primary);
+  border: 1px solid rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-bevel);
+}
+
+.pill.sm .selected {
+  margin: -1px 0;
+}
+
+/* ── Bordered Variant ────────────────────────────────────────── */
+.bordered .tab {
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-secondary);
+}
+
+/* Active = whiter, bolder text, never a blue bar (owner 2026-10-21). */
+.bordered .selected {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* ── Vertical Tabs ───────────────────────────────────────────── */
+/*
+ * Icon rail. 34px square == the shared lg control size, so a rail item and a
+ * size="lg" IconButton are the same object at the same size.
+ *
+ * The !important flags were unnecessary: this rule and `.sm .tab` have equal
+ * specificity and this one is declared later, so it already wins on source
+ * order. The 6px radius was the only 6px on an otherwise-4px family of square
+ * icon controls.
+ */
+.vertical .tab {
+  height: var(--control-height-lg);
+  width: var(--control-height-lg);
+  min-width: var(--control-height-lg);
+  border-left: none;
+  border-radius: var(--radius-md);
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  margin: 2px auto;
+  box-sizing: border-box;
+  display: flex;
+  color: var(--color-text-secondary);
+  transition: all var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.vertical .tab:hover:not([data-selected]) {
+  background: var(--color-surface-3);
+  color: var(--color-text-primary);
+}
+
+/* The front rail item: AE's pressed-tool well with the glyph in ink. */
+.vertical .selected {
+  background: var(--color-tool-pressed);
+  color: var(--color-text-primary);
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+.vertical .selected:hover {
+  background: var(--color-tool-pressed);
+  color: var(--color-text-primary);
+}
+
+.vertical .close {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+}
+
+.label {
+  display: inline-block;
+}
+
+/* Close ✕ — invisible until hover or active */
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-xs);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.tab:hover .close,
+.selected .close {
+  opacity: 1;
+}
+
+.close:hover {
+  background: var(--color-active);
+  color: var(--color-text-primary);
+}
+
+.panel {
+  outline: none;
+}

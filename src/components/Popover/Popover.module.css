@@ -1,0 +1,46 @@
+.pop {
+  position: fixed;
+  z-index: var(--z-index-popover);
+  background: color-mix(in srgb, var(--color-surface-raised) 88%, transparent);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-strong);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover);
+  min-width: 80px;
+  max-width: 480px;
+  animation: popIn var(--motion-duration-slow) cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Positioning only — for wrapping an already-chromed child (e.g. Menu) so the
+   dropdown isn't a double-bordered card-in-card. */
+.pop.bare {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  min-width: 0;
+}
+
+/* Origin-aware popover scales from its anchor */
+.pop[data-placement^="bottom"] {
+  transform-origin: top center;
+}
+.pop[data-placement^="top"] {
+  transform-origin: bottom center;
+}
+.pop[data-placement^="left"] {
+  transform-origin: right center;
+}
+.pop[data-placement^="right"] {
+  transform-origin: left center;
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: scale(1); }
+}

@@ -1,0 +1,305 @@
+/*
+ * The source monitor: the body of the Footage viewer for video and audio
+ * (layout/Assets/FootageViewer). Flat greys like the Composition viewer — the
+ * picture on a dark stage, the file's whole length as a bar with the marked
+ * range lit, then slim rows of readouts and controls. The accent is the
+ * current time, the playhead and the one primary verb.
+ */
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--color-panel);
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-primary);
+  outline: none;
+}
+
+/* The panel is focusable (it owns J/K/L, I/O and the arrows while focused), so
+   it has to SHOW that it has focus — an invisible focus target is a keyboard
+   surface nobody can tell they are in. */
+.root:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--color-focus-ring);
+}
+
+/* The file's name is in the viewer's tab and its facts line; this row only
+   carries the shuttle speed while shuttling, and takes no room otherwise. */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  min-height: 0;
+  padding: 0 var(--space-3);
+}
+
+.name {
+  display: none;
+}
+
+.shuttle {
+  padding: 2px 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-primary-text);
+}
+
+/* ── Stage ─────────────────────────────────────────────────────────── */
+/* One grid cell the size of the stage, so a clip larger than it is fitted
+   rather than cropped (see FootageViewer.module.css). */
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  min-height: 120px;
+  flex: 1 1 auto;
+  overflow: hidden;
+  padding: var(--space-4);
+  background: var(--color-surface-0);
+}
+
+.media {
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  outline: 1px solid var(--color-border-structural);
+}
+
+/* The player itself is not shown: the waveform is the audio's picture. */
+.audio {
+  display: none;
+}
+
+.wave {
+  width: 100%;
+  height: min(160px, 60%);
+}
+
+.waveRest {
+  fill: var(--color-text-tertiary);
+}
+
+/* What has played: the accent, like the playhead. */
+.wavePlayed {
+  fill: var(--color-primary);
+}
+
+.dead {
+  padding: var(--space-4);
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+/* ── The file's length, with the marked range ──────────────────────── */
+.scrub {
+  position: relative;
+  height: 12px;
+  margin: 0;
+  background: var(--color-panel-header);
+  border-top: 1px solid var(--color-divider);
+  border-bottom: 1px solid var(--color-divider);
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: none;
+}
+
+/* The marked range, drawn as a filled band rather than two lonely brackets —
+   what you are inserting is the SPAN, and a span you have to infer from two
+   ticks is a span people get wrong. */
+.rangeFill {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  background: color-mix(in srgb, var(--color-text-primary) 34%, transparent);
+  pointer-events: none;
+}
+
+.markIn,
+.markOut {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--color-text-primary);
+  pointer-events: none;
+}
+
+/* Brackets, not bars: the little foot says which SIDE of the tick is kept. */
+.markIn::after,
+.markOut::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 5px;
+  height: 2px;
+  background: var(--color-text-primary);
+  box-shadow: 0 8px 0 var(--color-text-primary);
+}
+.markIn::after { left: 0; }
+.markOut::after { right: 0; }
+
+.playhead {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 1px;
+  background: var(--color-primary);
+  pointer-events: none;
+}
+
+/* ── Readout ───────────────────────────────────────────────────────── */
+.readout {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height-md);
+  padding: 0 var(--space-3);
+  font-family: var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.timecode {
+  color: var(--color-primary-text);
+}
+
+.dim {
+  color: var(--color-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+/* ── Transport ─────────────────────────────────────────────────────── */
+.transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--space-1) var(--space-3);
+  border-top: 1px solid var(--color-divider);
+  flex-shrink: 0;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-2);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+.btn:hover:not(:disabled) {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+.btn:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.divider {
+  width: 1px;
+  height: 14px;
+  margin: 0 var(--space-2);
+  background: var(--color-border-strong);
+}
+
+.note {
+  padding: 0 var(--space-3) var(--space-1);
+  color: var(--color-warning);
+}
+
+/* The facts are the viewer's top line (FootageViewer); not repeated here. */
+.facts {
+  display: none;
+}
+
+/* ── The verbs: what puts the marked range into the composition ────── */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-divider);
+  flex-shrink: 0;
+}
+
+.action {
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-4);
+  background: transparent;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.action:hover:not(:disabled) {
+  border-color: var(--color-text-secondary);
+  background: var(--color-hover);
+}
+.action:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+.action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.actionPrimary {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-text-on-accent);
+  font-weight: var(--font-weight-semibold);
+}
+.actionPrimary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+
+/* ── In · Out · Duration ─────────────────────────────────────────────
+ * Monospace and tabular so the three timecodes stay in the same columns as
+ * they change — a number that shifts sideways as it counts is a number you
+ * have to re-read. */
+.threePoint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: 0 var(--space-3) var(--space-1);
+  font-family: var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+.threePointCell {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.threePointKey {
+  font-family: var(--font-family-sans);
+  color: var(--color-text-tertiary);
+}

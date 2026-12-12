@@ -1,0 +1,390 @@
+// Long-running engine jobs: analysis, tracking, rendering. A job never edits
+// the document while it runs; when it finishes, its result is applied as ONE
+// history entry labelled with the job (origin = engine), unless apply=false.
+// Command ids: 850–899.
+//
+// 2026-09-27 (engine-jobs): the C++ engine runs jobs itself (src/jobs): the
+// inputs are read from the document when the job starts, the work runs on a
+// worker thread (a job that loads a model runs in a child engine process, so
+// a crash there fails the job, not the engine), progress arrives as
+// `jobProgress`, and the result is written through the same commands the UI
+// would send — one history entry, undoable. `JobInfo.result` carries each
+// kind's summary as JSON (documented per kind in docs/ENGINE_API.md §4.9).
+
+family "Jobs";
+
+/// `planarRegion` (AE parity 3.4, Mocha class): `points` 0–3 are a region of a flat surface (TL, TR, BR, BL), tracked as one homography per frame from every feature inside it (exclusions: `excludeMasks`); `points` 4–7, when given, are the SURFACE whose corners the result follows (else the region's). The result is four tracks (the surface corners), applied as a corner pin.
+enum TrackKind { position = 0; positionRotation = 1; positionRotationScale = 2; perspectiveCorner = 3; mask = 4; planar = 5; planarRegion = 6; }
+enum TrackDirection { forward = 0; backward = 1; both = 2; }
+/// AE parity 5.4 — how a `mask` track moves the mask: `vertices` (each vertex follows its own feature, the default) or AS ONE SHAPE by the transform fitted to every tracked point per frame (AE's Mask Tracker methods).
+enum MaskTrackMethod { vertices = 0; position = 1; positionRotation = 2; positionScaleRotation = 3; affine = 4; perspective = 5; }
+
+struct TrackPointSpec {
+  /// Feature region centre + size, search region size, in layer pixels.
+  feature: Rect = 1;
+  search: Rect = 2;
+  attach: Vec2 = 3;
+}
+
+struct TrackMotionJob {
+  layer: LayerId = 1;
+  /// `mask` (maskTrack.ts trackLayerMask): the points are the vertices of the layer's masks as they stand at the origin (every mask, or the one `applyTo` names as `masks/<id>`; `points` gives only the window sizes), and the result is written as path keys on those masks. `planar`: see `planarGrid`.
+  kind: TrackKind = 2;
+  points: TrackPointSpec[] = 3;
+  range: TimeRange = 4;
+  direction: TrackDirection = 5;
+  /// Where to apply: a layer's transform, an effect point (`effects/<id>/<param>`: the effect's `<param>X` / `<param>Y`, layer px from the layer's centre, kind `position`), a mask. Absent = keep as tracker data only.
+  applyTo?: PropRef = 6;
+  /// The time the points' positions are given at (layer pixels on that frame). Default: `range.start` for `forward`, the range's last frame for `backward`, the playhead clamped into the range for `both` (tracked outward from there, autoTrack.ts).
+  origin?: Time = 706;
+  /// NCC below this is a lost frame: the point coasts on its last confident velocity (tracker.ts `minConfidence`, default 0.55).
+  minConfidence?: f64 = 707;
+  /// Consecutive coasted frames before a point is given up (tracker.ts `maxCoastFrames`, default 8).
+  maxCoastFrames?: u32 = 708;
+  /// Long edge the footage is decoded at for the analysis (the TS analysis tier; default 960, 0 = full size). Points, sizes and the result stay in layer pixels.
+  analysisMaxEdge?: u32 = 709;
+  /// Stabilize Motion (trackerStore mode `stabilize`, applyTrack.ts planStabilize): point 0's inverse motion written as position keys on the TRACKED layer; `applyTo` is not read. Kind `position`; `positionRotation` / `positionRotationScale` (two points) also stabilize rotation / scale (AE parity 3.6).
+  stabilize: bool = 710;
+  /// Kind `planar` (the corner mode's "Dense grid", planarFit.ts densifyQuad): the quad TL, TR, BR, BL (+ any points after it, kept) gains a `planarGrid`×`planarGrid` lattice of features inside it (default 5, 1…16) and the corner pin is the RANSAC plane over all of them.
+  planarGrid?: u32 = 1710;
+  /// One-click feature picking (AE parity 3.6, autoFeature.ts restored in the engine): `points[0]`'s feature centre is only a hint (its size, when given, the search radius). At the origin frame the engine picks the trackable feature nearest it (Shi-Tomasi strength × distinctness × proximity), sizes the feature window to the smallest that resolves it and the search window from the feature's own corroborated motion, and adds a companion feature on the same surface as point 1 (rotation / scale). The summary's `plan` reports the measurements; a region with nothing trackable fails `invalidArgument`.
+  autoFeature?: bool = 1720;
+  /// Kind `planarRegion`: masks of the layer (ids) whose area is never tracked (an occluder, a reflection), followed as they animate.
+  excludeMasks: string[] = 1721;
+  /// Kind `mask` (AE parity 5.4): absent = `vertices`.
+  maskMethod?: MaskTrackMethod = 1722;
+}
+
+/// `method`: `position` (translate only), `positionRotation`, `positionRotationScale` (default). `smoothness` 0…100 (%).
+enum StabilizeFraming { stabilizeOnly = 0; stabilizeCrop = 1; cropAutoScale = 2; }
+struct StabilizeJob {
+  layer: LayerId = 1;
+  range: TimeRange = 2;
+  smoothness: f64 = 3;
+  method: string = 4;
+  /// Long edge the footage is decoded at (the TS analysis tier; default 960, 0 = full size). The flow itself runs at most 480 px wide, as smoothStabilize.ts.
+  analysisMaxEdge?: u32 = 704;
+  /// Framing (similarity variant): `stabilizeOnly` (default) keeps the moving borders; `stabilizeCrop` zooms every frame by the one factor the worst frame needs; `cropAutoScale` zooms each frame just enough, eased. Capped at `maxScale` % (default 150).
+  framing?: StabilizeFraming = 1705;
+  maxScale?: f64 = 1706;
+  /// smoothStabilize.ts `variant`: `similarity` (default — position / rotation / scale keys per `method`), `subspace` (a 4×4 grid of local similarities → Mesh Warp keys on the layer, subspaceWarp.ts), `rolling-shutter` (the subspace grid with the rows' readout shear repaired).
+  variant?: string = 1704;
+}
+/// `channel`: `alpha`, `luminance`, `red`, `green`, `blue`; `threshold` 0…1. Only the frame at `range.start` is traced unless `everyFrame` (then one mask path key per frame of the range).
+struct AutoTraceJob {
+  layer: LayerId = 1;
+  range: TimeRange = 2;
+  channel: string = 3;
+  threshold: f64 = 4;
+  /// Path simplification tolerance in pixels (autoTrace.ts `tolerance`, default 1.5).
+  tolerance?: f64 = 704;
+  /// Blur radius (px) applied to the channel before thresholding (default 0).
+  blur?: f64 = 705;
+  /// Smallest traced area, pixels (default 16).
+  minArea?: f64 = 706;
+  everyFrame: bool = 707;
+  /// Invert the matte before tracing.
+  invert: bool = 708;
+  /// Trace what the layer DRAWS (autoTrace.ts renderLayerAlone): the layer rendered alone (solo, transparent comp, its effects and masks included) by a child engine, comp-space contours pulled back through the layer's inverse transform at each frame. False: the layer's own footage frames (layer pixels). Any layer kind when true; footage only when false.
+  rendered: bool = 1708;
+}
+/// Scene Edit Detection (sceneEditDetect.ts): cuts and dissolves in a video layer's visible span, from 64-bin luma-histogram distances with an adaptive threshold. `createMarkers`: composition markers "Cut N" / "Dissolve N"; `splitLayers`: the layer split at every cut (markers win when both are set). `threshold` is the L1 floor (0…2, default 0.3), `sensitivity` the multiple of the local median (default 5), `minShotSeconds` absent = 6 frames; `dissolves` default true.
+struct SceneDetectJob {
+  layer: LayerId = 1;
+  createMarkers: bool = 2;
+  splitLayers: bool = 3;
+  threshold?: f64 = 703;
+  minShotSeconds?: f64 = 704;
+  sensitivity?: f64 = 705;
+  dissolves?: bool = 706;
+}
+/// `prompts` are foreground clicks in layer pixels at `range.start`; `backgroundPrompts` background clicks. The matte is applied as masks traced from the segmentation.
+struct ObjectMatteJob {
+  layer: LayerId = 1;
+  range: TimeRange = 2;
+  prompts: Vec2[] = 3;
+  backgroundPrompts: Vec2[] = 703;
+  /// The SAM encoder / decoder ONNX files. Empty (what the page sends) = the engine's default search: the model the user installed (PREMATION_SAM_USER_DIR, set by Electron main to <userData>/models/object-matte) when both files are there, else the bundled pair (PREMATION_SAM_DIR).
+  encoderModel: string = 704;
+  decoderModel: string = 705;
+  /// A drawn box prompt in layer pixels at `range.start` (objectMask.ts marquee). It wins over `prompts` / `backgroundPrompts` when both arrive: its centre is the foreground point, and nothing outside it (plus an 8% + 4 px margin) is kept.
+  box?: Rect = 706;
+  /// The mask the result writes (P4, the Roto Brush tool): its name (absent = "Object mask"), mode (absent = none: geometry for Track mask, not a cut) and feather (absent = 2 px).
+  maskName?: string = 707;
+  maskMode?: MaskMode = 708;
+  feather?: f64 = 709;
+  /// Masks of `layer` (their ids, `masks/<id>`) removed in the same history entry as the new one is added — a re-segment replacing the tool's previous outline.
+  replaceMasks: string[] = 710;
+  /// AE parity 3.1 — video. Absent: one frame at `range.start` (the outline as before). Set: the subject is followed through `range` from `origin` (default `range.start`) forward, backward or both ways: each frame is segmented from prompts carried from the previous frame (the box and inner points of its matte, the flow-warped user prompts) plus every correction stroke on that frame.
+  direction?: TrackDirection = 711;
+  /// Correction strokes on any frame (layer px): foreground or background points at `time`. They re-seed propagation from that frame.
+  strokes: ObjectMatteStroke[] = 712;
+  /// Video: also store the soft alpha matte of every frame (PNG next to the project, attached with setLayerMatte) — default true. The mask path is written either way.
+  matte?: bool = 713;
+  /// Video: matte refinement (refine edge, decontaminate, motion blur, feather, choke, reduce chatter).
+  refine?: MatteRefine = 714;
+  /// Where the matte PNGs go; empty = next to the project, `Object Matte/<layer>/`.
+  outputFolder?: string = 715;
+  /// Video: the frame `prompts` / `box` are given at (default `range.start`).
+  origin?: Time = 716;
+  /// One frame (no `direction`): edit the layer's SUBJECT — its soft raster matte at `range.start` (setLayerMatte, merged with the other frames) — instead of writing a mask. `tool` segment: the model from `prompts` / `box` / this frame's `strokes` (sparse-sampled); paint: the strokes' brush (radius `radius` layer px) painted exactly; refine: soft alpha estimated against the picture inside the strokes' band. `op` replace / add / subtract against the frame's current matte. The outline is kept as the "Object Matte" mask (mode none). `cut`: a newly made Object Matte effect cuts the layer (default false: the subject is a selection; Remove Background turns the effect on).
+  edit?: SubjectEdit = 717;
+  /// One frame, nothing written (start it with apply: false): every object the model finds in the frame at `range.start` — the Object Matte tool's hover lights them all. The summary is {"objects":[{"outline":[x,y…],"seed":[x,y],"iou":N,"area":N}]} in layer-centred px; a click at an object's `seed` selects that object.
+  proposals?: bool = 718;
+  /// Which of the layer's subjects (setLayerMatte `subject`) an edit or a walk reads and writes; absent = "s1", the first. A new id makes a new subject.
+  subject?: string = 719;
+  /// Video: re-track only `range` (the Subjects panel's re-track between two fixes): the subject's stored frames outside it stay (setLayerMatte `merge`) and its outline keeps its keys outside it, instead of the walk replacing the subject. Absent = false.
+  keepOutside?: bool = 720;
+}
+enum SubjectTool { segment = 0; paint = 1; refine = 2; }
+enum SubjectOp { replace = 0; add = 1; subtract = 2; }
+/// `hardness` 0–100 (absent = 100): the brush's edge for `paint` — 100 a hard disc, lower a soft falloff over the outer part of the radius.
+struct SubjectEdit { tool: SubjectTool = 1; op: SubjectOp = 2; radius: f64 = 3; cut: bool = 4; hardness?: f64 = 5; }
+/// A correction stroke on one frame (AE parity 3.1).
+struct ObjectMatteStroke { time: Time = 1; points: Vec2[] = 2; background: bool = 3; }
+/// Matte refinement (AE parity 3.2; AE's Refine Edge / Refine Soft Matte): `edgeRadius` px of the band refined against the picture (hair), `decontaminate` 0–1 (edge colour from the background removed), `motionBlur` (matte blurred along the motion, `shutterAngle` degrees, default 180), `feather` px, `choke` −100…100 %, `reduceChatter` 0–100 % (temporal smoothing of the edge).
+struct MatteRefine { edgeRadius: f64 = 1; decontaminate: f64 = 2; motionBlur: bool = 3; shutterAngle: f64 = 4; feather: f64 = 5; choke: f64 = 6; reduceChatter: f64 = 7; }
+/// AE parity 3.3: `outline` follows the face's outline as one mask; `detailed` adds masks for the eyes, brows and mouth and nulls for the eyes, pupils, nose tip, mouth corners and chin.
+enum FaceTrackMode { outline = 0; detailed = 1; }
+/// Face tracking (AE parity 3.3): the face inside the layer's mask `mask` (its id; absent = the first mask) at `origin` (default: range start for forward, end for backward, the playhead for both), followed with a face landmark model (468 points) through `range`. `landmarkModel` empty = the model the user installed (PREMATION_FACE_USER_DIR) else the bundled one.
+struct FaceTrackJob { layer: LayerId = 1; range: TimeRange = 2; direction: TrackDirection = 3; mode: FaceTrackMode = 4; mask?: string = 5; landmarkModel: string = 6; origin?: Time = 7; }
+/// AE parity 3.5. `solve`: features found and tracked across `range` automatically, the camera and the scene's points solved (the focal length too unless `focalLength`, source px, is given); a "3D Tracker Camera" is keyed and the solve is stored on the layer (getCameraSolve) for the viewer's track points. `groundPlane`: the stored solve re-oriented so the plane through `points` (indices into the solve's points, ≥ 3) is the ground and their centre the origin; the camera re-keyed. `createLayers`: a layer of kind `create` placed on the plane through `points` (one point: a null / text at it), 3D, facing the camera side.
+enum CameraTrackAction { solve = 0; groundPlane = 1; createLayers = 2; }
+enum TrackPointLayer { text = 0; solid = 1; null = 2; shadowCatcher = 3; }
+struct CameraTrackJob { layer: LayerId = 1; range: TimeRange = 2; action?: CameraTrackAction = 3; focalLength?: f64 = 4; analysisMaxEdge?: u32 = 5; maxFeatures?: u32 = 6; points: u32[] = 7; create?: TrackPointLayer = 8; }
+/// Transcription (captions/transcribe.ts transcribeCompositionDetailed): `comp`'s sound over `range` (absent = the whole composition) mixed down by a child engine (the export's offline mix: levels, trims, mutes), 16 kHz mono, sent to the user's speech provider; the summary is `{"cues":[{start,end,text}],"words":[…],"language":S}` in composition seconds, cues de-overlapped. Nothing is written (`createCaptions` must be false — the caption commands build layers from the cues). `layer` is not read yet (a single layer's sound is not isolated; send '').
+/// `provider` names the key (`openai`; the others have no timed speech API and are refused). `credential` is filled by Electron MAIN from its keystore as the request passes through it — a page never has the key, and a value the page sends is replaced. The engine keeps it only for the one request to the provider: it is never persisted, logged, or returned (the engine's own log and getJobs drop it).
+struct TranscribeJob {
+  layer: LayerId = 1;
+  language: string = 2;
+  createCaptions: bool = 3;
+  comp?: ItemId = 704;
+  range?: TimeRange = 705;
+  provider: string = 706;
+  credential?: string = 707;
+}
+/// One audio analysis over a layer's sound (an audio layer, or a video layer's own track).
+struct AudioAnalysisJob {
+  layer: LayerId = 1;
+  /// Beat grid (beatGrid.ts analyseLayerBeats): bpm, confidence, beats and onsets in composition seconds in the summary.
+  beats: bool = 2;
+  /// Amplitude envelope → keyframes (audioKeyframes.ts): on the layer's `audioAmplitude` slider control.
+  amplitudeKeyframes: bool = 3;
+  /// Silence detection (silenceRemoval.ts detectSilences); with `removeSilence` the silent stretches are cut out of the layer and the layers playing the same file in its composition, gaps closed.
+  silence: bool = 703;
+  removeSilence: bool = 704;
+  silenceThresholdDb?: f64 = 705;
+  silenceMinMs?: f64 = 706;
+  silencePaddingMs?: f64 = 707;
+  /// `both` (default), `left`, `right` — the channel the amplitude envelope follows.
+  amplitudeChannel?: string = 708;
+  /// Envelope smoothing window in frames (default 1 = none).
+  amplitudeSmoothing?: u32 = 709;
+  /// Sample every Nth frame (default 1), keep a frame only when it moves ≥ minDelta (0–100, default 2), scale by gain (default 1) — AudioKeyframeOptions.
+  amplitudeFrameStep?: u32 = 710;
+  amplitudeMinDelta?: f64 = 711;
+  amplitudeGain?: f64 = 712;
+  /// With `beats`: composition markers "Beat N" on every `beatEvery`-th beat (default 1; at most 512) — Markers on Beats. Without it the grid is the summary only (Animate on Beats reads it).
+  beatMarkers: bool = 713;
+  beatEvery?: u32 = 714;
+  /// P4 — an Audio driver's envelope (audioDriver.ts computeDriverEnvelope): `driver` is the AudioDriver JSON (band — 'full' | 'low' | 'mid' | 'high' | {lo, hi} Hz — attackMs, releaseMs, gate, normalize, min, max, curve, smoothFrames). The source is `layer`'s sound, or with `layer` '' the composition `driverComp`'s mix (a child engine's offline mix, as transcribe). Over the work area (else the whole composition) at its frame rate. Summary `driver: {raw: [0..1 per frame], mapped: [the property's units], start, end, fps}`. Nothing is written — the page splices the keys (one entry with the driver record).
+  driver?: string = 715;
+  driverComp?: ItemId = 716;
+  /// B4 round 8 — After Effects' Convert Audio to Keyframes: a new "<layer> Amplitude" NULL in the layer's composition carrying three Slider Controls ("Both Channels", "Left", "Right"), each keyed from its channel's envelope (the amplitude options above apply; keys at composition time through the layer's bar). Any audio or video layer with sound; independent of `amplitudeKeyframes`. The summary's `amplitudeNull` counts the keys per channel.
+  amplitudeNull?: bool = 717;
+}
+/// Ducking (ducking.ts planDucking): lower `music`'s level under the voice (`voices[0]`; the page's dialog ducks under one layer) over the composition's work area, as Audio Levels keyframes, and remember the parameters (`audio/ducking`). `params` is the DuckingParams JSON (duckDb, thresholdDb, attackMs, releaseMs, holdMs); absent keys take the defaults.
+struct AudioDuckJob { music: LayerId = 1; voices: LayerId[] = 2; params: string = 3; }
+/// Noise gate (audioGate.ts computeGateEnvelope + planGate): close the layer's level while it is quiet, over its audible span inside the work area, as Audio Levels keyframes, and remember the parameters (`audio/gate`). `params` is the GateParams JSON (thresholdDb, attackMs, holdMs, releaseMs, rangeDb).
+struct AudioGateJob { layer: LayerId = 1; params: string = 2; }
+/// A low-resolution editing proxy for a footage item (assets/proxy.ts): transcoded by ffmpeg into `outputFolder` (default: next to the project, `Proxies/`), then attached with setProxy. `maxEdge` default 960.
+struct ProxyJob { item: ItemId = 1; outputFolder: string = 2; maxEdge?: u32 = 3; }
+struct RenderJob { items: RenderItemId[] = 1; }
+/// AE parity 4.7 — normalize a 3D model for import: a .glb / .gltf (with its sidecars, Draco / meshopt / quantized
+/// geometry, KTX2 textures), .obj (+ .mtl), .fbx, .usda or .usdz becomes ONE plain glTF 2.0 binary written (temp file
+/// + rename) into `outputFolder` as `<name>.glb`. `files[0]` is the model; the rest are the files it references,
+/// matched by relative path then by name. No document change: the result JSON is `{glb, name, warnings[]}` and the
+/// editor imports the .glb as a project asset (importFiles).
+struct ModelImportJob { files: string[] = 1; outputFolder: string = 2; name?: string = 3; }
+/// Pre-render (Pre-render / proxy creation) of compositions to files.
+struct PrerenderJob { comps: ItemId[] = 1; outputFolder: string = 2; format: string = 3; }
+
+/// What a finished track is applied as (trackMotionActions.ts onApply / onApplyMesh / onCreateNullAndApply / onCreateNullsForPlanes / onSolveCamera).
+enum TrackApplyMode { follow = 0; transform = 1; corner = 2; stabilize = 3; meshWarp = 4; createNull = 5; nullsForPlanes = 6; cameraSolve = 7; }
+/// One tracked sample: composition time, layer (source display) pixels, NCC confidence, coasted through a loss.
+struct TrackSampleRow { time: Time = 1; x: f64 = 2; y: f64 = 3; confidence: f64 = 4; coasted: bool = 5; }
+struct TrackSeries { samples: TrackSampleRow[] = 1; }
+/// Apply a track the UI already holds (a `trackMotion` job's `tracks`, or the page tracker's) — the plans of applyTrack.ts / trackApplyEdits.ts in the engine, ONE history entry:
+/// `follow` planTrackToLayer (a camera target: planTrackToCamera); `transform` planTransformTrack with rotation and scale (a camera: planCameraSolveTrack); `corner` planCornerPinTrack; `stabilize` planStabilize on `layer`; `meshWarp` planMeshWarpTrack; `createNull` Create Null & Apply (a "Tracked Null" beside the footage, keyed per `nullMode`: follow | transform | corner); `nullsForPlanes` one null per four tracks (corner pins); `cameraSolve` the 3D Camera Tracker (sfmCamera.ts, planar-hybrid SfM + bundle adjustment) keyed onto the composition's solve camera, made on the first run. `target` is read by follow / transform / corner / meshWarp.
+struct TrackApplyJob {
+  layer: LayerId = 1;
+  mode: TrackApplyMode = 2;
+  target?: LayerId = 3;
+  tracks: TrackSeries[] = 4;
+  sourceWidth: f64 = 5;
+  sourceHeight: f64 = 6;
+  nullMode?: TrackApplyMode = 7;
+  /// `follow` onto an effect point of `target`: `effects/<id>/<param>` (AE parity 3.6).
+  targetPath?: string = 8;
+  /// `stabilize` with two tracks: also stabilize rotation, and scale (AE parity 3.6).
+  stabilizeRotation?: bool = 9;
+  stabilizeScale?: bool = 10;
+}
+
+/// A tracker saved on its layer (AE parity 3.6; AE's Motion Trackers group): the point setup and the analysed samples, so a track survives selecting another layer, saving and reopening. Samples are stored on the layer's own time axis and answered in composition time.
+struct TrackerPointData { feature: Rect = 1; search: Rect = 2; attach: Vec2 = 3; samples: TrackSampleRow[] = 4; }
+struct TrackerData { name: string = 1; mode: string = 2; kind: TrackKind = 3; sourceWidth: f64 = 4; sourceHeight: f64 = 5; points: TrackerPointData[] = 6; }
+struct LayerTrackers { trackers: TrackerData[] = 1; }
+/// Replace the layer's saved trackers (empty clears them). Inverse: the previous list.
+command setLayerTrackers = 1945 { layer: LayerId = 1; trackers: TrackerData[] = 2; }
+/// The layer's saved trackers, sample times in composition time.
+query getLayerTrackers = 1090 { layer: LayerId = 1; } -> LayerTrackers;
+
+/// A camera solve stored on its footage layer (AE parity 3.5). `frames`: per solved frame the solve camera (world→camera `rotation`, row-major 3×3, and `center`) in the solve's own space; `points` the solved scene points there, `pointErrors` their reprojection error (px). World (composition) = `worldOrigin` + `worldScale` · `worldRotation` · (p − `worldCentroid`). `focal` is in source px.
+struct CameraSolveFrame { time: Time = 1; rotation: f64[] = 2; center: Vec3 = 3; }
+struct CameraSolveData { camera: LayerId = 1; focal: f64 = 2; sourceWidth: f64 = 3; sourceHeight: f64 = 4; frames: CameraSolveFrame[] = 5; points: Vec3[] = 6; pointErrors: f64[] = 7; worldOrigin: Vec3 = 8; worldScale: f64 = 9; worldRotation: f64[] = 10; worldCentroid: Vec3 = 11; }
+struct CameraSolveAnswer { solve?: CameraSolveData = 1; }
+/// Store (or, without `solve`, clear) the layer's camera solve. Inverse: the previous one.
+command setCameraSolve = 1946 { layer: LayerId = 1; solve?: CameraSolveData = 2; }
+query getCameraSolve = 1091 { layer: LayerId = 1; } -> CameraSolveAnswer;
+
+/// A per-frame soft matte on a layer (AE parity 3.2; the video object matte job's result): each frame is the layer's CUT-OUT picture (straight RGBA: the refined, decontaminated subject over transparency), and the frame nearest the layer's time stands in for its footage, as Content-Aware Fill frames do. Empty `frames` clears it. Inverse: the previous record.
+/// `merge`: `frames` replace only the stored frames at their times (the rest kept). `cut` (absent = true): a newly made Object Matte effect is enabled (the matte cuts the layer); false = it is made disabled (the matte is a selection other effects read).
+/// `subject`: which of the layer's subjects the frames belong to (absent = "s1"); a layer holds several, each its own frames (tagged `s`) and its entry in `layer/subjects` (name, colour, live edge), made here the first time an id is written. Empty `frames` with `subject` removes that subject alone.
+command setLayerMatte = 1947 { layer: LayerId = 1; frames: ContentAwareFillFrame[] = 2; merge: bool = 3; cut?: bool = 4; subject?: string = 5; }
+/// Subjects Pro tracking lanes: one stored matte frame of a subject, in composition time — the tracker's `confidence` (0–1, absent = not measured) and whether it is a `fix` (setLayerMatte's ContentAwareFillFrame).
+struct SubjectTrackFrame { time: Time = 1; confidence?: f64 = 2; fix: bool = 3; }
+struct SubjectTrack { subject: string = 1; frames: SubjectTrackFrame[] = 2; }
+struct SubjectTracks { subjects: SubjectTrack[] = 1; }
+/// The layer's subjects (core/subjects.hpp, panel order) with their stored matte frames in time order: what the Subjects panel's tracking lanes and Frames to Review draw. A layer with no subjects answers an empty list.
+query getSubjectTracks = 1954 { layer: LayerId = 1; } -> SubjectTracks;
+/// Roto Brush (rotoBrush.ts runRotoBrush): a GrabCut-class matte from the `seed` click (layer pixels at `range.start`, colour `tolerance` default 36), propagated frame to frame by block flow with a colour re-seed, as ONE "Roto Brush" mask with a path key per frame of the range (feather `feather` px, default 2).
+/// Roto Brush propagation. The starting matte is `startMask` at `range.start` (the tool's SAM outline, a mask id of `layer`), else GrabCut from every foreground prompt. Every prompt (layer px, top-left origin) rides the flow from frame to frame and re-seeds the matte; background prompts keep their region out of the re-seed. `seed` is the prompt used when `prompts` is empty. The result is ONE "Roto Brush" mask with a path key per frame; `replaceMasks` and every other "Roto Brush" mask on the layer are removed in the same history entry.
+struct RotoBrushJob { layer: LayerId = 1; range: TimeRange = 2; seed: Vec2 = 3; tolerance?: f64 = 4; feather?: f64 = 5; prompts: Vec2[] = 6; backgroundPrompts: Vec2[] = 7; startMask?: string = 8; replaceMasks: string[] = 9; }
+/// Content-Aware Fill (contentAwareFillVideo.ts runContentAwareFill): the layer's masks at each frame of the range are the hole, filled by PatchMatch then carried by flow both ways; the filled frames are PNGs written to `outputFolder` (default: next to the project, `Content-Aware Fill/`) and attached with setContentAwareFill (the renderer shows the nearest filled frame over the footage).
+/// AE parity 3.7. `object`: synthesis (multi-scale PatchMatch) plus temporal propagation; `surface`: propagation, the rest a smooth membrane (no synthesis); `edgeBlend`: each frame a membrane from the hole's edge (no temporal).
+enum ContentAwareFillMode { object = 0; surface = 1; edgeBlend = 2; }
+/// Lighting correction strength: the boundary mismatch spread across the hole.
+enum ContentAwareLighting { off = 0; subtle = 1; moderate = 2; strong = 3; }
+/// The hole is the layer's masks as Béziers (mode `none` skipped, `subtract` cut out, `inverted` honoured), grown by `expansion` px. `references`: clean plates (PNG) painted for frames; each fills its frame and anchors propagation. `createReference`: fill only the frame at `range.start`, write `reference_<frame>.png` and apply nothing (the summary's `files` names it) — paint it, then pass it back in `references`. Any range: frames are filled in windows, each anchored on the previous window's last frame.
+/// `subject`: the hole is that subject's stored matte (setLayerMatte frames; core/subjects.hpp) instead of the layer's masks — the area a subject left when it was Separated onto its own layer — grown by `expansion` (absent = 1% of the picture's long side, so its soft edge and motion blur go too). A tracked subject leaves no hole outside the frames it was tracked over; one held on a frame or two holes every frame.
+struct ContentAwareFillJob { layer: LayerId = 1; range: TimeRange = 2; outputFolder: string = 3; mode?: ContentAwareFillMode = 4; lighting?: ContentAwareLighting = 5; references: ContentAwareFillFrame[] = 6; expansion?: f64 = 7; createReference?: bool = 8; subject?: string = 9; }
+/// Auto-reframe (autoReframe.ts autoReframeComposition): `comp` rendered small (160 px wide, 12 frames/s) by a child engine, saliency + shot cuts per frame (saliency.ts, sceneEditDetect.ts), a dead-zone / lag camera path (reframePath.ts); a NEW composition `width`×`height` holding `comp` as a precomp layer scaled to cover, with the pan keyed on its separated position. The source is untouched.
+struct AutoReframeJob { comp: ItemId = 1; width: u32 = 2; height: u32 = 3; name?: string = 4; deadZone?: f64 = 5; lagSeconds?: f64 = 6; }
+/// Bake Physics to Keyframes (bakeDynamics.ts bakePhysicsToKeyframes): the composition's rigid bodies stepped by the renderer's own solver (every body, so collisions match the viewport; the world is the engine's: gravity 0 / 1800, the comp rectangle as walls, 4 passes), sampled at each frame of `range` (every `everyNFrames`th, the last frame always) and written onto the `layers` that carry an enabled DYNAMIC body — position, and rotation for a body that spins — as linear keys with the last one held, Douglas-Peucker thinned by `simplifyTolerance` (value units; 0 = every sample). Their physics is switched off in the same entry. Refused (invalidArgument) when none of `layers` has an enabled dynamic body.
+struct PhysicsBakeJob { layers: LayerId[] = 1; range: TimeRange = 2; everyNFrames?: u32 = 3; simplifyTolerance?: f64 = 4; }
+/// Bake Particles to Layers (bakeDynamics.ts bakeParticlesToLayers): the emitter's particles (the renderer's sim, its `particle.<key>` tracks sampled per frame) at each frame of `range`, one keyed ellipse (a square emitter: rectangle) per particle — x / y / scale / opacity, invisible outside its life — under a new "<emitter> Baked" null parented to the emitter; the emitter is hidden. At most `maxParticles` (default 200) layers, the earliest born; the summary reports `seen` and `capped`.
+struct ParticleBakeJob { layer: LayerId = 1; range: TimeRange = 2; everyNFrames?: u32 = 3; simplifyTolerance?: f64 = 4; maxParticles?: u32 = 5; }
+/// Rig Logo for Animation (rigLogo.ts): the selection as ONE riggable layer with a starter puppet — an "Anchor" pin at the bottom centre and a "Wave" pin at the top centre (layer space). One image or shape layer holding nothing is rigged in place; anything else (a group, a precomp, text, several layers) is drawn alone on a transparent comp at `time` (absent = the playhead) by a child engine, cropped to its pixels (+4 px), imported as a PNG (importBytes, source `derived`) and placed as an image layer "<name> (Rigged)" where it drew, above the topmost selected layer — and that is rigged. The layers must share a composition. Result: {mode: 'self' | 'rasterize', layer} (layer = the rigged one, once applied).
+struct RigLogoJob { layers: LayerId[] = 1; time?: Time = 2; }
+
+/// Camera program D3 — Make 3D from Photo / Video: Depth Anything V2 Small (ONNX) estimates the depth of an image
+/// layer (once) or a video layer (each source frame of its span), written as 8-bit greyscale PNGs (near = white) to
+/// `outputFolder` (default: next to the project, `Depth Maps/<layer>/`) — an on-disk cache a re-run reuses. Apply, one
+/// entry: the layer 3D, `layer/depthSource` pointed at the maps, `geometry/depthScale` = `depthScale` (default 300 px).
+/// The model: `model`, else the installed one (Settings ▸ Depth), else unsupported.
+struct DepthEstimateJob { layer: LayerId = 1; model?: string = 2; outputFolder?: string = 3; depthScale?: f64 = 4; }
+
+union JobSpec {
+  trackMotion: TrackMotionJob = 1;
+  stabilize: StabilizeJob = 2;
+  autoTrace: AutoTraceJob = 3;
+  sceneDetect: SceneDetectJob = 4;
+  objectMatte: ObjectMatteJob = 5;
+  transcribe: TranscribeJob = 6;
+  audioAnalysis: AudioAnalysisJob = 7;
+  render: RenderJob = 8;
+  prerender: PrerenderJob = 9;
+  proxy: ProxyJob = 709;
+  audioDuck: AudioDuckJob = 710;
+  audioGate: AudioGateJob = 711;
+  trackApply: TrackApplyJob = 1711;
+  rotoBrush: RotoBrushJob = 1712;
+  contentAwareFill: ContentAwareFillJob = 1713;
+  autoReframe: AutoReframeJob = 1714;
+  rigLogo: RigLogoJob = 1715;
+  physicsBake: PhysicsBakeJob = 1716;
+  particleBake: ParticleBakeJob = 1717;
+  cameraTrack: CameraTrackJob = 1718;
+  faceTrack: FaceTrackJob = 1719;
+  modelImport: ModelImportJob = 1720;
+  depthEstimate: DepthEstimateJob = 1721;
+}
+
+command startJob = 850 [control] { job: JobSpec = 1; apply: bool = 2; } -> JobRef;
+command cancelJob = 851 [control] { job: JobId = 1; }
+/// Apply a finished job's result (when started with apply=false). One history entry.
+command applyJobResult = 852 { job: JobId = 1; } -> ItemList;
+
+struct JobRef { job: JobId = 1; }
+
+/// A content-aware fill frame: `time` in composition time, `src` the filled picture (a file path or URL the renderer reads as a still).
+struct ContentAwareFillFrame {
+  time: Time = 1;
+  src: string = 2;
+  /// A subject matte frame (setLayerMatte): how sure the tracker was of it, 0–1 (absent = not measured). Content-Aware Fill ignores it.
+  confidence?: f64 = 3;
+  /// A subject matte frame: a FIX — the user's own selection or edit, or a frame a walk was prompted on — not one the tracker carried there. Content-Aware Fill ignores it.
+  fix?: bool = 4;
+}
+/// The layer's content-aware fill (the content-aware fill job's result; the page stored the same record as `fx.contentAwareFill`): the frame nearest the layer's time stands in for its footage. Empty `frames` clears it. Inverse: the previous record.
+command setContentAwareFill = 1852 { layer: LayerId = 1; frames: ContentAwareFillFrame[] = 2; }
+
+/// One caption to create: its cue window (composition time) and the text it shows (already wrapped, `\n` between lines).
+struct CaptionInput { start: Time = 1; end: Time = 2; text: string = 3; }
+/// P4 — REPLACE `comp`'s captions (captionLayers.ts captionEditCommands): its caption layers (LayerInfo.caption) are deleted, then one text layer per cue is created, its bar the cue window, centred at the bottom (`style` JSON: fontSizeRatio 0.05, fontWeight 700, fill '#ffffff', bottomMarginRatio 0.1 — sizes as fractions of the composition), marked as a caption. ONE history entry. Returns the new layers in cue order.
+command setCaptions = 1853 { comp: ItemId = 1; cues: CaptionInput[] = 2; style?: string = 3; } -> LayerList;
+
+family "Plugins";
+
+/// Enable/disable an installed plugin for this session (install/uninstall stays in the editor's plugin manager; Electron persists the choice and passes `--plugin-disabled` at the next start).
+command setPluginEnabled = 870 [control] { plugin: string = 1; enabled: bool = 2; }
+/// AE parity 2.7 — rescan the plugin folders (`--plugins`, PREMATION_PLUGIN_PATH) after an install: new bundles load and their effects become available without a restart; plugins already loaded stay loaded until the engine restarts (a loaded module cannot be swapped under live instances). Returns every plugin afterwards, like listPlugins.
+command rescanPlugins = 872 [control] {} -> PluginList;
+/// Developer Mode (W2, docs/PLUGIN_SDK.md "Hot reload") — load an installed plugin's bundle again and swap the new build in once its GLOBAL_SETUP / PARAMS_SETUP succeed. Renders in flight finish on the old module; each instance is set up again from the document's sequence data on its next render; the frame caches are purged. Without the engine's `--plugin-shadow` the old binary stays locked on Windows, so a rebuild cannot replace it. `notFound`: no such plugin; `internal`: the new build failed (the message says why) and the old module stays loaded. Returns every plugin afterwards, like listPlugins.
+command reloadPlugin = 875 [control] { plugin: string = 1; } -> PluginList;
+/// SDK 1.4 (X2) — where a plugin runs: `process` (its own premation-plugin-host: a crash there never ends the engine), `engine` (inside the engine: its GPU path, overlays and every SDK feature), or `auto` (third-party out of process, first-party in). The plugin is loaded again under the choice now; Electron persists it (`--plugin-isolation-pin <id>=<mode>`). A plugin that needs the engine's document or GPU stays in the engine whatever the choice. `notFound`: no such plugin. Returns every plugin afterwards.
+command setPluginIsolation = 876 [control] { plugin: string = 1; mode: string = 2; } -> PluginList;
+/// Store plugin data in the DOCUMENT (AE sequence data / arbitrary-data params). Undoable, saved with the project.
+command setPluginData = 871 { layer: LayerId = 1; group: PropPath = 2; key: string = 3; data: bytes = 4; }
+
+/// P7a — a native plugin's command (manifest `commands`, docs/PLUGIN_SDK.md "Commands"): the Plugins menu and the command palette list them.
+struct PluginCommandInfo {
+  plugin: string = 1;
+  /// The manifest command id (unique within the plugin).
+  id: string = 2;
+  name: string = 3;
+  /// The submenu of the Plugins menu it goes under ('' = the plugin's own).
+  menu: string = 4;
+  /// False when the plugin is not loaded (disabled, failed, quarantined, locked) or the command crashed this session.
+  enabled: bool = 5;
+  /// Why it is not enabled ('' otherwise).
+  error: string = 6;
+}
+struct PluginCommandList { commands: PluginCommandInfo[] = 1; }
+/// P7b — a native plugin's footage importer (manifest `importers`): files with these extensions (lower case, no dot) import and render through it.
+struct PluginImporterInfo { id: string = 1; name: string = 2; extensions: string[] = 3; }
+/// P7c — one declared option of a plugin output module: `type` 'popup' (`choices`, the value a 1-based index), 'number' (`min` / `max`) or 'checkbox' (0 / 1).
+struct PluginOutputOption { id: string = 1; name: string = 2; type: string = 3; choices: string[] = 4; defaultValue: f64 = 5; min?: f64 = 6; max?: f64 = 7; }
+/// P7c — a native plugin's output module (manifest `outputModules`): a Render Queue format, `plugin:<plugin>/<id>`.
+struct PluginOutputModuleInfo { id: string = 1; name: string = 2; extension: string = 3; options: PluginOutputOption[] = 4; }
+/// P7d — a dockable panel a plugin ships (manifest `panels`): `page` under the bundle's `ui/` folder, served as `plugin-ui://<plugin>/<page>`.
+struct PluginPanelInfo { id: string = 1; name: string = 2; page: string = 3; }
+
+/// P7a — every native plugin command, in load order (a disabled plugin's are listed with enabled = false; the editor hides them).
+query listPluginCommands = 1092 {} -> PluginCommandList;
+/// P7a — run a native plugin's command in the engine (core thread, crash-guarded, under the watchdog). `comp`, `layers` and `time` are what the user had (the active composition, the selected layers top first, the playhead; absent comp / time = the engine's active composition and playhead); `args` is JSON handed to the plugin. Every edit the plugin makes through `engine_command` is ONE undo entry labelled with the command's name, and the log holds those edits (a replay never runs the plugin). `notFound`: no such command or its plugin is not loaded; the plugin's error or a crash: `internal`, nothing changed (a crash disables the command until setPluginEnabled(true)).
+command runPluginCommand = 873 { plugin: string = 1; command: string = 2; comp?: ItemId = 3; layers: LayerId[] = 4; time?: Time = 5; args?: string = 6; } -> PluginCommandResult;
+/// SDK 1.4 (U1) — a viewer tool's live event (PR_COMMAND_TOOL_EVENT, no edits): the pointer moving, the wheel, a key, while the tool is active (`args` JSON as runPluginCommand's, with `event`). Returns what the tool draws over the viewer and its status line. `notFound`: no such command or its plugin is not loaded.
+query pluginToolEvent = 1094 { plugin: string = 1; command: string = 2; comp?: ItemId = 3; time?: Time = 4; args?: string = 5; } -> PluginToolFeedback;
+/// SDK 1.4 (U1): one item of a tool's overlay — `kind` 0 a polyline (xy pairs), 1 a circle (cx, cy, r), 2 a dot (x, y); comp px; `rgba` straight 0..1 (all 0 = the editor's accent); `width` screen px.
+struct PluginToolDrawItem { kind: u32 = 1; xy: f64[] = 2; rgba: f64[] = 3; width: f64 = 4; }
+struct PluginToolFeedback { items: PluginToolDrawItem[] = 1; message: string = 2; }
+/// `message`: the plugin's note (PrCommandOut.return_msg). `edits`: how many edit commands it applied.
+struct PluginCommandResult { message: string = 1; edits: u32 = 2; }
+
+family "Fonts";
+
+/// Re-read the fonts installed on this computer: a font installed or removed while the editor runs is drawn (or falls back) without a restart. A cheap check of the OS's font list first; only a change re-reads the faces, redraws the text and emits `fontsChanged` (the font menus re-query `listFonts`). The editor sends it when its window regains focus. `changed`: the installed fonts differed from the last read.
+command refreshFonts = 874 [control] {} -> FontsRefreshed;
+struct FontsRefreshed { changed: bool = 1; }

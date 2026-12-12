@@ -1,0 +1,179 @@
+// Session: history, gestures, project lifecycle and project settings.
+// Command ids: 1–99.
+
+family "History";
+
+/// Undo the newest history entry. Undo is itself a revision: the document moves forward to a state equal to an older one.
+command undo = 1 [control] {} -> HistoryStep;
+command redo = 2 [control] {} -> HistoryStep;
+/// Jump to a history position (History panel click). 0 = before the first entry.
+command jumpToHistory = 3 [control] { position: u32 = 1; } -> HistoryStep;
+/// Open a gesture: every edit until endGesture becomes ONE undo entry with this label. Gestures do not nest.
+command beginGesture = 4 [control] { label: string = 1; } -> GestureRef;
+/// Close the open gesture. commit=false rolls every edit of the gesture back (Esc during a drag).
+command endGesture = 5 [control] { gesture: u32 = 1; commit: bool = 2; }
+/// Drop all history (the document is unchanged).
+command clearHistory = 6 [control] {}
+command setHistoryLimit = 7 [control] { entries: u32 = 1; }
+/// B3z — History panel ▸ Snapshot: push a NAMED entry that changes nothing, a point the panel can jump back to (Photoshop's snapshot; After Effects has none). Undoing / redoing it changes nothing and moves the revision like any step. Clears the redo stack like any new entry. Refused while a gesture is open (`gestureOpen`); an empty label is `invalidArgument`.
+command addHistoryCheckpoint = 21 [control] { label: string = 1; }
+/// B3z — replace the whole document with `document` (a .motion project's JSON, UTF-8 — a saved or cloud VERSION) as ONE undoable entry; history is kept, so undo brings the document back exactly. Items follow the version's item list (footage the session holds that the version does not list leaves the project; undo restores it). The version's guides, swatches and materials are part of the entry; its plugin storage is applied too but — like every authored extra no command edits — is not. A document this engine cannot read (malformed JSON, a newer format) is `decode` / `unsupported` and changes nothing. `label` names the entry (default "Restore Version").
+command restoreDocument = 20 { document: bytes = 1; label?: string = 2; }
+
+struct HistoryStep {
+  /// Label of the entry that was undone / redone.
+  label: string = 1;
+  position: u32 = 2;
+}
+
+struct GestureRef { gesture: u32 = 1; }
+
+family "Project";
+
+enum ColorWorkingSpace { none = 0; srgb = 1; srgbLinear = 2; rec709 = 3; rec2020 = 4; acescg = 5; acescct = 6; displayP3 = 7; }
+enum BitDepth { u8 = 0; u16 = 1; f32 = 2; }
+enum TimeDisplay { timecode = 0; frames = 1; feetFrames = 2; }
+enum ExpressionEngine { premation = 0; javascript = 1; }
+
+struct ProjectSettings {
+  bitDepth: BitDepth = 1;
+  workingSpace: ColorWorkingSpace = 2;
+  linearBlending: bool = 3;
+  /// OCIO config path when colour-managed through OCIO (empty = built-in).
+  ocioConfig: string = 4;
+  timeDisplay: TimeDisplay = 5;
+  expressionEngine: ExpressionEngine = 6;
+  /// Frame count starting number for the Frames display (0 or 1).
+  framesStartAt: u32 = 7;
+  audioSampleRate: u32 = 8;
+}
+
+/// Every field optional: only present fields change; undo restores exactly those fields.
+struct ProjectSettingsPatch {
+  bitDepth?: BitDepth = 1;
+  workingSpace?: ColorWorkingSpace = 2;
+  linearBlending?: bool = 3;
+  ocioConfig?: string = 4;
+  timeDisplay?: TimeDisplay = 5;
+  expressionEngine?: ExpressionEngine = 6;
+  framesStartAt?: u32 = 7;
+  audioSampleRate?: u32 = 8;
+}
+
+/// Replace the document with an empty project. Clears history.
+command newProject = 10 [io] { template?: string = 1; }
+/// Open a .motion project (or a recovery file). Clears history; the UI receives documentReset. F2: a portable `.motion` zip (Save Portable Copy's form) opens as an UNTITLED copy — projectPath '' (Save asks where), its embedded footage made reachable by the engine (C++: unpacked content-addressed into a staging bundle, srcs `motion-blob:<sha256>`; TypeScript: session object URLs), and a `portable:` warning. STORE and DEFLATE entries are read (another compression method, a damaged entry or a zip that is not a project is `io`).
+command openProject = 11 [io] { path: string = 1; } -> OpenProjectResult;
+/// F2 — the form saveProject writes. `auto` keeps the target's form: an existing `.motion` bundle directory is rewritten as a bundle, anything else is one JSON document (what saveProject did before `format` existed). `json`: one JSON document. `bundle`: a `.motion` directory bundle (bundleCodec.ts chunks, each temp + rename, manifest last; footage the document references as `motion-blob:<hash>` that the target lacks is copied in from the bundle the document was opened from or last saved to, with its asset-registry rows). `portable`: one STORE zip of the same chunks with that footage embedded under `assets/` (portableMotion.ts, Save Portable Copy); `copy` only.
+enum ProjectFormat { auto = 0; json = 1; bundle = 2; portable = 3; }
+
+/// Save to `path` (temp file + rename, never over the user's file mid-write). copy=true is Save a Copy: the document path and dirty flag are unchanged. `format` absent = `auto`. `portable` without copy is `invalidArgument`; `bundle` over an existing plain file, or `json` over a directory, is `io` and writes nothing.
+command saveProject = 12 [io] { path?: string = 1; copy: bool = 2; format?: ProjectFormat = 3; } -> SaveProjectResult;
+/// Import another project (.motion, .aep, .aepx) INTO this one as items in a new folder (named after the file, under `folder`). Undoable: ONE history entry whose undo removes everything imported. An After Effects project is converted (docs/AFTER_EFFECTS_IMPORT.md): every composition, its layers, keyframes, masks, effects and footage; what does not come across is reported in `warnings`. A file that is not a readable project is `decode`; an unreadable file `io`; an AE project with no compositions `decode`.
+command importProject = 13 { path: string = 1; folder?: ItemId = 2; } -> ImportProjectResult;
+command setProjectSettings = 14 { patch: ProjectSettingsPatch = 1; }
+/// Revert to the last saved state. Clears history.
+command revertProject = 15 [io] {}
+/// Copy the project and every file it uses into `folder` (File ▸ Dependencies ▸ Collect Files). The open document is unchanged (path, dirty flag, history). The copy is the `.motion` bundle `<folder>/<folder name>.motion` with every used file inside it (`blobs/`, srcs rewritten to `motion-blob:`); `onlyUsed` leaves out footage items no layer uses. A file that cannot be read is listed in the result's `missing`, never fails the collect. `invalidArgument`: an empty folder, or a target that is the open project or inside its bundle; `io`: a non-bundle already at the target, or a write failure.
+command collectFiles = 16 [io] { folder: string = 1; onlyUsed: bool = 2; } -> SaveProjectResult;
+/// Autosave / crash-recovery cadence (a preference the engine executes; not document state).
+command setAutosave = 17 [control] { enabled: bool = 1; intervalSeconds: u32 = 2; keep: u32 = 3; }
+
+/// One named colour of the project palette (the Swatches panel), in the user's order.
+struct Swatch {
+  id: string = 1;
+  name: string = 2;
+  /// Canonical lowercase `#rrggbb` / `#rrggbbaa` (a trailing opaque `ff` dropped).
+  hex: string = 3;
+}
+
+/// One named 3D material of the project library (built-ins are the editor's, never the document's).
+struct LibraryMaterial {
+  id: string = 1;
+  name: string = 2;
+  /// The Material Options it applies (`MaterialParams`), JSON — every axis, normalized.
+  params: string = 3;
+  /// `#rrggbb` the library thumbnail is tinted with ('' = none). Presentation only.
+  swatch: string = 4;
+}
+
+/// F2 — patch the document's guide settings (the persisted half of the guides store: rulers, grids, safe areas, motion-path display, overlay opacity, user ruler guides, camera bookmarks). `patch` is a JSON object; every key it carries replaces the stored field, sanitized and clamped as on open (a malformed guide or bookmark is dropped), unknown keys are ignored. Malformed JSON is `decode`, a non-object `invalidArgument`. Inverse: the previous settings.
+command setGuides = 22 { patch: string = 1; }
+/// F2 — replace the project palette, in order. Colours are canonicalized; a colour that is not hex is `invalidArgument` (nothing changes); an empty or repeated id is re-minted (`sw_doc_<n>`), a blank name becomes the colour. Inverse: the previous palette.
+command setSwatches = 23 { swatches: Swatch[] = 1; }
+/// F2 — replace the project material library, in order. `params` are normalized (every axis clamped, unknown keys dropped); params that are not a JSON object are `invalidArgument`; an empty, repeated or `builtin:` id is re-minted (`mat_doc_<n>`), names are trimmed and a blank one becomes "Material", a swatch that is not `#rrggbb` is dropped. Inverse: the previous library.
+command setMaterials = 24 { materials: LibraryMaterial[] = 1; }
+
+/// F2 — patch of the project's motion-blur record (motionBlurStore: the composition's Enable Motion Blur master switch, shutter angle / phase, samples per frame, adaptive sample limit). One record per document — every composition reports it as `CompSettings.motionBlur`, and `setCompositionSettings{motionBlur}` writes the same record. Only present fields change.
+struct MotionBlurPatch {
+  enabled?: bool = 1;
+  /// Degrees, clamped to 0…360.
+  shutterAngle?: f64 = 2;
+  /// Degrees, clamped to −360…360.
+  shutterPhase?: f64 = 3;
+  /// Rounded and clamped to 2…32.
+  samplesPerFrame?: u32 = 4;
+  /// Rounded and clamped to 2…128.
+  adaptiveSampleLimit?: u32 = 5;
+}
+/// F2 — the project's colour management (colorManagementStore: working space, display transform, intermediate bit depth), as the snapshot and `colorManagementChanged` report it.
+struct ColorManagementSettings {
+  workingSpace: RenderWorkingSpace = 1;
+  displayTransform: RenderDisplayTransform = 2;
+  /// 16 (half float) or 32 (float).
+  bitDepth: u32 = 3;
+}
+struct ColorManagementPatch {
+  workingSpace?: RenderWorkingSpace = 1;
+  displayTransform?: RenderDisplayTransform = 2;
+  bitDepth?: u32 = 3;
+}
+/// F2 — patch the motion-blur record (the master switch and shutter). Values are clamped as on open. Inverse: the previous record.
+command setMotionBlur = 724 { patch: MotionBlurPatch = 1; }
+/// F2 — patch colour management. A bit depth other than 16 or 32 is `invalidArgument` (nothing changes). `setProjectSettings{workingSpace, bitDepth}` also writes this record where the renderer can honour the value. Inverse: the previous settings.
+command setColorManagement = 725 { patch: ColorManagementPatch = 1; }
+
+struct OpenProjectResult {
+  /// Migrations applied, missing fonts, missing footage, …
+  warnings: string[] = 1;
+  missingItems: ItemId[] = 2;
+}
+
+struct SaveProjectResult {
+  path: string = 1;
+  bytes: u64 = 2;
+  /// collectFiles: the files that could not be collected, one per line ("<item name>: <why>"); absent when every file was collected (and for saveProject).
+  missing?: string = 3;
+}
+
+struct ItemList { items: ItemId[] = 1; }
+
+/// What an After Effects import brought across — the counts the import report shows.
+struct AepImportSummary {
+  comps: u32 = 1;
+  layers: u32 = 2;
+  /// Keyframes on the tracks that were created (not every dimension read).
+  keyframes: u32 = 3;
+  effects: u32 = 4;
+  masks: u32 = 5;
+  /// Expressions carried as text (not evaluated on import).
+  expressions: u32 = 6;
+  /// AE effects with no equivalent here, by display name (skipped).
+  unmappedEffects: string[] = 7;
+  /// The After Effects version that wrote the file ('' when the header did not say).
+  aeVersion: string = 8;
+}
+
+/// importProject's answer. Wire-compatible with ItemList (tag 1).
+struct ImportProjectResult {
+  /// The new folder first, then every composition, footage item and sub-folder created.
+  items: ItemId[] = 1;
+  /// What did not come across exactly (empty for a .motion import).
+  warnings: string[] = 2;
+  /// Footage paths that could not be read; their layers exist, pointing at a missing placeholder item to relink.
+  missingFootage: string[] = 3;
+  /// The composition a person would open first (AE import: the longest comp nothing else contains).
+  openComp?: ItemId = 4;
+  /// AE import only.
+  summary?: AepImportSummary = 5;
+}

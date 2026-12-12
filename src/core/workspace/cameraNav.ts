@@ -1,0 +1,438 @@
+/**
+ * Viewport camera navigation — the ONE home for orbit / track / dolly writes.
+ *
+ * Both input paths drive these: Alt+drag / Alt+wheel (modifier nav in
+ * useWorkspace) and the C-key camera tool (left-drag orbit/pan/dolly cycling).
+ * Scene-camera writes go through the engine API (B3): one engine gesture per
+ * drag (the viewport's pointer gesture) or per wheel burst, keyed at the
+ * playhead when the property is animated or Auto-Keyframe is on. The math is
+ * incremental (each tick turns the camera by the pointer's step), so the
+ * action keeps a SHADOW of the values it has written and reads them back —
+ * every message then carries the camera's absolute state.
+ *
+ * Custom and axis views are NOT the document: their orbit / track / dolly
+ * write `guidesStore` view params or the viewport pan/zoom (editor state).
+ */
+
+import { defaultFocalLength } from '@core/scene/camera3d';
+import { type CameraViewMode } from '@core/scene/cameraViewMode';
+import { sendNodeValues } from '@core/workspace/ports';
+import {
+  burstTransaction,
+  currentToolTransaction,
+  openBurstTransaction,
+  type ToolTransaction,
+} from '@core/workspace/viewportGesture';
+import { secondsToFlicks } from '@motion/engine-api';
+import { storedNumber, trackRefIn } from '@core/mirror/trackIndex';
+import { documentMirror } from '@stores/documentMirror';
+import { useGuidesStore, type Camera3dMode } from '@stores/guidesStore';
+import { useCompositionStore } from '@stores/compositionStore';
+import { getTime } from '@stores/playbackClockStore';
+import { Project3D, type Camera3D, type OrthoView, type Vec3 } from '@motion/scene';
+import { getWorkspaceController } from '@core/workspace/WorkspaceController';
+import {
+  customViewCamera,
+  DollyEaser,
+  dollyViewParams,
+  isCustomViewId,
+  orbitViewParams,
+  ORTHO_VIEW_ANGLES,
+  resolveCustomView,
+  trackViewParams,
+  type CustomViewId,
+} from './customViews';
+
+/** The three camera navigation modes (AE: Orbit / Track XY / Track Z). */
+export type CameraNavMode = 'orbit' | 'pan' | 'dolly';
+
+/**
+ * The camera-tool cycle order for the C key (see guidesStore.cycleCameraTool):
+ * unified → orbit → pan → dolly → unified. 'unified' is AE's Unified Camera —
+ * one armed tool where the mouse BUTTON picks the mode (left = orbit,
+ * middle = pan, right = dolly); {@link unifiedNavModeFor} is that mapping.
+ */
+export const CAMERA_TOOL_CYCLE: ReadonlyArray<'unified' | CameraNavMode> =
+  ['unified', 'orbit', 'pan', 'dolly'];
+
+/**
+ * The Unified Camera tool's button → gesture mapping (AE: left orbits, middle
+ * tracks XY, right tracks Z). `button` is PointerEvent.button; anything else
+ * (back/forward buttons) is not a camera gesture.
+ */
+export function unifiedNavModeFor(button: number): CameraNavMode | null {
+  return button === 0 ? 'orbit' : button === 1 ? 'pan' : button === 2 ? 'dolly' : null;
+}
+
+export interface CameraNavTarget {
+  nodeId: string;
+  transId: string;
+}
+
+/** Idle after which a wheel dolly's burst of ticks becomes one undo entry. */
+export const CAMNAV_BURST_MS = 400;
+
+const camKey = (nodeId: string): string => `camnav:${nodeId}`;
+
+/**
+ * The tool action a camera write belongs to: the viewport's pointer gesture
+ * (a drag), else a burst (Alt+wheel / the eased dolly, which write outside
+ * any pointer gesture).
+ */
+function camTxn(nodeId: string): ToolTransaction {
+  return currentToolTransaction() ?? burstTransaction(camKey(nodeId), CAMNAV_BURST_MS);
+}
+
+/** The values the current action has written to this camera (its shadow). */
+function camShadow(nodeId: string): Record<string, number> | undefined {
+  const txn = currentToolTransaction() ?? openBurstTransaction(camKey(nodeId));
+  return txn?.peek<Record<string, number>>(camKey(nodeId));
+}
+
+/**
+ * A camera prop as the NEXT navigation step must see it: what this action
+ * already wrote (the engine applies messages asynchronously, and an animated
+ * prop takes a key rather than a new static value), else its value at the
+ * playhead off the document mirror (animated winning). Undefined when the
+ * camera does not SET the prop (a one-node camera has no POI; an unset prop
+ * takes the camera model's default).
+ */
+export function readCamProp(nodeId: string, prop: string): number | undefined {
+  const shadowed = camShadow(nodeId)?.[prop];
+  if (shadowed !== undefined) return shadowed;
+  const m = documentMirror();
+  const r = trackRefIn(m.tree(nodeId), prop);
+  if (!r || !(r.info.stored === true || r.info.animated)) return undefined;
+  return storedNumber(r, m.valueAt(nodeId, r.path, secondsToFlicks(getTime())));
+}
+
+/**
+ * Write one camera prop. Prefer {@link writeCamProps} when a gesture changes
+ * several at once.
+ */
+export function writeCamProp(nav: CameraNavTarget, prop: string, value: number, label = 'Camera'): void {
+  writeCamProps(nav, { [prop]: value }, label);
+}
+
+/**
+ * Write camera props as part of the current action — ONE engine gesture per
+ * drag or wheel burst, the whole shadow (every prop this action changed, at
+ * its latest value) in each message, so each message is absolute. A property
+ * already animated — or any while Auto-Keyframe is on — keys at the playhead:
+ * the camera tools animate a camera exactly as the layer gizmo animates a
+ * layer, which is what After Effects does.
+ */
+export function writeCamProps(nav: CameraNavTarget, values: Readonly<Record<string, number>>, label = 'Camera'): void {
+  const txn = camTxn(nav.nodeId);
+  const shadow = txn.memo<Record<string, number>>(camKey(nav.nodeId), () => ({}));
+  Object.assign(shadow, values);
+  sendNodeValues(nav.nodeId, { ...shadow }, label, camKey(nav.nodeId), txn);
+}
+
+/** Orbit: swing the camera around its point of interest. Sensitivity 0.4°/px. */
+export function orbitCameraBy(nav: CameraNavTarget, dx: number, dy: number): void {
+  const yaw = (readCamProp(nav.nodeId, 'orbitYaw') ?? 0) + dx * 0.4;
+  const pitch = Math.max(-89, Math.min(89, (readCamProp(nav.nodeId, 'orbitPitch') ?? 0) + dy * 0.4));
+  writeCamProps(nav, { orbitYaw: yaw, orbitPitch: pitch }, 'Orbit Camera');
+}
+
+// ── Orbit about an arbitrary world pivot (AE's Orbit Around Cursor / Scene) ──
+
+const DEGR = Math.PI / 180;
+const v3 = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
+const sub3 = (a: Vec3, b: Vec3): Vec3 => v3(a.x - b.x, a.y - b.y, a.z - b.z);
+const add3 = (a: Vec3, b: Vec3): Vec3 => v3(a.x + b.x, a.y + b.y, a.z + b.z);
+
+/** Rx(pitch) then Ry(yaw) — the same axis order `Project3D.orbitCamera` uses,
+ *  so an incremental pivot orbit and the POI orbit turn the same way. */
+function rotYawPitch(v: Vec3, yawDeg: number, pitchDeg: number): Vec3 {
+  const cx = Math.cos(pitchDeg * DEGR);
+  const sx = Math.sin(pitchDeg * DEGR);
+  const y1 = cx * v.y - sx * v.z;
+  const z1 = sx * v.y + cx * v.z;
+  const cy = Math.cos(yawDeg * DEGR);
+  const sy = Math.sin(yawDeg * DEGR);
+  return v3(cy * v.x + sy * z1, y1, -sy * v.x + cy * z1);
+}
+
+/** Inverse of {@link rotYawPitch}: Ry(−yaw) then Rx(−pitch). */
+function rotYawPitchInv(v: Vec3, yawDeg: number, pitchDeg: number): Vec3 {
+  const cy = Math.cos(yawDeg * DEGR);
+  const sy = Math.sin(yawDeg * DEGR);
+  const x1 = cy * v.x - sy * v.z;
+  const z1 = sy * v.x + cy * v.z;
+  const cx = Math.cos(pitchDeg * DEGR);
+  const sx = Math.sin(pitchDeg * DEGR);
+  return v3(x1, cx * v.y + sx * z1, -sx * v.y + cx * z1);
+}
+
+/**
+ * Orbit the WHOLE camera rig rigidly about `pivot` — the cursor point or the
+ * scene origin, not the camera's own target.
+ *
+ * The existing orbit props cannot express this (orbitYaw/orbitPitch always
+ * pivot on the POI / comp centre), so the rotation is folded back into the
+ * props the camera model already has:
+ *
+ *  - **Two-node camera** — the eye AND the Point of Interest rotate about the
+ *    pivot (a rigid move, so the shot keeps framing its subject while the rig
+ *    swings around the pivot). orbitYaw/orbitPitch stay untouched; the BASE
+ *    position is solved so the resolved eye lands where the rigid rotation
+ *    put it. The pivot itself is never written into the POI — orbiting around
+ *    the cursor must not re-target the camera.
+ *  - **One-node camera** — the eye rotates about the pivot and the in-place
+ *    aim follows by ADDING the deltas to orbitYaw/orbitPitch (additive Euler,
+ *    exactly how the POI orbit composes drags); the base position is solved
+ *    back through the new angles so the resolved eye is the rotated one.
+ *
+ * One `writeCamProps` call per drag tick; the drag is one engine gesture =
+ * one undo entry, the same contract every other nav write keeps.
+ */
+export function orbitCameraAboutPivot(
+  nav: CameraNavTarget,
+  dx: number,
+  dy: number,
+  pivot: Vec3,
+  compWidth: number,
+  compHeight: number,
+): void {
+  const dYaw = dx * 0.4;
+  const focal = readCamProp(nav.nodeId, 'focalLength') ?? defaultFocalLength(compWidth || 1920);
+  const base = v3(
+    readCamProp(nav.nodeId, 'x') ?? compWidth / 2,
+    readCamProp(nav.nodeId, 'y') ?? compHeight / 2,
+    readCamProp(nav.nodeId, 'z') ?? -focal,
+  );
+  const yaw = readCamProp(nav.nodeId, 'orbitYaw') ?? 0;
+  const pitch = readCamProp(nav.nodeId, 'orbitPitch') ?? 0;
+  const poiX = readCamProp(nav.nodeId, 'poiX');
+  const poiY = readCamProp(nav.nodeId, 'poiY');
+  const poiZ = readCamProp(nav.nodeId, 'poiZ');
+  const hasPOI = poiX !== undefined || poiY !== undefined || poiZ !== undefined;
+
+  if (hasPOI) {
+    const poi = v3(poiX ?? compWidth / 2, poiY ?? compHeight / 2, poiZ ?? 0);
+    const eye = Project3D.orbitCamera(base, poi, yaw, pitch).position;
+    const dPitch = dy * 0.4;
+    const eye2 = add3(pivot, rotYawPitch(sub3(eye, pivot), dYaw, dPitch));
+    const poi2 = add3(pivot, rotYawPitch(sub3(poi, pivot), dYaw, dPitch));
+    const base2 = add3(poi2, rotYawPitchInv(sub3(eye2, poi2), yaw, pitch));
+    writeCamProps(nav, {
+      x: base2.x, y: base2.y, z: base2.z,
+      poiX: poi2.x, poiY: poi2.y, poiZ: poi2.z,
+    }, 'Orbit Camera');
+  } else {
+    const centre = v3(compWidth / 2, compHeight / 2, 0);
+    const eye = Project3D.orbitCamera(base, centre, yaw, pitch).position;
+    const newYaw = yaw + dYaw;
+    // The same ±89° pitch clamp as the POI orbit; the rigid rotation applies
+    // only the pitch that survived the clamp, so eye and aim stay in step.
+    const newPitch = Math.max(-89, Math.min(89, pitch + dy * 0.4));
+    const dPitch = newPitch - pitch;
+    const eye2 = add3(pivot, rotYawPitch(sub3(eye, pivot), dYaw, dPitch));
+    const base2 = add3(centre, rotYawPitchInv(sub3(eye2, centre), newYaw, newPitch));
+    writeCamProps(nav, {
+      x: base2.x, y: base2.y, z: base2.z,
+      orbitYaw: newYaw, orbitPitch: newPitch,
+    }, 'Orbit Camera');
+  }
+}
+
+/**
+ * Track XY (AE): the framing follows the cursor, so the camera moves opposite
+ * the drag. Screen px → comp px through the viewport zoom. Two-node cameras
+ * shift the POI with the eye so the framing tracks instead of re-aiming.
+ */
+export function trackCameraBy(
+  nav: CameraNavTarget,
+  dx: number,
+  dy: number,
+  viewScale: number,
+  compWidth: number,
+  compHeight: number,
+): void {
+  const s = viewScale || 1;
+  const cx = readCamProp(nav.nodeId, 'x') ?? compWidth / 2;
+  const cy = readCamProp(nav.nodeId, 'y') ?? compHeight / 2;
+  const poiX = readCamProp(nav.nodeId, 'poiX');
+  const poiY = readCamProp(nav.nodeId, 'poiY');
+  writeCamProps(nav, {
+    x: cx - dx / s,
+    y: cy - dy / s,
+    ...(poiX !== undefined ? { poiX: poiX - dx / s } : {}),
+    ...(poiY !== undefined ? { poiY: poiY - dy / s } : {}),
+  }, 'Track Camera');
+}
+
+/**
+ * Dolly along the view axis. Default z is -focalLength (comp plane 1:1), so a
+ * negative delta (wheel-up / drag-up) pushes z toward 0 = dolly IN. `delta` is
+ * in raw input units (wheel deltaY or drag px); the 2× factor matches the
+ * long-standing Alt+wheel feel.
+ */
+export function dollyCameraBy(nav: CameraNavTarget, delta: number, compWidth: number): void {
+  const focal = readCamProp(nav.nodeId, 'focalLength') ?? defaultFocalLength(compWidth || 1920);
+  const z = readCamProp(nav.nodeId, 'z') ?? -focal;
+  writeCamProp(nav, 'z', z - delta * 2, 'Dolly Camera');
+}
+
+// ── Mode-aware navigation (scene camera OR custom view) ────────────────────
+//
+// In 'active' (and the ortho views, where nav is meaningless) the target is
+// the scene's Camera layer, exactly as before. In a CUSTOM view the target is
+// the view's STORED params in guidesStore — orbit/track/dolly re-frame the
+// view without touching any scene node, which is the whole point of AE's
+// custom views. Custom-view nav needs NO camera layer; its only gate is that
+// the comp has something 3D to look at.
+//
+// WHICH target the current view navigates (and the cursor orbit pivot) is
+// decided from the frame on screen: layout/Workspace/viewNav.ts `navTargetNow`
+// / `orbitPivotNow` over the overlay geometry push (core/mirror/viewGeometry.ts
+// `navTargetOf`, `orbitPivotFrom`).
+
+/** What viewport navigation writes to: a scene camera node, or a stored view. */
+export type NavTarget =
+  | { kind: 'scene'; nodeId: string; transId: string }
+  | { kind: 'view'; viewId: CustomViewId }
+  | { kind: 'ortho'; view: OrthoView };
+
+function readView(viewId: CustomViewId) {
+  return useGuidesStore.getState().customViews[viewId];
+}
+
+/**
+ * The custom view an orbited axis view is promoted into. Fixed rather than
+ * "last used" so the promotion is predictable, and the view label visibly
+ * changes to "Custom View 1" — the user can see what happened rather than
+ * having a saved view silently rewritten under them.
+ */
+const ORTHO_ORBIT_PROMOTES_TO: CustomViewId = 'custom1';
+
+/**
+ * Orbit through the mode-aware target (0.4°/px on every path).
+ *
+ * `pivot` (from {@link resolveOrbitPivot}, captured at DRAG START) swings a
+ * SCENE camera about that world point instead of its POI. View targets ignore
+ * it on purpose: an orthographic/custom view keeps its existing
+ * promote-to-custom-view orbit, exactly as before.
+ */
+export function orbitNavBy(t: NavTarget, dx: number, dy: number, pivot?: Vec3 | null): void {
+  if (t.kind === 'scene') {
+    if (pivot) {
+      const comp = useCompositionStore.getState();
+      orbitCameraAboutPivot(t, dx, dy, pivot, comp.width, comp.height);
+      return;
+    }
+    orbitCameraBy(t, dx, dy);
+    return;
+  }
+  if (t.kind === 'ortho') {
+    // Swinging off the axis makes this a custom view by definition. Seed one
+    // from the axis angles so the scene does not jump, apply the drag, and
+    // switch the viewport to it. Pure view state — no scene node is touched.
+    const seeded = orbitViewParams(ORTHO_VIEW_ANGLES[t.view], dx, dy);
+    const g = useGuidesStore.getState();
+    g.updateCustomView(ORTHO_ORBIT_PROMOTES_TO, { ...seeded, distance: null, poi: null });
+    g.setCamera3dMode(ORTHO_ORBIT_PROMOTES_TO);
+    return;
+  }
+  const v = readView(t.viewId);
+  useGuidesStore.getState().updateCustomView(t.viewId, orbitViewParams(v, dx, dy));
+}
+
+/** Track XY through the mode-aware target (framing follows the cursor). */
+export function trackNavBy(
+  t: NavTarget,
+  dx: number,
+  dy: number,
+  viewScale: number,
+  compWidth: number,
+  compHeight: number,
+): void {
+  if (t.kind === 'scene') {
+    trackCameraBy(t, dx, dy, viewScale, compWidth, compHeight);
+    return;
+  }
+  if (t.kind === 'ortho') {
+    // An axis view has no eye to move — "track" here IS the viewport pan, and
+    // the framing follows the cursor (drag right, scene comes with you).
+    getWorkspaceController().ws.pan(dx, dy);
+    return;
+  }
+  const v = resolveCustomView(readView(t.viewId), compWidth, compHeight);
+  useGuidesStore.getState().updateCustomView(t.viewId, trackViewParams(v, dx, dy, viewScale));
+}
+
+/** Dolly through the mode-aware target (immediate; wheel input should prefer
+ *  {@link smoothDollyNavBy}). */
+export function dollyNavBy(t: NavTarget, delta: number, compWidth: number, compHeight = 1080): void {
+  if (t.kind === 'scene') {
+    dollyCameraBy(t, delta, compWidth);
+    return;
+  }
+  if (t.kind === 'ortho') {
+    // Parallel projection: moving the eye along the view axis changes nothing,
+    // so dolly maps to the viewport zoom — the only "closer" an ortho view has.
+    // delta < 0 (wheel-up / drag-up) zooms IN, matching the other two paths.
+    getWorkspaceController().ws.zoom(Math.exp(-delta * 0.002));
+    return;
+  }
+  const v = resolveCustomView(readView(t.viewId), compWidth, compHeight);
+  useGuidesStore.getState().updateCustomView(t.viewId, dollyViewParams(v, delta));
+}
+
+// ── Smooth wheel dolly (shared easer for Alt+wheel and the dolly tool) ─────
+//
+// Wheel ticks accumulate into a DollyEaser; a rAF loop eases the pending delta
+// out through dollyNavBy, so both the scene camera's z and a custom view's
+// distance glide instead of stepping. The target is re-resolved per eased
+// frame (`targetOf`, the viewport's navTargetNow), so a mid-glide view switch
+// just keeps writing to the right place.
+
+let dollyEaser: DollyEaser | null = null;
+let dollyCompSize = { width: 1920, height: 1080 };
+let dollyTargetOf: () => NavTarget | null = () => null;
+
+export function smoothDollyNavBy(delta: number, compWidth: number, compHeight: number, targetOf: () => NavTarget | null): void {
+  dollyCompSize = { width: compWidth, height: compHeight };
+  dollyTargetOf = targetOf;
+  if (!dollyEaser) {
+    dollyEaser = new DollyEaser((d) => {
+      const t = dollyTargetOf();
+      if (t) dollyNavBy(t, d, dollyCompSize.width, dollyCompSize.height);
+    });
+  }
+  dollyEaser.add(delta);
+}
+
+/** Cancel any in-flight eased dolly (viewport unmount / camera-tool exit). */
+export function cancelSmoothDolly(): void {
+  dollyEaser?.dispose();
+}
+
+// ── View → renderer input ──────────────────────────────────────────────────
+
+/**
+ * Resolve a view mode into buildSnapshot's camera inputs: custom views become
+ * `{ camera3dMode: 'active', customViewCamera }` (a pre-built camera that
+ * REPLACES the scene camera downstream), everything else passes through
+ * unchanged. `mode` defaults to the store's current camera3dMode so render
+ * closures always see the live view; a pane can pass its own override.
+ *
+ * A `camera:<id>` view passes through as-is: buildSnapshot resolves the node
+ * itself, per frame and with the same stale-id fallback as every other reader,
+ * rather than trusting a camera pre-built here from an id that may have died.
+ */
+export function resolveViewCameraInput(
+  width: number,
+  height: number,
+  mode: Camera3dMode = useGuidesStore.getState().camera3dMode,
+): { camera3dMode: 'active' | OrthoView | CameraViewMode; customViewCamera?: Camera3D } {
+  if (isCustomViewId(mode)) {
+    return {
+      camera3dMode: 'active',
+      customViewCamera: customViewCamera(useGuidesStore.getState().customViews[mode], width, height),
+    };
+  }
+  return { camera3dMode: mode };
+}

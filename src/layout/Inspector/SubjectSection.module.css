@@ -1,0 +1,1205 @@
+/* Properties ▸ Subject (SubjectSection.tsx and its parts). One control style
+   for the whole section: flat wells, hairline edges, the accent only on the
+   one primary verb (Track through the shot) and on what is on. The subject's
+   own colour marks what belongs to it: its swatch, its lane, the scope rail. */
+
+.root,
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--panel-font-size);
+}
+
+.empty {
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.help {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--panel-font-size-help);
+  line-height: 1.5;
+}
+
+.meta {
+  flex: none;
+  color: var(--color-text-tertiary);
+  font-size: var(--panel-font-size-help);
+  font-weight: normal;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.action,
+.follow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: var(--control-height-row);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-standard),
+    border-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.actionWide {
+  grid-column: 1 / -1;
+}
+
+.actionIcon {
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+
+/* The one primary verb: the accent well, full width, centred. */
+.follow {
+  justify-content: center;
+  border-color: var(--color-primary);
+  background: var(--color-primary-subtle);
+  font-weight: var(--panel-weight-button);
+}
+
+.action:hover:not(:disabled) {
+  background: var(--color-hover);
+  border-color: var(--color-border-strong);
+}
+
+.action:hover:not(:disabled) .actionIcon {
+  color: var(--color-text-primary);
+}
+
+.follow:hover:not(:disabled) {
+  border-color: var(--color-primary-hover);
+}
+
+.action:disabled,
+.follow:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.actionTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.follow .actionTitle {
+  flex: none;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control-height-row);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-weight: var(--panel-weight-button);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-standard),
+    border-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.primary {
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary-subtle);
+  color: var(--color-text-primary);
+}
+
+.primary:hover:not(:disabled) {
+  border-color: var(--color-primary-hover);
+}
+
+.secondary {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-0);
+  color: var(--color-text-primary);
+}
+
+.secondary:hover:not(:disabled),
+.secondaryOn {
+  background: var(--color-hover);
+  border-color: var(--color-border-strong);
+}
+
+.primary:disabled,
+.secondary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.icon:hover:not(:disabled) {
+  background: var(--color-surface-3);
+  color: var(--color-text-primary);
+}
+
+.icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.action:focus-visible,
+.follow:focus-visible,
+.primary:focus-visible,
+.secondary:focus-visible,
+.icon:focus-visible,
+.swatch:focus-visible,
+.name:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.trackRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-text-secondary);
+}
+
+.check input {
+  margin: 0;
+}
+
+/* A checkbox under a property row, lined up with the values. */
+.checkIndent {
+  padding-left: calc(var(--subject-label-col) + var(--space-2));
+  font-size: var(--panel-font-size-help);
+}
+
+/* ── Subjects list ─────────────────────────────────────────────────────── */
+
+.listHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.listTitle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-weight: var(--panel-weight-subgroup);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row,
+.rowActive {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 26px;
+  padding: 0 2px 0 var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.row:hover {
+  background: var(--color-hover);
+}
+
+/* The active subject: a tint, no outline box. */
+.rowActive {
+  background: var(--color-primary-subtle);
+}
+
+.rowDragging {
+  opacity: 0.5;
+}
+
+.swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-right: var(--space-1);
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 3px;
+  background: var(--subject-color);
+  cursor: pointer;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nameText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nameInput {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-1);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
+/* Row tools show on hover or keyboard focus; a state that is ON (hidden,
+   locked) stays visible in the warning colour, so it is never missed. */
+.iconReveal {
+  opacity: 0;
+}
+
+.row:hover .iconReveal,
+.rowActive:hover .iconReveal,
+.row:focus-within .iconReveal,
+.rowActive:focus-within .iconReveal,
+.iconReveal[data-state='open'],
+.iconReveal[aria-expanded='true'] {
+  opacity: 1;
+}
+
+.iconState {
+  color: var(--color-warning);
+}
+
+/* ── The active subject's scope ─────────────────────────────────────────── */
+
+/* Everything under the list belongs to the active subject: a rail in its
+   colour runs down the left edge of the groups. */
+.scope {
+  --subject-label-col: 104px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-left: var(--space-2);
+  border-left: 2px solid var(--subject-color);
+}
+
+.scopeHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-bottom: var(--space-1);
+  color: var(--color-text-tertiary);
+  font-size: var(--panel-font-size-help);
+}
+
+.scopeName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-subgroup);
+}
+
+/* ── Foldable groups (SubjectGroup.tsx) ─────────────────────────────────── */
+
+.group {
+  min-width: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.groupToggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.groupToggle:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.groupTwirl {
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+
+.groupToggle:hover .groupTwirl {
+  color: var(--color-text-primary);
+}
+
+.groupTitle {
+  flex: none;
+  font-weight: var(--panel-weight-subgroup);
+}
+
+/* What the group holds, readable while it is folded. */
+.groupSummary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--color-text-tertiary);
+  font-size: var(--panel-font-size-help);
+  font-variant-numeric: tabular-nums;
+}
+
+.groupBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 0 var(--space-3) var(--space-1);
+}
+
+/* ── Edge ──────────────────────────────────────────────────────────────── */
+
+.edgeRow {
+  display: grid;
+  grid-template-columns: var(--subject-label-col, 104px) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 22px;
+}
+
+.edgeLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+}
+
+/* Show matte as: an icon strip, the panel's segmented style (raised grey for on). */
+.viewModes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  min-width: 0;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+}
+
+.viewMode {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.viewMode:hover {
+  background: var(--color-hover);
+}
+
+.viewMode:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.viewModeOn,
+.viewModeOn:hover {
+  background: var(--color-surface-3);
+}
+
+/* A small picture of each mode: a figure on its ground. */
+.viewGlyph {
+  position: relative;
+  width: 16px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--color-surface-3);
+}
+
+.viewModeOn .viewGlyph {
+  box-shadow: 0 0 0 1px var(--color-text-tertiary);
+}
+
+.viewGlyph::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 6px;
+  height: 7px;
+  border-radius: 3px 3px 1px 1px;
+  background: var(--color-text-secondary);
+}
+
+.viewGlyph[data-mode='overlay']::after { background: var(--color-primary); }
+.viewGlyph[data-mode='black'] { background: var(--color-black-a64); }
+.viewGlyph[data-mode='white'] { background: var(--color-neutral-100); }
+.viewGlyph[data-mode='alpha'] { background: var(--color-black-a64); }
+.viewGlyph[data-mode='alpha']::after { background: var(--color-neutral-100); }
+.viewGlyph[data-mode='boundary']::after {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+/* ── Tracking (SubjectTracking.tsx) ─────────────────────────────────────── */
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--subject-color);
+}
+
+.lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.laneRow,
+.laneRowActive {
+  display: grid;
+  grid-template-columns: minmax(56px, 30%) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.laneName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.laneRowActive .laneName {
+  color: var(--color-text-primary);
+}
+
+.lane {
+  position: relative;
+  height: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-1);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.laneRowActive .lane {
+  box-shadow: inset 0 0 0 1px var(--subject-color);
+}
+
+.lane:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.laneCovered,
+.laneLow {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  border-radius: 1px;
+}
+
+.laneCovered {
+  background: var(--subject-color);
+  opacity: 0.45;
+}
+
+.laneLow {
+  top: 1px;
+  bottom: 1px;
+  background: var(--color-warning);
+}
+
+/* A subject selected on a frame or two (held on the others): a tick per frame. */
+.laneHeld {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--subject-color);
+}
+
+.laneFix {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  transform: rotate(45deg);
+  background: var(--color-text-primary);
+  box-shadow: 0 0 0 1px var(--color-surface-1);
+}
+
+.lanePlayhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--color-timeline-playhead);
+  pointer-events: none;
+}
+
+.walkRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.walkBar {
+  flex: 1;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-surface-3);
+  overflow: hidden;
+}
+
+.walkBar > span {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+  transform-origin: left center;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reviewList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 132px;
+  overflow-y: auto;
+}
+
+.reviewRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 3px var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.reviewRow:hover {
+  background: var(--color-hover);
+}
+
+.reviewRow:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.reviewSwatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--color-warning);
+}
+
+.reviewTime {
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Styles: the applied list ───────────────────────────────────────────── */
+
+.emptyNote {
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-tertiary);
+  font-size: var(--panel-font-size-help);
+}
+
+.styleList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.styleItem {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--radius-sm);
+}
+
+.styleItemOpen {
+  background: var(--color-hover);
+}
+
+.styleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 26px;
+  padding: 0 2px;
+  border-radius: var(--radius-sm);
+}
+
+.styleRow:hover {
+  background: var(--color-hover);
+}
+
+.styleRow input {
+  margin: 0 var(--space-1) 0 0;
+}
+
+.styleTwirl {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.styleTwirl:hover {
+  color: var(--color-text-primary);
+}
+
+.styleName {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.styleTwirl:focus-visible,
+.styleName:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/* An open style: its own parameters (as Effect Controls draws them), then when it shows. */
+.styleBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 0 0 var(--space-2);
+}
+
+/* Effect Controls' rows already indent under their twirl. */
+.styleBody > .spanBox {
+  padding-left: var(--space-3);
+}
+
+/* ── A style's time span (SubjectStyleSpan.tsx) ───────────────────────────── */
+
+.spanBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
+}
+
+.spanModes {
+  display: flex;
+  align-items: center;
+}
+
+/* Whole shot | Part of it: one joined strip, like the panel's segmented rows. */
+.spanMode {
+  height: 20px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: 0;
+  background: var(--color-surface-0);
+  color: var(--color-text-tertiary);
+  font: inherit;
+  font-size: var(--panel-font-size-help);
+  cursor: pointer;
+}
+
+.spanMode:first-child {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.spanMode + .spanMode {
+  margin-left: -1px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+/* The Keyframed note keeps its distance from the strip. */
+.spanModes > .meta {
+  margin-left: var(--space-2);
+}
+
+.spanMode:hover {
+  color: var(--color-text-primary);
+  background: var(--color-hover);
+}
+
+.spanMode:focus-visible,
+.spanTime:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.spanModeOn,
+.spanModeOn:hover {
+  background: var(--color-surface-3);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.spanFields {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2px var(--space-1);
+}
+
+.spanLabel {
+  color: var(--color-text-tertiary);
+  font-size: var(--panel-font-size-help);
+}
+
+.spanTime {
+  justify-self: start;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-primary-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.spanTime:hover {
+  background: var(--color-hover);
+}
+
+.spanFade {
+  grid-column: 2 / span 2;
+  max-width: 96px;
+}
+
+/* Before / After: a small toggle; "on" (the styles off) in the accent, as any pressed state. */
+.before,
+.beforeOn {
+  flex: none;
+  height: var(--control-height-row);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+  color: var(--color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.before:hover,
+.beforeOn:hover {
+  background: var(--color-hover);
+}
+
+.beforeOn {
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
+.before:focus-visible,
+.beforeOn:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/* ── Styles: the gallery (SubjectStyleShelf.tsx) ──────────────────────────── */
+
+.gallery {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.filter {
+  height: 20px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font: inherit;
+  font-size: var(--panel-font-size-help);
+  cursor: pointer;
+}
+
+.filter:hover {
+  color: var(--color-text-primary);
+}
+
+.filterOn,
+.filterOn:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-3);
+  color: var(--color-text-primary);
+}
+
+.filter:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.tile {
+  position: relative;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+}
+
+.tile:hover,
+.tileTuning {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-1);
+}
+
+.tile[data-saved] {
+  border-color: var(--color-border);
+  border-style: dashed;
+}
+
+.tileApply {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--panel-font-size-help);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tile:hover .tileApply,
+.tileTuning .tileApply {
+  color: var(--color-text-primary);
+}
+
+.tileApply:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.tileName {
+  min-width: 0;
+  padding: 0 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The tile's tools sit over its picture, on hover (a favourite's star stays). */
+.tileTools {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: flex;
+  gap: 1px;
+}
+
+.tileTool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-black-a64);
+  color: var(--color-neutral-100);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.tile:hover .tileTool,
+.tile:focus-within .tileTool,
+.tileTuning .tileTool,
+.tileToolOn {
+  opacity: 1;
+}
+
+.tileToolOn {
+  color: var(--color-warning);
+}
+
+.tileTool:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/* A picture of each preset: a figure on a ground, drawn in CSS from its kind and
+   colour (--tile-color). Not a render of the effect, a sign for it. */
+.thumb {
+  position: relative;
+  display: block;
+  height: 36px;
+  border-radius: 2px;
+  background: linear-gradient(160deg, var(--color-surface-3), var(--color-surface-1));
+  overflow: hidden;
+}
+
+.thumb i {
+  position: absolute;
+  left: 50%;
+  top: 11px;
+  width: 14px;
+  height: 28px;
+  margin-left: -7px;
+  border-radius: 7px 7px 2px 2px;
+  background: var(--color-neutral-400);
+}
+
+.thumb i::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: -8px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: inherit;
+  box-shadow: inherit;
+}
+
+.thumb[data-kind='outline'] i { box-shadow: 0 0 0 1.5px var(--tile-color); }
+.thumb[data-preset='dashes'] i { box-shadow: none; outline: 1.5px dashed var(--tile-color); outline-offset: 1px; }
+.thumb[data-preset='paper'] i { box-shadow: 0 0 0 2.5px var(--tile-color), 2px 3px 0 3px var(--color-black-a64); }
+.thumb[data-kind='glow'] i { box-shadow: 0 0 6px 2px var(--tile-color); }
+.thumb[data-kind='shadow'] i { box-shadow: 4px 3px 0 var(--color-black-a64); }
+.thumb[data-preset='longShadow'] i { box-shadow: 3px 3px 0 var(--color-black-a64), 6px 6px 0 var(--color-black-a64), 9px 9px 0 var(--color-black-a64); }
+.thumb[data-preset='spotlight'] { background: radial-gradient(circle at 50% 70%, var(--color-surface-3) 0, var(--color-black-a64) 70%); }
+.thumb[data-preset='portrait'] { background: repeating-linear-gradient(90deg, var(--color-surface-3) 0 3px, var(--color-surface-2) 3px 6px); filter: saturate(0.6); }
+.thumb[data-preset='portrait'] i { filter: none; }
+.thumb[data-preset='bgColor'] { background: var(--tile-color); }
+.thumb[data-preset='bgImage'] { background: repeating-linear-gradient(45deg, var(--color-surface-3) 0 5px, var(--color-surface-2) 5px 10px); }
+.thumb[data-kind='look'] i { background: var(--tile-color); }
+.thumb[data-preset='splash'] i { background: var(--color-warning); }
+.thumb[data-preset='rgbSplit'] i { background: var(--color-neutral-400); box-shadow: -2px 0 0 rgba(255, 0, 80, 0.8), 2px 0 0 rgba(0, 220, 255, 0.8); }
+.thumb[data-preset='echo'] i { box-shadow: -5px 0 0 color-mix(in srgb, var(--color-neutral-400) 45%, transparent), -10px 0 0 color-mix(in srgb, var(--color-neutral-400) 20%, transparent); }
+.thumb[data-preset='drawOn'] i { box-shadow: -1.5px -1.5px 0 0 var(--tile-color); }
+
+/* The settings a preset is added at (a tile's tune button). */
+.tune {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.tuneHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.tuneHead .thumb {
+  flex: none;
+  width: 36px;
+  height: 24px;
+}
+
+.tuneHead .thumb i {
+  top: 7px;
+  width: 8px;
+  height: 18px;
+  margin-left: -4px;
+}
+
+.tuneHead .thumb i::before {
+  left: 1px;
+  top: -5px;
+  width: 6px;
+  height: 6px;
+}
+
+.tuneHead .tileName {
+  flex: 1;
+  font-weight: var(--panel-weight-subgroup);
+}
+
+.tileSelect {
+  min-width: 0;
+  height: calc(var(--control-height-row) - 2px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--panel-font-size-help);
+}
+
+/* A press reads as a press: the control sinks a pixel (transform only, no layout). */
+.viewMode:active,
+.spanMode:active,
+.reviewRow:active,
+.filter:active,
+.tileApply:active,
+.action:active:not(:disabled),
+.follow:active:not(:disabled),
+.primary:active:not(:disabled),
+.secondary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .walkBar > span {
+    transition: none;
+  }
+}

@@ -1,0 +1,113 @@
+/**
+ * Which edition of the app this build is.
+ *
+ * There are two, and the difference is entirely about whether motion-back
+ * exists:
+ *
+ *  • `'server'` — the hosted product. Accounts, cloud projects, billing, the
+ *    encrypted sync vault and the AI gateway all work exactly as they always
+ *    have. This is the DEFAULT, so a build that says nothing gets today's
+ *    behaviour byte for byte.
+ *
+ *  • `'local'` — the open-source desktop edition. There is no backend to talk
+ *    to, so every surface that only makes sense with one is absent rather than
+ *    broken: no sign-in, no dashboard, no billing, no sync. The assistant runs
+ *    bring-your-own-key through the OS keystore instead of the hosted gateway.
+ *    Projects, assets, version history and export are all local (see
+ *    `isLocalFirst`, which this edition implies).
+ *
+ * The value is a module-level variable set once at boot by `setEdition`, not
+ * read from `import.meta.env` here — `import.meta` trips Jest under this repo's
+ * CJS transform, so the env read lives in the app entry (`main.tsx`), which
+ * tests never import, and tests set the edition directly. This mirrors
+ * `./flags`, deliberately: one pattern for build-time switches, not two.
+ *
+ * Call sites should prefer the capability predicates below over asking which
+ * edition it is. `billingEnabled()` says WHY the code is gated; `isLocalEdition()`
+ * only says where it happens to be true today — and the day a third edition or
+ * a self-hosted backend appears, the capability reads still mean what they say.
+ */
+
+export type Edition = 'server' | 'local';
+
+/** Default 'server': an unconfigured build behaves exactly as it did before. */
+let edition: Edition = 'server';
+
+/** Parse an env string into an edition. Anything unrecognised means 'server'. */
+export function parseEdition(raw: string | undefined | null): Edition {
+  const v = (raw ?? '').trim().toLowerCase();
+  return v === 'local' || v === 'oss' ? 'local' : 'server';
+}
+
+export function getEdition(): Edition {
+  return edition;
+}
+
+/** Set at boot from the build env; also the test seam. */
+export function setEdition(next: Edition): void {
+  edition = next;
+}
+
+export function isLocalEdition(): boolean {
+  return edition === 'local';
+}
+
+export function isServerEdition(): boolean {
+  return edition === 'server';
+}
+
+// ── Capabilities ────────────────────────────────────────────────────────────
+// Each one answers "can this build do X", and every one of them is true in the
+// server edition. Read these, not the edition.
+
+/**
+ * Accounts: sign-in, registration, OAuth, sessions, password reset.
+ *
+ * Off in the local edition, which is what removes the auth routes entirely —
+ * `RequireAuth` cannot gate what has no credential to check.
+ */
+export const cloudAccountsEnabled = (): boolean => isServerEdition();
+
+/**
+ * Cloud project storage: the dashboard, cloud autosave, cloud thumbnails, the
+ * server-side version history, and the cloud asset library.
+ *
+ * Off in the local edition — the `.motion` bundle on disk is the project.
+ */
+export const cloudProjectsEnabled = (): boolean => isServerEdition();
+
+/** Plans, credits and checkout. */
+export const billingEnabled = (): boolean => isServerEdition();
+
+/** The opt-in, client-encrypted, paid project-sync vault. */
+export const cloudSyncEnabled = (): boolean => isServerEdition();
+
+/**
+ * The assistant — the whole surface, not just the transport.
+ *
+ * On in both editions. The local edition runs bring-your-own-key through the
+ * OS keystore and `electron/aiProxy.ts`; the server edition runs through
+ * motion-back. Read `aiRunsThroughBackend()` when the question is where the
+ * key lives — that is the only thing that differs.
+ *
+ * ── This gate is load-bearing ───────────────────────────────────────────────
+ *
+ * Surfaces are gated individually (panel registry, panel renderers, the
+ * Customize dialog's AI tab, the AI-focus workspace) and in the main process
+ * (`electron/edition.ts`, which gates IPC registration). `editionAiSurface.test.ts`
+ * asserts those surfaces stay wired to this predicate. Flipping it off again
+ * is one line; leaving the surfaces ungated while this is false would hide
+ * nothing.
+ */
+export const aiEnabled = (): boolean => true;
+
+/**
+ * Does the assistant run through the backend, or through the desktop shell?
+ *
+ * Read this rather than the edition when the question is "where does the key
+ * live", because that is the only thing that actually differs. The server edition
+ * proxies through motion-back (which encrypts keys at rest with AI_KEY_SECRET);
+ * the local edition uses the OS keystore and the main process.
+ */
+export const aiRunsThroughBackend = (): boolean => isServerEdition();
+

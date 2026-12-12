@@ -1,0 +1,96 @@
+/*
+ * IconButton — flat, icon-only control.
+ *
+ * Its size ladder is IDENTICAL to Button's. It used to run 18/22/26/30/38
+ * against Button's 18/22/28/34/42, so `size="md"` meant 26px here and 28px
+ * there — put the two side by side in a toolbar, as the chrome does
+ * constantly, and they simply did not line up. A named size must mean one
+ * height across the whole app or every row built from both drifts.
+ */
+
+.root {
+  --ib-bg:        transparent;
+  --ib-bg-hover:  var(--color-hover);
+  --ib-bg-active: var(--color-primary-subtle);
+  --ib-fg:        var(--color-text-secondary);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: var(--control-height-lg);
+  border-radius: var(--radius-control);
+  background: var(--ib-bg);
+  color: var(--ib-fg);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: var(--motion-hover-transition), transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.root:hover:not(:disabled) {
+  background: var(--ib-bg-hover);
+  color: var(--color-text-primary);
+  border-color: transparent;
+}
+
+.root:active:not(:disabled) {
+  background: var(--ib-bg-active);
+  transform: translateY(0.5px);
+}
+
+.root:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.root:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-focus-ring);
+}
+
+/* Toggled/active: After Effects' pressed tool — a grey well, the glyph in ink.
+   Not the accent: a blue glyph on a dark well read as a selected item, and a
+   row of them as a row of selected items. */
+.root[data-active] {
+  background: var(--color-tool-pressed);
+  color: var(--color-text-primary);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.root[data-active]:hover:not(:disabled) {
+  background: var(--color-tool-pressed);
+  color: var(--color-text-primary);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.root[data-variant="primary"] {
+  --ib-bg:        var(--color-primary);
+  --ib-bg-hover:  var(--color-primary-hover);
+  --ib-bg-active: var(--color-primary-active);
+  --ib-fg:        var(--color-primary-foreground);
+  border-color:   var(--color-black-a24);
+}
+
+.root[data-variant="primary"]:hover:not(:disabled) {
+  color: var(--color-primary-foreground);
+  filter: brightness(1.05);
+}
+
+.root[data-variant="danger"] {
+  --ib-bg-hover:  color-mix(in srgb, var(--color-danger) 12%, transparent);
+  --ib-fg:        var(--color-danger);
+}
+
+.root[data-variant="danger"]:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-danger) 20%, transparent);
+}
+
+/* Heights match Button's ladder exactly — see the note at the top. */
+.root[data-size="xs"] { width: 18px; height: var(--control-height-2xs); }
+.root[data-size="sm"] { width: 22px; height: var(--control-height-sm); }
+.root[data-size="md"] { width: 28px; height: var(--control-height-lg); }
+.root[data-size="lg"] { width: 34px; height: 34px; }
+.root[data-size="xl"] { width: 42px; height: 42px; }

@@ -1,0 +1,210 @@
+/*
+ * A menu is a flat list on a raised grey sheet with a hard dark edge — the
+ * desktop-application menu. Rows run edge to edge and the row under the
+ * pointer fills with the accent; there is no inset "card" row with rounded
+ * corners, which is the web-dropdown look this replaced (2026-10).
+ */
+.menu {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 220px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  padding: var(--space-1) 0;
+  /* One sheet on the dashboard and in the editor (themes/dark.css). */
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-structural);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  animation: menuIn var(--motion-duration-fast) var(--motion-ease-emphasized);
+}
+
+/* Override for menus that must show all items without scrolling */
+.noScroll {
+  max-height: none;
+  overflow-y: visible;
+}
+
+/* …except a SUBMENU that would be taller than the window. "No scrollbar" was
+   for the short submenus (Arrange, Label Color) that must not grow one; a
+   40-row Effect ▸ Stylize in a 690px window is not un-scrolled, it is
+   unreachable past the fold. The cap only bites when the list cannot fit. */
+.subMenuWrapper > .noScroll {
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+
+/* Context menus: room between rows, not a packed 280px scroller.
+   Compact toolbar dropdowns keep the default `.menu` metrics. */
+.spacious {
+  min-width: 220px;
+  padding: var(--space-1) 0;
+  gap: 0;
+}
+
+.spacious > .item {
+  height: var(--control-height-lg);
+  padding: 0 var(--space-5);
+  gap: var(--space-2);
+}
+
+.spacious > .separator {
+  margin: var(--space-1) 0;
+}
+
+@keyframes menuIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.subMenuWrapper,
+.contextWrapper {
+  position: absolute;
+  z-index: var(--z-index-dropdown);
+}
+
+/* Row metrics are set BY the icon, not independently of it.
+   Consistent with compact editor sizing (26px row / 12px font / 15px icon). */
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-height-row);
+  padding: 0 var(--space-5);
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  border-radius: 0;
+  text-align: left;
+  white-space: nowrap;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.item:hover:not(:disabled),
+.item:focus-visible {
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  outline: none;
+}
+
+.item:hover:not(:disabled) .itemIcon,
+.item:hover:not(:disabled) .itemChevron,
+.item:hover:not(:disabled) .itemShortcut {
+  color: var(--color-primary-foreground);
+  opacity: 1;
+}
+
+.item:disabled {
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+
+.subOpen {
+  background: var(--color-hover);
+}
+
+.danger {
+  color: var(--color-danger);
+}
+
+.danger:hover:not(:disabled) {
+  background: rgba(244, 63, 94, 0.15);
+}
+
+/* The spacer is the reason this is a token and not a number. `Icon` sets its
+   own width inline, so a wrong value here is invisible on rows that HAVE an
+   icon — it only shows up as rows that don't having their labels start a
+   couple of pixels to the left. */
+.itemIcon,
+.itemIconSpacer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-size-sm);
+  flex: none;
+  color: var(--color-text-secondary);
+}
+
+.itemIconSpacer {
+  color: transparent;
+}
+
+/* A ticked row is marked by its tick (`.itemIconActive`), not a tinted band. */
+.checked {
+  background: transparent;
+}
+
+.itemIconActive {
+  color: var(--color-primary) !important;
+  font-weight: 700;
+}
+
+.itemLabelActive {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+/* A ticked row under the pointer: the band is the accent, so the tick and
+   label take the band's foreground — in the accent they vanished into it and
+   the row read as an empty orange bar (2026-10-21). */
+.item:hover:not(:disabled) .itemLabelActive,
+.item:focus-visible .itemLabelActive,
+.item:hover:not(:disabled) .itemIconActive,
+.item:focus-visible .itemIconActive {
+  color: var(--color-primary-foreground) !important;
+}
+
+.itemLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--font-weight-regular);
+}
+
+.itemShortcut {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-micro);
+  font-family: var(--font-family-sans);
+  margin-left: var(--space-6);
+  opacity: 1;
+}
+
+.itemChevron {
+  color: var(--color-text-tertiary);
+  flex: none;
+}
+
+.separator {
+  height: 1px;
+  background: var(--color-divider);
+  margin: var(--space-1) 0;
+}
+
+/* A group heading: quiet, sentence case, aligned with the rows under it. */
+.label {
+  padding: var(--space-1) var(--space-5);
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-tertiary);
+}
+
+.disabled {
+  opacity: 0.4;
+}
+
+/* A non-command row (see MenuCustomRow). Same inset as `.item` so a slider
+   label lines up with the labels above it; no hover fill, because there is
+   nothing to activate. */
+.customRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-row);
+  padding: 0 var(--space-5);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-primary);
+}

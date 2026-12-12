@@ -1,0 +1,50 @@
+/*
+ * Status bar — the last band in the frame.
+ *
+ * Every value here used to be a raw hex that bypassed the theme: #161616
+ * background, a #242424 seam that matches no border token, and #555 text.
+ * That text measured 2.3:1 against its own background, well under the WCAG AA
+ * floor of 4.5:1, which is why the bar read as permanently disabled. The
+ * secondary text token clears AA at this size and still sits quietly below
+ * the panel content it summarises.
+ */
+.root {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  height: var(--bar-height-status);
+  padding: 0 var(--space-5);
+  background: var(--color-statusbar);
+  border-top: 1px solid var(--color-border-structural);
+  flex: none;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-sans);
+  user-select: none;
+  letter-spacing: var(--letter-spacing-wide);
+  /* ONE ROW, always. Nothing in here set `nowrap`, so at a 1175px window a
+     selection ("1 selected" + the info readout) or playback (the fps meter)
+     pushed the text onto a second line inside a bar that has a fixed height.
+     The bar is a query container so its contents can drop their low-priority
+     items by the BAR's width (see EditorStatusBar.module.css); whatever still
+     does not fit is clipped rather than wrapped. */
+  white-space: nowrap;
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: statusbar;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* The right group holds the things you act on (timecode, zoom, search), so it
+   is the last to be squeezed; the left group's readouts give way first. */
+.left   { flex: 0 100 auto; }
+.center { flex: 1 1 auto; justify-content: center; }
+.right  { flex: 0 1 auto; }

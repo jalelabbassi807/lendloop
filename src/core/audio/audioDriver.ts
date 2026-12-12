@@ -1,0 +1,588 @@
+/**
+ * Audio DRIVERS — "make this property follow the music", as a control instead
+ * of a formula.
+ *
+ * The pieces have been here for a while and never met. `audio` exists as an
+ * expression identifier, Convert Audio to Keyframes writes an amplitude track,
+ * `audioSpectrum` already owns an FFT. What did not exist is the sentence a
+ * person actually wants to say: *this scale, from this track's low end, snappy
+ * attack, slow release, between 100 and 160*. Today they write
+ * `value + audio * 200` and then discover the three things that formula cannot
+ * do, one at a time.
+ *
+ * ## Why most drivers cannot be an expression, and say so out loud
+ *
+ * The `audio` identifier is bound in `Providers.tsx` to
+ * `audioEngine.currentLevel()` — the LIVE playback meter, broadband, and with
+ * the frame time argument ignored. Three consequences follow, and they are the
+ * whole reason this module bakes:
+ *
+ *   • It has no band. `audio` cannot tell a kick from a hi-hat.
+ *   • It has no memory. Attack/release is a one-pole filter over the PREVIOUS
+ *     frame's output; an expression is a pure function of one frame and has
+ *     nowhere to keep that.
+ *   • It is not a function of time. Scrubbing to 4s reports whatever the
+ *     speakers are doing now, and an export — which never plays — reports 0.
+ *
+ * So {@link audioDriverExpression} returns a real expression for the narrow
+ * case that is honestly expressible (comp mix, full band, no attack/release,
+ * no smoothing, no normalisation) and `null` otherwise, and
+ * {@link applyAudioDriver} falls back to BAKED keyframes rather than writing a
+ * formula that would quietly mean something else. A driver that renders
+ * differently than it previews is the failure this module is shaped to avoid.
+ *
+ * ## Shape
+ *
+ * Pure first: {@link analyseAudioEnvelope} (samples → per-frame 0..1) and
+ * {@link mapEnvelope} (0..1 → the property's units) know nothing about the
+ * scene, so the panel can compute a preview strip with the same code that does
+ * the bake. The scene-touching half resolves the source, aligns it to comp
+ * time, and writes one undoable edit.
+ *
+ * The driver's parameters are remembered on the node as a `__audioDriver` map
+ * keyed by prop path (same hidden-prop convention as `__animators` on text
+ * layers), so the panel can show what a baked track came from and re-bake it
+ * after the audio, the work area or the numbers change. Without that, a baked
+ * track is indistinguishable from hand-drawn keyframes the moment the panel
+ * closes.
+ */
+
+import { fftInPlace } from '@motion/audio';
+import type { SceneNode } from '@core/types';
+import { previewEngineJob } from '@core/engine/engineJobs';
+import { t } from '@core/i18n';
+
+// ── Analysis ────────────────────────────────────────────────────────
+
+/** Analysis window, in samples. Power of two — the radix-2 FFT requires it. */
+export const DRIVER_FFT_SIZE = 1024;
+
+/** A named band, or an explicit Hz range. */
+export type AudioBand = 'full' | 'low' | 'mid' | 'high' | { lo: number; hi: number };
+
+/**
+ * Hz edges for the named bands.
+ *
+ * `full` starts at 20 rather than 0 because bin 0 is DC — a constant offset in
+ * the file, not a sound — and including it makes a slightly-offset recording
+ * read as permanently loud.
+ */
+export const BAND_RANGES: Readonly<Record<'full' | 'low' | 'mid' | 'high', { lo: number; hi: number }>> = {
+  full: { lo: 20, hi: 20000 },
+  low: { lo: 20, hi: 250 },
+  mid: { lo: 250, hi: 2000 },
+  high: { lo: 2000, hi: 16000 },
+};
+
+export const BAND_LABELS: Readonly<Record<'full' | 'low' | 'mid' | 'high', string>> = {
+  get full() { return t('core.audioDriver.bandFull', 'Full range'); },
+  get low() { return t('core.audioDriver.bandLow', 'Low (20–250 Hz)'); },
+  get mid() { return t('core.audioDriver.bandMid', 'Mid (250 Hz–2 kHz)'); },
+  get high() { return t('core.audioDriver.bandHigh', 'High (2–16 kHz)'); },
+};
+
+/** Resolve a band to Hz edges. */
+export function bandRange(band: AudioBand): { lo: number; hi: number } {
+  if (typeof band === 'string') return BAND_RANGES[band] ?? BAND_RANGES.full;
+  const lo = Math.max(0, Number.isFinite(band.lo) ? band.lo : 0);
+  const hi = Math.max(lo + 1, Number.isFinite(band.hi) ? band.hi : lo + 1);
+  return { lo, hi };
+}
+
+export interface EnvelopeOptions {
+  /** Which part of the spectrum drives the envelope. Default `'full'`. */
+  band?: AudioBand;
+  /** Rise time constant, ms. 0 = instant. Default 0. */
+  attackMs?: number;
+  /** Fall time constant, ms. 0 = instant. Default 0. */
+  releaseMs?: number;
+  /** Floor, 0..1 — detector values below it are read as silence. Default 0. */
+  gate?: number;
+  /** Rescale the finished envelope so its own peak is 1. Default true. */
+  normalize?: boolean;
+}
+
+function clamp01(v: number): number {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+/**
+ * One-pole coefficient for a time constant in ms at `fps`.
+ *
+ * `1 - exp(-1/(τ·fps))` — the standard discrete one-pole, so the number in the
+ * field means the same thing at 24 and at 60 fps. A zero (or negative) time
+ * constant returns 1: follow the detector exactly.
+ */
+function poleCoeff(ms: number, fps: number): number {
+  if (!Number.isFinite(ms) || ms <= 0 || fps <= 0) return 1;
+  const frames = (ms / 1000) * fps;
+  if (frames <= 0) return 1;
+  return 1 - Math.exp(-1 / frames);
+}
+
+/**
+ * Band magnitude of one analysis window, as an AMPLITUDE in 0..1-ish units.
+ *
+ * The FFT is unnormalised (see `fftInPlace`), and a Hann window has a coherent
+ * gain of 0.5, so a full-scale sine lands at `A·N/4`. Undoing that here is what
+ * makes the dB conversion below mean anything: without it the "0 dB" reference
+ * would depend on the window size, and changing `DRIVER_FFT_SIZE` would move
+ * every user's envelope.
+ */
+function windowBandAmplitude(
+  re: Float32Array,
+  im: Float32Array,
+  sampleRate: number,
+  lo: number,
+  hi: number,
+): number {
+  const n = re.length;
+  const bins = n / 2;
+  const nyquist = sampleRate / 2;
+  const f0 = Math.max(0, Math.min(nyquist, lo));
+  const f1 = Math.max(f0, Math.min(nyquist, hi));
+  // Bin 0 is DC and is never included — see BAND_RANGES.
+  const i0 = Math.max(1, Math.min(bins - 1, Math.floor((f0 / nyquist) * bins)));
+  const i1 = Math.max(i0 + 1, Math.min(bins, Math.ceil((f1 / nyquist) * bins)));
+
+  let power = 0;
+  for (let i = i0; i < i1; i++) {
+    const mag = Math.hypot(re[i] ?? 0, im[i] ?? 0);
+    const amp = (4 * mag) / n;
+    power += amp * amp;
+  }
+  return Math.sqrt(power);
+}
+
+/**
+ * Per-frame audio envelope in 0..1, one value per frame of `fps` across the
+ * whole of `samples`.
+ *
+ * PURE: samples in, numbers out. No scene, no engine, no DOM — which is what
+ * lets the inspector's preview strip and the bake share one implementation
+ * instead of drifting apart the way a "quick preview approximation" always
+ * eventually does.
+ *
+ * The detector is spectral (an FFT per frame over a Hann-windowed
+ * {@link DRIVER_FFT_SIZE} window) rather than time-domain RMS, because band
+ * selection is the point: RMS cannot tell a kick from a hi-hat, and "reuse the
+ * existing amplitude envelope and filter it afterwards" would need a real
+ * filter bank to do the same job less accurately.
+ *
+ * Order of operations, which is a choice and not an accident:
+ *   detector → gate → attack/release → normalise
+ * The gate is BEFORE the smoothing so a gated hit still decays through the
+ * release rather than cutting to zero, and the normalise is AFTER it so the
+ * peak being scaled to 1 is a peak the user can actually see in the preview.
+ */
+export function analyseAudioEnvelope(
+  samples: Float32Array,
+  sampleRate: number,
+  fps: number,
+  opts: EnvelopeOptions = {},
+): Float32Array {
+  if (fps <= 0 || sampleRate <= 0 || samples.length === 0) return new Float32Array(0);
+
+  const { lo, hi } = bandRange(opts.band ?? 'full');
+  const gate = clamp01(Number.isFinite(opts.gate ?? 0) ? (opts.gate ?? 0) : 0);
+  const normalize = opts.normalize !== false;
+
+  const n = DRIVER_FFT_SIZE;
+  const samplesPerFrame = Math.max(1, sampleRate / fps);
+  const frames = Math.max(1, Math.ceil(samples.length / samplesPerFrame));
+
+  // Hann coefficients are the same for every window; computing them once turns
+  // a per-frame trig loop into a per-frame multiply. At 5000 frames that is
+  // five million cosines the bake does not do.
+  const hann = new Float32Array(n);
+  for (let i = 0; i < n; i++) hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (n - 1)));
+
+  const re = new Float32Array(n);
+  const im = new Float32Array(n);
+  const out = new Float32Array(frames);
+
+  const aA = poleCoeff(opts.attackMs ?? 0, fps);
+  const aR = poleCoeff(opts.releaseMs ?? 0, fps);
+  let y = 0;
+
+  for (let f = 0; f < frames; f++) {
+    const start = Math.floor(f * samplesPerFrame);
+    const take = Math.max(0, Math.min(n, samples.length - start));
+    for (let i = 0; i < take; i++) re[i] = (samples[start + i] ?? 0) * (hann[i] ?? 0);
+    // Zero the tail rather than allocating a fresh pair of arrays per frame.
+    for (let i = take; i < n; i++) re[i] = 0;
+    im.fill(0);
+    fftInPlace(re, im);
+
+    const amp = windowBandAmplitude(re, im, sampleRate, lo, hi);
+    // −60 dB floor → 0, 0 dB → 1. The same compression `spectrumBands` uses,
+    // and for the same reason: music spans orders of magnitude, so a linear
+    // detector gives one spike and a flat line.
+    const db = 20 * Math.log10(amp + 1e-6);
+    let x = clamp01((db + 60) / 60);
+    if (gate > 0 && x < gate) x = 0;
+
+    y = y + (x - y) * (x > y ? aA : aR);
+    out[f] = clamp01(y);
+  }
+
+  if (normalize) {
+    let peak = 0;
+    for (let i = 0; i < out.length; i++) {
+      const v = out[i] ?? 0;
+      if (v > peak) peak = v;
+    }
+    if (peak > 0) for (let i = 0; i < out.length; i++) out[i] = clamp01((out[i] ?? 0) / peak);
+  }
+  return out;
+}
+
+// ── Mapping ─────────────────────────────────────────────────────────
+
+export type EnvelopeCurve = 'linear' | 'easeIn' | 'easeOut' | 'sCurve' | 'invert';
+
+export const CURVES: readonly EnvelopeCurve[] = ['linear', 'easeIn', 'easeOut', 'sCurve', 'invert'];
+
+export const CURVE_LABELS: Readonly<Record<EnvelopeCurve, string>> = {
+  get linear() { return t('core.audioDriver.curveLinear', 'Linear'); },
+  get easeIn() { return t('core.audioDriver.curveEaseIn', 'Ease in (soft quiet)'); },
+  get easeOut() { return t('core.audioDriver.curveEaseOut', 'Ease out (punchy)'); },
+  get sCurve() { return t('core.audioDriver.curveSCurve', 'S-curve'); },
+  get invert() { return t('core.audioDriver.curveInvert', 'Invert'); },
+};
+
+/** Shape a 0..1 envelope value. Every curve maps 0..1 → 0..1. */
+export function applyCurve(t: number, curve: EnvelopeCurve): number {
+  const u = clamp01(t);
+  switch (curve) {
+    case 'easeIn': return u * u;
+    case 'easeOut': return 1 - (1 - u) * (1 - u);
+    case 'sCurve': return u * u * (3 - 2 * u);
+    case 'invert': return 1 - u;
+    default: return u;
+  }
+}
+
+export interface MapOptions {
+  min: number;
+  max: number;
+  curve?: EnvelopeCurve;
+  /** Centred box smooth over this many FRAMES (1 = off). */
+  smoothFrames?: number;
+}
+
+/**
+ * Envelope → the property's own units.
+ *
+ * The output is guaranteed to lie between `min` and `max` inclusive (in either
+ * order — `min > max` is a legitimate way to spell "louder means smaller", and
+ * inverting the range is not the same gesture as the `invert` curve, which
+ * inverts the SHAPE before the range is applied).
+ */
+export function mapEnvelope(env: Float32Array | readonly number[], opts: MapOptions): Float32Array {
+  const src = env instanceof Float32Array ? env : Float32Array.from(env);
+  const out = new Float32Array(src.length);
+  if (src.length === 0) return out;
+
+  const curve = opts.curve ?? 'linear';
+  const min = Number.isFinite(opts.min) ? opts.min : 0;
+  const max = Number.isFinite(opts.max) ? opts.max : 1;
+  const lo = Math.min(min, max);
+  const hi = Math.max(min, max);
+
+  // Running-sum box smooth — O(n) rather than O(n·w), which matters at the
+  // thousands of frames a three-minute track produces.
+  const w = Math.max(1, Math.floor(opts.smoothFrames ?? 1));
+  let smoothed = src;
+  if (w > 1) {
+    const half = Math.floor(w / 2);
+    smoothed = new Float32Array(src.length);
+    let sum = 0;
+    let a = 0;
+    let b = -1;
+    for (let i = 0; i < src.length; i++) {
+      const wantLo = Math.max(0, i - half);
+      const wantHi = Math.min(src.length - 1, i + half);
+      while (b < wantHi) sum += src[++b] ?? 0;
+      while (a < wantLo) sum -= src[a++] ?? 0;
+      smoothed[i] = sum / (b - a + 1);
+    }
+  }
+
+  for (let i = 0; i < smoothed.length; i++) {
+    const v = min + (max - min) * applyCurve(smoothed[i] ?? 0, curve);
+    out[i] = v < lo ? lo : v > hi ? hi : v;
+  }
+  return out;
+}
+
+// ── The driver record ───────────────────────────────────────────────
+
+/** The comp's whole mixdown, as a source. */
+export const MIX_SOURCE = 'mix';
+
+export interface AudioDriver {
+  /** Animation prop path this drives (`scale`, `opacity`, `effect.fx_1.radius`…). */
+  prop: string;
+  /** An audio layer's node id, or {@link MIX_SOURCE} for the comp mixdown. */
+  sourceLayerId: string;
+  band: AudioBand;
+  attackMs: number;
+  releaseMs: number;
+  gate: number;
+  min: number;
+  max: number;
+  curve: EnvelopeCurve;
+  smoothFrames: number;
+  normalize: boolean;
+  /**
+   * What the user ASKED for. `'expression'` is honoured only when
+   * {@link audioDriverExpression} can express the parameters; otherwise the
+   * apply bakes and reports which it did.
+   */
+  mode: 'expression' | 'baked';
+}
+
+export function defaultAudioDriver(prop: string): AudioDriver {
+  return {
+    prop,
+    sourceLayerId: MIX_SOURCE,
+    band: 'full',
+    attackMs: 10,
+    releaseMs: 120,
+    gate: 0,
+    min: 0,
+    max: 100,
+    curve: 'linear',
+    smoothFrames: 1,
+    normalize: true,
+    mode: 'baked',
+  };
+}
+
+/** Hidden prop holding `{ [prop]: AudioDriver }` on the node's Transform. */
+export const AUDIO_DRIVER_PROP = '__audioDriver';
+
+/**
+ * Where the map lives: the layer's Transform component, which every node has.
+ * (A `__`-prefixed prop, so the generic NodeInspector's property list skips it
+ * — the same convention `__animators` uses on text layers.)
+ */
+function driverHost(node: SceneNode): SceneNode['components'][number] | undefined {
+  return node.components.find((c) => c.type === 'Transform') ?? node.components[0];
+}
+
+function normalizeDriver(raw: unknown, fallbackProp: string): AudioDriver | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const d = raw as Partial<AudioDriver>;
+  const base = defaultAudioDriver(typeof d.prop === 'string' ? d.prop : fallbackProp);
+  const band: AudioBand =
+    d.band === 'low' || d.band === 'mid' || d.band === 'high' || d.band === 'full'
+      ? d.band
+      : d.band && typeof d.band === 'object' && typeof d.band.lo === 'number' && typeof d.band.hi === 'number'
+        ? { lo: d.band.lo, hi: d.band.hi }
+        : base.band;
+  const num = (v: unknown, fb: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fb);
+  return {
+    prop: base.prop,
+    sourceLayerId: typeof d.sourceLayerId === 'string' ? d.sourceLayerId : base.sourceLayerId,
+    band,
+    attackMs: num(d.attackMs, base.attackMs),
+    releaseMs: num(d.releaseMs, base.releaseMs),
+    gate: clamp01(num(d.gate, base.gate)),
+    min: num(d.min, base.min),
+    max: num(d.max, base.max),
+    curve: CURVES.includes(d.curve as EnvelopeCurve) ? (d.curve as EnvelopeCurve) : base.curve,
+    smoothFrames: Math.max(1, Math.floor(num(d.smoothFrames, base.smoothFrames))),
+    normalize: d.normalize !== false,
+    mode: d.mode === 'expression' ? 'expression' : 'baked',
+  };
+}
+
+/** Every driver remembered on a node, keyed by prop path. */
+export function readAudioDrivers(node: SceneNode): Record<string, AudioDriver> {
+  const raw = driverHost(node)?.props[AUDIO_DRIVER_PROP];
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<string, AudioDriver> = {};
+  for (const [prop, value] of Object.entries(raw as Record<string, unknown>)) {
+    const d = normalizeDriver(value, prop);
+    if (d) out[prop] = { ...d, prop };
+  }
+  return out;
+}
+
+/** The driver on one property, or null. */
+export function readAudioDriver(node: SceneNode, prop: string): AudioDriver | null {
+  return readAudioDrivers(node)[prop] ?? null;
+}
+
+// ── Expression mode ─────────────────────────────────────────────────
+
+/** Format a number for embedding in expression source (negatives parenthesised). */
+function num(v: number): string {
+  const s = String(Math.round(v * 1e6) / 1e6);
+  return v < 0 ? `(${s})` : s;
+}
+
+/**
+ * Why a driver cannot be an expression, in one sentence, or null when it can.
+ *
+ * Returned rather than thrown so the panel can SHOW the reason next to the
+ * mode switch. "It silently baked instead" is the version of this feature that
+ * generates support questions.
+ */
+export function expressionBlocker(d: AudioDriver): string | null {
+  if (d.sourceLayerId !== MIX_SOURCE) {
+    return t('core.audioDriver.blockerLayer', 'the `audio` identifier reads the whole comp’s live level, so it cannot follow one layer');
+  }
+  if (d.band !== 'full') return t('core.audioDriver.blockerBand', '`audio` is broadband — a band needs the baked FFT');
+  if (d.attackMs > 0 || d.releaseMs > 0) {
+    return t('core.audioDriver.blockerAttack', 'attack/release remembers the previous frame, which an expression cannot');
+  }
+  if (d.smoothFrames > 1) return t('core.audioDriver.blockerSmooth', 'smoothing reads neighbouring frames, which an expression cannot');
+  if (d.normalize) return t('core.audioDriver.blockerNormalize', 'normalising needs the clip’s peak, which is only known after analysis');
+  return null;
+}
+
+/** True when {@link audioDriverExpression} can express this driver exactly. */
+export function canExpressDriver(d: AudioDriver): boolean {
+  return expressionBlocker(d) === null;
+}
+
+/**
+ * The driver as expression source, or null when it cannot be expressed.
+ *
+ * Only the gate, the curve and the output range survive the translation — see
+ * {@link expressionBlocker} for the rest and the module header for why.
+ */
+export function audioDriverExpression(d: AudioDriver): string | null {
+  if (!canExpressDriver(d)) return null;
+  const g = d.gate > 0
+    ? `clamp((audio - ${num(d.gate)}) / ${num(1 - d.gate)}, 0, 1)`
+    : 'clamp(audio, 0, 1)';
+  let shaped: string;
+  switch (d.curve) {
+    case 'easeIn': shaped = `Math.pow(${g}, 2)`; break;
+    case 'easeOut': shaped = `1 - Math.pow(1 - ${g}, 2)`; break;
+    case 'sCurve': shaped = `Math.pow(${g}, 2) * (3 - 2 * ${g})`; break;
+    case 'invert': shaped = `1 - ${g}`; break;
+    default: shaped = g;
+  }
+  return `${num(d.min)} + ${num(d.max - d.min)} * (${shaped})`;
+}
+
+// ── Resolving the source ────────────────────────────────────────────
+
+/** The minimal AudioBuffer surface this module reads (so tests need no DOM). */
+export interface DriverBuffer {
+  sampleRate: number;
+  length: number;
+  duration: number;
+  numberOfChannels: number;
+  getChannelData(channel: number): Float32Array;
+}
+
+/** Average the channels down to one — the detector is mono by nature. */
+export function mixToMono(buffer: DriverBuffer): Float32Array {
+  const n = buffer.length;
+  const chans = Math.max(1, buffer.numberOfChannels);
+  const out = new Float32Array(n);
+  for (let c = 0; c < chans; c++) {
+    const data = buffer.getChannelData(Math.min(c, chans - 1));
+    for (let i = 0; i < n; i++) out[i] = (out[i] ?? 0) + (data[i] ?? 0);
+  }
+  if (chans > 1) for (let i = 0; i < n; i++) out[i] = (out[i] ?? 0) / chans;
+  return out;
+}
+
+/**
+ * A source layer's samples laid out on COMPOSITION time over `[start, end)`.
+ *
+ * The envelope is indexed by comp frame, and the buffer is indexed by file
+ * position; a layer that starts at 4s and is trimmed 10s into the file relates
+ * the two, and nothing else does. Baking straight from the buffer — the
+ * obvious version — pins the whole envelope to comp time 0, which looks right
+ * for the one project where the audio starts at the top and is wrong for
+ * every other one.
+ *
+ * Gaps (before the bar, after it, between split clips) are silence, which is
+ * the truthful answer: nothing is playing there.
+ */
+export function alignSamplesToRange(
+  channel: Float32Array,
+  sampleRate: number,
+  timings: ReadonlyArray<{ startSec: number; inSec: number; outSec: number }>,
+  startSec: number,
+  endSec: number,
+): Float32Array {
+  const length = Math.max(0, Math.ceil((endSec - startSec) * sampleRate));
+  const out = new Float32Array(length);
+  if (length === 0) return out;
+  const spans = timings.length > 0
+    ? timings
+    : [{ startSec: 0, inSec: 0, outSec: channel.length / sampleRate }];
+
+  for (const t of spans) {
+    const barLen = Math.max(0, t.outSec - t.inSec);
+    if (barLen <= 0) continue;
+    const from = Math.max(startSec, t.startSec);
+    const to = Math.min(endSec, t.startSec + barLen);
+    if (to <= from) continue;
+    const first = Math.floor((from - startSec) * sampleRate);
+    const count = Math.ceil((to - from) * sampleRate);
+    const srcBase = (t.inSec + (from - t.startSec)) * sampleRate;
+    for (let i = 0; i < count; i++) {
+      const di = first + i;
+      if (di < 0 || di >= length) continue;
+      const si = Math.round(srcBase + i);
+      if (si < 0 || si >= channel.length) continue;
+      out[di] = channel[si] ?? 0;
+    }
+  }
+  return out;
+}
+
+export interface DriverEnvelope {
+  /** Detector output, 0..1 per frame. What the preview strip draws. */
+  raw: readonly number[];
+  /** `raw` through the curve and range — the values a bake writes. */
+  mapped: readonly number[];
+  start: number;
+  end: number;
+  fps: number;
+}
+
+export interface ApplyDriverResult {
+  /** What actually happened — not necessarily `driver.mode`. */
+  mode: 'expression' | 'baked';
+  /** Keyframes written (0 in expression mode). */
+  keyframes: number;
+  /** Why expression mode was refused, when it was asked for and declined. */
+  fellBackBecause?: string;
+  /** Set when nothing could be done: no decoded audio in the range. */
+  error?: string;
+}
+
+/**
+ * A driver's envelope from the ENGINE (the audioAnalysis job's `driver` mode:
+ * the source layer's decode, or the composition `comp`'s offline mix, over the
+ * work area at its rate). The panel's preview strip and the bake both come
+ * from here, so what is drawn is what is baked. Null when the engine could not
+ * analyse it (no sound in range, no engine).
+ */
+export async function computeDriverEnvelope(d: AudioDriver, comp: string): Promise<DriverEnvelope | null> {
+  const out = await previewEngineJob<{ driver?: DriverEnvelope }>({
+    kind: 'audioAnalysis',
+    value: {
+      layer: d.sourceLayerId === MIX_SOURCE ? '' : d.sourceLayerId,
+      beats: false,
+      amplitudeKeyframes: false,
+      silence: false,
+      removeSilence: false,
+      beatMarkers: false,
+      driver: JSON.stringify(d),
+      driverComp: comp,
+    },
+  });
+  return out && out.status === 'done' ? out.result?.driver ?? null : null;
+}

@@ -1,0 +1,268 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.headerCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0 8px 0;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  border-bottom: 1px solid var(--color-border-subtle);
+  min-width: 0;
+}
+
+.headerTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* A card's name: the panel `subgroup` role (typography.css). */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-subgroup);
+  color: var(--color-text-primary);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge {
+  padding: 1px 5px;
+  /* A count beside a name: the panel `label` role, tinted. */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  line-height: 1.2;
+  border-radius: 4px;
+  background: rgba(43, 126, 255, 0.15);
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  border-bottom: 1px solid var(--color-border-subtle);
+  min-width: 0;
+}
+
+.card:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-subgroup);
+  color: var(--color-text-primary);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A hint under a card: the panel `help` role. */
+.subText {
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.paramRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  height: 24px;
+}
+
+.paramLabel {
+  /* A property's name: the panel `label` role. */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+
+.actionsGroup {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.presetGroup {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+
+.presetButton {
+  flex: 1;
+  height: 24px;
+  padding: 2px 8px;
+  /* A bordered verb: the panel `button` role. */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-button);
+  line-height: 1;
+  border-radius: 4px;
+  background: var(--color-surface-2);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: all 0.15s ease;
+}
+
+.presetButton:hover {
+  background: var(--color-surface-3);
+  color: var(--color-text-primary);
+  border-color: var(--color-border-strong);
+}
+
+.presetButtonActive {
+  background: rgba(43, 126, 255, 0.18);
+  color: var(--color-info);
+  border-color: rgba(43, 126, 255, 0.4);
+}
+
+.tipCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(43, 126, 255, 0.08);
+  border: 1px solid rgba(43, 126, 255, 0.2);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  line-height: var(--panel-line-height-help);
+  color: var(--color-text-secondary);
+}
+
+.tipCard strong {
+  color: var(--color-text-primary);
+}
+
+.anchorToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 2px 7px;
+  height: 22px;
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-button);
+  line-height: 1;
+  vertical-align: middle;
+  border-radius: 4px;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.anchorToggle:hover {
+  background: var(--color-surface-3);
+  color: var(--color-text-primary);
+}
+
+.anchorToggleActive {
+  background: rgba(234, 179, 8, 0.15);
+  border-color: rgba(234, 179, 8, 0.4);
+  color: var(--color-warning);
+}
+
+.warningBox {
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  color: var(--color-text-tertiary);
+  line-height: var(--panel-line-height-help);
+  padding: 6px 8px;
+  background: var(--color-surface-2);
+  border-radius: 4px;
+  border-left: 2px solid rgba(234, 179, 8, 0.5);
+  margin: 2px 0 6px 0;
+  display: block;
+}
+
+/* The rig's selects (was an inline style object shared by five of them): the
+   value a select shows is in the panel `value` role's size and weight. */
+.select {
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--color-surface-0);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-field-border);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-value);
+}
+
+/* A bone's name in the hierarchy list. */
+.boneName {
+  flex: 1;
+  line-height: 1;
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-label);
+}
+
+/* The selected bone's editable name: a value until focused, then a field. */
+.nameInput {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text-primary);
+  border: 1px solid transparent;
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-value);
+}
+
+.nameInput:focus {
+  outline: none;
+  border-color: var(--color-field-border);
+}

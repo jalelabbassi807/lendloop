@@ -1,0 +1,149 @@
+/**
+ * Typography scale. Use these tokens; never hardcode font-size/font-weight
+ * literals in components.
+ */
+
+:root {
+  /* IBM Plex — engineered, technical character built for tooling; distinct
+     from the Inter default. Plex Mono carries all numerics (timecodes, values). */
+  --font-family-sans:
+    "IBM Plex Sans", "Segoe UI", -apple-system, BlinkMacSystemFont,
+    system-ui, "Helvetica Neue", Arial, sans-serif;
+  --font-family-display:
+    "IBM Plex Sans", "Segoe UI", -apple-system, system-ui, sans-serif;
+  --font-family-mono:
+    "IBM Plex Mono", "SF Mono", "Cascadia Code", Consolas, monospace;
+
+  /* Spec scale: Display 36 · Heading 24 · Section 20 · Body 14 ·
+     Label 13 · Caption 12 · Tiny 11 · Micro 10 */
+
+  /* Micro is the FLOOR. Nothing in the product renders below 10px.
+     It exists for one job only: uppercase, letter-spaced chrome labels and
+     badges (WebGPU, RGB, fx, the switch-column glyphs) where the caps height
+     and tracking carry legibility that lowercase at this size would not. Never
+     use it for sentence-case text, values, or anything the user has to read
+     rather than recognise. Body copy starts at --font-size-xs. */
+  --font-size-micro: 10px; /* Micro — uppercase chrome labels only */
+  --font-size-xs:   11px;  /* Tiny */
+  --font-size-sm:   12px;  /* Caption */
+  --font-size-md:   13px;  /* Label */
+  --font-size-lg:   14px;  /* Body */
+  --font-size-xl:   16px;
+  --font-size-2xl:  20px;  /* Section */
+  --font-size-3xl:  24px;  /* Heading */
+  --font-size-4xl:  32px;
+  --font-size-5xl:  36px;  /* Display */
+
+  /* Semantic aliases (spec role names) */
+  --font-size-display: 36px;
+  --font-size-heading: 24px;
+  --font-size-section: 20px;
+  --font-size-body:    14px;
+  --font-size-label:   13px;
+  --font-size-caption: 12px;
+  --font-size-tiny:    11px;
+
+  --font-weight-regular:  400;
+  --font-weight-medium:   500;
+  --font-weight-semibold: 600;
+  --font-weight-bold:     700;
+
+  --line-height-tight:  1.2;
+  --line-height-normal: 1.45;
+  --line-height-loose:  1.6;
+
+  /* Line height PAIRED per font size, in px, so a row built from mixed sizes
+     still lands on the 4px grid. Each is the size × a ratio that tightens as
+     the size grows (1.45 at caption sizes, 1.2 at display), rounded to an even
+     pixel. Use `--line-height-{size}` with `--font-size-{size}`. */
+  --line-height-micro: 14px;
+  --line-height-xs:    16px;
+  --line-height-sm:    16px;
+  --line-height-md:    18px;
+  --line-height-lg:    20px;
+  --line-height-xl:    22px;
+  --line-height-2xl:   26px;
+  --line-height-3xl:   30px;
+  --line-height-4xl:   38px;
+  --line-height-5xl:   42px;
+
+  --letter-spacing-tight:  -0.02em;
+  --letter-spacing-normal:  -0.011em;
+  --letter-spacing-wide:    0.02em;
+  --letter-spacing-uppercase: 0.06em;
+
+  /* ── Panel type roles (2026-10) ──────────────────────────────────────
+     Every docked panel (Properties, Effects & Presets, Info, Audio, Preview,
+     Align, Character, Effect Controls, Project …) draws its text with these
+     roles and nothing else, so a title, a group, a label, a value and a button
+     can never be mistaken for one another:
+
+       tab       the panel's ONLY title — its tab. Never repeated inside.
+       group     a twirl row that opens and closes (an accordion section, a
+                 twirl-down). Never holds a checkbox or a button.
+       subgroup  a twirl row nested inside a group.
+       label     a property's name, a field's caption.
+       value     a property's value (scrubbable / editable) — numerals in mono.
+       button    a bordered verb.
+       help      a hint or an empty-state line. Never a paragraph in a list.
+
+     All one family and one size (Caption, 12px) except help (Tiny, 11px):
+     hierarchy comes from weight and colour, never from a size jump inside a
+     narrow column. Colours are in colors.css (`--color-text-*`). */
+  --panel-font-family: var(--font-family-sans);
+  --panel-font-family-value: var(--font-family-mono);
+  --panel-font-size: var(--font-size-sm);
+  --panel-line-height: var(--line-height-sm);
+  --panel-font-size-help: var(--font-size-xs);
+  --panel-line-height-help: var(--line-height-xs);
+
+  --panel-weight-tab: var(--font-weight-regular);
+  --panel-weight-tab-active: var(--font-weight-medium);
+  --panel-weight-group: var(--font-weight-semibold);
+  --panel-weight-subgroup: var(--font-weight-medium);
+  --panel-weight-label: var(--font-weight-regular);
+  --panel-weight-value: var(--font-weight-medium);
+  --panel-weight-button: var(--font-weight-medium);
+  --panel-weight-help: var(--font-weight-regular);
+}
+
+/* Simplified Chinese UI (set by core/i18n/localeRuntime via <html lang>).
+   IBM Plex has no Han glyphs, and a browser left to fall back on its own may
+   pick a JAPANESE face for them — Han is shared, the glyph shapes are not.
+   Latin stays in Plex; Han falls through to the platform's SC font. */
+:root:lang(zh-CN),
+:root:lang(zh-Hans) {
+  --font-family-sans:
+    "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Noto Sans SC", "Source Han Sans SC", "Segoe UI", -apple-system,
+    system-ui, sans-serif;
+  --font-family-display:
+    "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Noto Sans SC", "Source Han Sans SC", system-ui, sans-serif;
+}
+
+/* Japanese UI: the same reason as Chinese above, the other way round. A browser
+   left to itself can pick a Chinese face for shared Han, and kana in Plex's
+   fallback would not match it. Latin stays in Plex. */
+:root:lang(ja) {
+  --font-family-sans:
+    "IBM Plex Sans", "Hiragino Sans", "Yu Gothic UI", "Meiryo",
+    "Noto Sans CJK JP", "Noto Sans JP", "Source Han Sans JP", "Segoe UI",
+    -apple-system, system-ui, sans-serif;
+  --font-family-display:
+    "IBM Plex Sans", "Hiragino Sans", "Yu Gothic UI", "Meiryo",
+    "Noto Sans CJK JP", "Noto Sans JP", "Source Han Sans JP", system-ui,
+    sans-serif;
+}
+
+/* Korean UI: IBM Plex has no Hangul either. Latin stays in Plex. */
+:root:lang(ko) {
+  --font-family-sans:
+    "IBM Plex Sans", "Apple SD Gothic Neo", "Malgun Gothic",
+    "Noto Sans CJK KR", "Noto Sans KR", "Source Han Sans KR", "Segoe UI",
+    -apple-system, system-ui, sans-serif;
+  --font-family-display:
+    "IBM Plex Sans", "Apple SD Gothic Neo", "Malgun Gothic",
+    "Noto Sans CJK KR", "Noto Sans KR", "Source Han Sans KR", system-ui,
+    sans-serif;
+}

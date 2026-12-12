@@ -1,0 +1,330 @@
+/* Start screen — the local edition's "which project" surface.
+   Sits over the editor rather than beside it: the engine is already booted
+   behind this, so opening a recent is a load, not a navigation. */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-surface-0);
+  overflow: auto;
+}
+
+.panel {
+  width: min(620px, calc(100% - 48px));
+  margin: 48px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.title {
+  font-size: var(--font-size-2xl);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.subtitle {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.sectionLabel {
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+/* Card grid — the index made cards possible (facts + thumbnails), and cards
+   need width, so the grid replaces the flat list once there is anything to
+   show. Single column collapses gracefully on a narrow window. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--color-surface-1);
+}
+
+.card:hover { background: var(--color-surface-2); }
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+}
+
+.cardBody:disabled { cursor: default; }
+
+.cardBody:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 4px;
+  margin-bottom: 6px;
+  background: var(--color-surface-0);
+}
+
+.facts {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The card's two quiet verbs, pin and remove, in one row under the body. */
+.cardTools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.cardPinned {
+  border-color: var(--color-primary);
+}
+
+.pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.pin:hover { color: var(--color-text-primary); }
+
+.pinOn {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+/* Templates: a strip of small tiles above the recents, one per shipped
+   template. Tiles, not a grid, because six is the whole set. */
+.templates {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding-bottom: var(--space-1);
+}
+
+.template {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 120px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.template:hover { background: var(--color-surface-2); }
+
+.template:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.templateArt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+  color: var(--color-text-tertiary);
+}
+
+.templateName {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.templateMeta {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+}
+
+/* The Recent label with search and sort on its right. */
+.recentHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.recentTools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.emptyWrap {
+  grid-column: 1 / -1;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--color-surface-1);
+  border: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+
+.row:last-child { border-bottom: 0; }
+
+.row:hover:not(:disabled) { background: var(--color-surface-2); }
+
+.row:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.row:disabled { cursor: default; }
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.name {
+  font-size: var(--font-size-md);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.path {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+  /* A long path is more useful from its TAIL — the folder tells you which
+     project this is, the drive root never does. */
+  direction: rtl;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.missing { color: var(--color-danger); }
+
+.remove {
+  flex: none;
+  padding: 2px 8px;
+  font-size: var(--font-size-micro);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.remove:hover { color: var(--color-text-primary); }
+
+.empty {
+  padding: 14px 12px;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+  background: var(--color-surface-1);
+}
+
+.dismiss {
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.dismiss:hover { color: var(--color-text-secondary); }
+
+/* The two text actions under the grid. A row, so "Take the tour" reads as a
+   peer of "Continue without a project" rather than as another list item —
+   both are ways of entering the editor without opening a file. */
+.footerRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}

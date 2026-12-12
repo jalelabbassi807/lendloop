@@ -1,0 +1,140 @@
+.root {
+  display: flex;
+  flex-direction: column;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+.disabled {
+  opacity: 0.5;
+}
+
+/* AE's section band: one step lighter than the panel, a hairline under it.
+   The same band the Effect Controls headers use, so the two panels read as
+   one property list. */
+.headerRow {
+  display: flex;
+  align-items: center;
+  position: relative;
+  width: 100%;
+  background: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+  box-shadow: inset 0 -1px 0 var(--color-divider);
+}
+
+.headerRow:hover {
+  background: color-mix(in srgb, var(--color-text-primary) 7%, transparent);
+}
+
+.header {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+}
+
+/* A section's presets / add controls. Always shown: hidden until hover, the
+   Effects section's "+" could not be found at all (owner 2026-10-14). */
+.actions {
+  display: flex;
+  align-items: center;
+  padding-right: var(--space-2);
+  flex-shrink: 0;
+  z-index: 1;
+}
+
+.headerRow:has(.actions) .trigger {
+  padding-right: var(--space-2);
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  /* A section header band inside a panel — same height as the panel headers
+     above it, so section rows and panel chrome share one horizontal rhythm. */
+  height: var(--bar-height-panel);
+  padding: 0 var(--space-3);
+  background: transparent;
+  border: none;
+  color: var(--color-text-primary);
+  font: inherit;
+  /* The panel `group` role (typography.css): sentence case at the row size,
+     semibold, primary. A section header has to read as a heading at a glance —
+     at medium weight in the label colour it was indistinguishable from the
+     property labels under it (2026-10 review). Still never UPPERCASE: a column
+     of capitals reads as a wall of labels shouting over the values. */
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-group);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-standard),
+    color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.trigger:hover:not(:disabled) {
+  color: var(--color-text-primary);
+}
+
+.trigger[aria-expanded='true'] {
+  color: var(--color-text-primary);
+}
+
+.trigger:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus-ring);
+}
+
+.chevron {
+  color: var(--color-text-tertiary);
+  flex: none;
+  transition: transform var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.icon {
+  color: var(--color-text-tertiary);
+  flex: none;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  color: var(--color-text-tertiary);
+  font-size: var(--panel-font-size-help);
+  font-weight: var(--panel-weight-help);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.panel {
+  /* AE's ruled list: property rows sit edge to edge with a hairline each
+     (PropertyRow's `--prop-row-rule`), so the body adds no gap between them,
+     only a small inset and some air before the next section's band. */
+  padding: 0 var(--space-1) var(--space-3) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: transparent;
+}
+
+.panel[hidden] {
+  display: none;
+}

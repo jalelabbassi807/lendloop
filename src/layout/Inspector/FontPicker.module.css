@@ -1,0 +1,212 @@
+/* FontPicker — searchable font-family dropdown (text inspector).
+   Trigger mirrors the shared inspector .select control so the row height
+   matches the neighboring selects. All colors via tokens. */
+
+/* The same well as every field in the Character panel: row height, the dark
+   surface, a hairline, the family in the text face, a dim chevron. */
+.trigger {
+  width: 100%;
+  height: var(--control-height-row);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  font-weight: var(--panel-weight-value);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  box-sizing: border-box;
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+}
+
+.trigger:hover {
+  border-color: var(--color-border-strong);
+}
+
+.trigger:focus-visible {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-focus-ring);
+}
+
+.triggerLabel {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: var(--color-text-tertiary);
+}
+
+.panel {
+  width: 248px;
+  display: flex;
+  flex-direction: column;
+}
+
+.searchWrap {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* Variable-font filter (AE 26.3). A chip, not a checkbox row: it sits in the
+   search bar because it narrows the same list the search does. */
+.filterChip {
+  flex: none;
+  font-size: var(--font-size-xs);
+  font-family: var(--font-family-mono);
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.filterChip:hover:not(:disabled) { color: var(--color-text-primary); }
+.filterChip:disabled { opacity: 0.5; cursor: default; }
+.filterChipOn {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+
+.variableBadge {
+  flex: none;
+  font-size: var(--font-size-micro);
+  font-family: var(--font-family-mono);
+  letter-spacing: 0.06em;
+  padding: 1px 4px;
+  border-radius: 2px;
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.listWrap {
+  overflow: hidden;
+  padding: var(--space-1) 0;
+}
+
+.item {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  background: none;
+  border: none;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  padding: 0 var(--space-3);
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+}
+
+.itemActive {
+  background: var(--color-surface-2);
+}
+
+.itemSelected {
+  color: var(--color-accent);
+}
+
+.itemLabel {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.check {
+  flex-shrink: 0;
+}
+
+.status {
+  padding: var(--space-3);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  text-align: center;
+}
+
+/* Favourite star — a real button inside the row, so it is reachable and
+   announced; hidden until the row is hovered or active unless it is ON. */
+.star {
+  flex: none;
+  background: none;
+  border: none;
+  padding: 0 2px;
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  line-height: 1;
+  color: var(--color-text-muted);
+  opacity: 0;
+}
+.item:hover .star,
+.itemActive .star,
+.star:focus-visible,
+.starOn {
+  opacity: 1;
+}
+.star:hover { color: var(--color-text-primary); }
+.starOn { color: var(--color-accent); }
+
+/* Section labels: Recent / All fonts / the style strip's family. */
+.sectionLabel {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--font-size-micro);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recentList {
+  padding-top: var(--space-1);
+}
+.recentRow {
+  height: 26px;
+}
+
+/* Real per-family styles (Local Font Access faces). */
+.faces {
+  border-top: 1px solid var(--color-border-subtle);
+  padding-bottom: var(--space-2);
+}
+.faceList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  max-height: 96px;
+  overflow-y: auto;
+}
+.face {
+  font-size: var(--font-size-xs);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.face:hover { color: var(--color-text-primary); background: var(--color-surface-2); }

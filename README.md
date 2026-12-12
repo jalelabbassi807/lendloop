@@ -1,172 +1,363 @@
-# LendLoop
+<img width="1920" height="1030" alt="Screenshot 2026-11-06 113501" src="https://github.com/user-attachments/assets/86df264a-611a-47bd-aeac-2c39483228f0" />
 
-A tool-lending board for a neighborhood. People list tools they're happy to lend, ask to borrow other people's, and n8n sends the notifications and the daily "please bring it back" reminders.
 
-Next.js 16 (App Router), Clerk, Convex, n8n, TypeScript, Tailwind.
 
-## Pages
+# Premation
 
-- `/` is public: tagline, the tools available right now (name and category only, nothing about the owner) and a sign-in button.
-- `/app` needs an account. Tabs:
-  - Browse tools: all tools with availability, a category filter, and a request form with a date range.
-  - My listings: add, edit, delete your tools.
-  - My requests: what you asked to borrow. Pending ones can be cancelled.
-  - Incoming requests: requests for your tools. Approve, decline, mark returned.
-  - Admin (admins only): every loan, remove any listing, mark a lender as "Trusted Lender", and an Automation page listing failed deliveries and n8n errors (with Retry / Dismiss).
+An open-source motion editor for the desktop. Compositions, layers, keyframes, a
+graph editor, 3D space with cameras and lights, effects, masks and mattes,
+per-glyph text animators, mesh rigging, particles, and a deterministic export
+pipeline — built on a GPU render engine that runs on WebGPU or WebGL2.
 
-Loans also show the last automation that went to you, like "Reminder sent 2 days ago".
+It is modelled on After Effects' Classic 3D workflow: if you know AE, the tools,
+the panel layout and most of the keyboard shortcuts are already where you expect
+them.
 
-## Code layout
+Electron + React + TypeScript. Everything renders through one engine, the same
+engine that exports, so what you see in the viewport is what lands in the file.
 
-```
-convex/
-  schema.ts          users, tools, loans, webhookDeliveries, automationEvents
-  lib/auth.ts        requireUser / requireAdmin
-  lib/hmac.ts        signing + verification for the n8n requests
-  users.ts tools.ts loans.ts
-  notifications.ts   outgoing events to n8n, with retries
-  automation.ts      overdue query, write-backs from n8n, admin automation page
-  http.ts            the two endpoints n8n calls
-src/                 Next.js app
-n8n/workflows/       workflow exports
-n8n/smtp-credential.mjs builds the SMTP credential from env at startup
-tests/               convex-test tests
-```
+**License:** [GNU AGPL v3.0](LICENSE) · **Status:** pre-1.0, in active development
 
-## Permissions
+We're live on Product Hunt — an upvote helps more people find the project:
 
-Checks are done in the Convex functions, the UI just hides buttons. Anything that needs an account starts with `requireUser` (or `requireAdmin`), which finds the user from the verified Clerk token. After that it's ownership: only the owner edits or deletes a listing, only the lender approves/declines/marks returned, only the borrower cancels. The public tool list is the only thing that works without an account.
+<a href="https://www.producthunt.com/products/premation?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-premation" target="_blank" rel="noopener noreferrer"><img alt="Premation - An open-source AI alternative to After Effects | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1210281&theme=dark&t=1785426501859"></a>
 
-Admins are the people in the `ADMIN_EMAILS` env var on Convex, with a verified email. `requireAdmin` checks that against the token on every call, so removing an address takes effect immediately. The client can't pass a role anywhere.
+---
 
-Booking rules:
-- start date today or later, 30 days max
-- can't overlap an approved loan; a loan that's late and not returned yet counts as running until it's returned
-- approving a request declines the other pending requests for those dates
-- once a pending request's dates have passed it can only be declined
+## Contents
 
-You can't delete a tool while it's lent out or booked. An admin can remove any listing: pending requests and bookings that haven't started get cancelled (and those people notified), but a loan that's already out stays, because the borrower still has the tool. Loans store the tool name, so they still read fine after that.
+- [Two editions](#two-editions)
+- [Quick start](#quick-start)
+- [Requirements](#requirements)
+- [What's in the box](#whats-in-the-box)
+- [Export](#export)
+- [Projects on disk](#projects-on-disk)
+- [The AI assistant](#the-ai-assistant)
+- [Repository layout](#repository-layout)
+- [Plugins](#plugins)
+- [Testing](#testing)
+- [Packaging a release](#packaging-a-release)
+- [Contributing](#contributing)
+- [Documentation](#documentation)
+- [License](#license)
 
-## n8n
+---
 
-Three workflows in `n8n/workflows/`:
+## Two editions
 
-**Request notification.** Convex POSTs to it when a request is created, approved, declined, cancelled or returned, or when a listing with pending requests or bookings is removed. It checks the signature (401 if wrong), emails whoever should hear about it, then replies 200 to Convex and posts the result back. It only replies after sending, so if sending fails Convex gets an error and tries again later.
+The same source tree builds two editions, chosen at build time with
+`VITE_EDITION`. This exists because the editor is open source while the hosted
+backend service is not.
 
-**Overdue reminders.** Every day at 09:00 (plus a manual trigger for testing). Gets the overdue loans from Convex (200 per run), emails each borrower and posts each result back. If sending to one person fails, that one is posted back as failed and the rest carry on; failed ones come back the next time it runs. If a write-back itself fails, the others still go through and the run is marked failed at the end.
+| | **local** (`VITE_EDITION=local`) | **server** (default) |
+|---|---|---|
+| Accounts / sign-in | none — opens straight into the editor | required |
+| Projects | on disk, `.motion` bundle | cloud, with autosave |
+| Assets | on disk, content-addressed | cloud library |
+| Export | local ffmpeg | local ffmpeg |
+| AI assistant | bring-your-own-key (OS keystore) | via the hosted gateway (BYOK keys stored server-side) |
+| Billing / sync / plugin registry | absent | available |
 
-**Error handler.** Error workflow for the other two. Posts "workflow / node: message" to Convex, which shows it on the admin page.
+**The local edition is the one to build from this repository.** It does not
+talk to a Motion backend: the API layer refuses those calls, so an offline build
+cannot quietly phone home for accounts or cloud projects. The assistant, when
+you connect your own provider key, reaches OpenAI / Anthropic / Gemini from the
+desktop shell — that is intentional BYOK, not telemetry. The `server` edition
+targets a backend service that is not part of this repository, so its cloud
+features will not work without one.
 
-Both send real email through n8n's Send Email node, using an SMTP credential called "LendLoop SMTP". The credential is created from the `SMTP_*` values in `n8n/.env` when the containers start, so the password is only in `.env` and in n8n's encrypted credential store, never in the workflow files. Locally the emails go to Mailpit (inbox at http://localhost:8025); point the `SMTP_*` values at a real server to send them for real. Someone without an email address on their account gets "no email on file" recorded instead of a send.
+Read the edition as a *capability*, never as a flag — see
+[`src/core/config/edition.ts`](src/core/config/edition.ts).
 
-### Signing
-
-Both directions use an HMAC-SHA256 of `"<timestamp>.<raw body>"` in `X-LendLoop-Signature`, with the timestamp in `X-LendLoop-Timestamp`. Wrong signature or a timestamp more than 5 minutes off gets rejected. Each direction has its own secret (`CONVEX_TO_N8N_SECRET`, `N8N_TO_CONVEX_SECRET`).
-
-Secrets are only in env vars: the Convex deployment's env, and `n8n/.env`, which the workflows read through `$env`. There are no keys in the workflow files.
-
-What gets sent around is kept small: event, tool name, dates, and the recipient's first name and email. Users only see each other's first names. Emails are visible to admins only. The error handler sends the error message, not the data the workflow was working on.
-
-### Retries and duplicates
-
-- A loan change and its outgoing event are saved in the same mutation, so there's no event without the change or the other way round.
-- Convex retries a failed delivery after 30s, 2m, 8m and 32m, then marks it failed (admin can retry). 400/401/403/422 aren't retried since they mean the request itself is wrong. The n8n HTTP nodes also retry (5 tries, 5s apart).
-- Each write-back has a key (`loan:<id>:<event>` or `overdue:<loanId>:<date>`). Posting the same one again changes nothing, and the key has to match the loan it's for.
-- The overdue endpoint skips loans that already got today's reminder, so a second run doesn't remind anyone twice.
-
-One known gap: if n8n sends the message but its reply never reaches Convex, Convex retries and the person gets the message twice. Fixing that needs n8n to remember which event keys it already handled (e.g. in Postgres).
-
-## Running it
-
-Needs Node 20+, a Clerk account (free) and Docker for n8n. Convex can run locally without an account.
+## Quick start
 
 ```bash
-npm install
-cp .env.example .env.local
-npx convex dev
+git clone https://github.com/isroil01/motion-editor.git
 ```
-
-`convex dev` asks whether to run locally or log in, then writes the Convex URL to `.env.local`. The first push fails with "CLERK_JWT_ISSUER_DOMAIN ... not set", that's expected: set the env vars below and it redeploys on its own.
-
-**Clerk.** Create an application and copy its keys into `.env.local` (see `.env.example`). Then add a JWT template called `convex` with these claims (activating Integrations > Convex creates the template too, but you still need the email claims):
-
-```json
-{
-  "aud": "convex",
-  "name": "{{user.full_name}}",
-  "email": "{{user.primary_email_address}}",
-  "email_verified": "{{user.email_verified}}"
-}
-```
-
-**Convex env.**
 
 ```bash
-npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<your-app>.clerk.accounts.dev
-npx convex env set ADMIN_EMAILS you@example.com
-npx convex env set N8N_REQUEST_WEBHOOK_URL http://localhost:5678/webhook/lendloop-request
-npx convex env set CONVEX_TO_N8N_SECRET <secret>
-npx convex env set N8N_TO_CONVEX_SECRET <another secret>
+cd motion-editor && npm install
 ```
 
-`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` makes a decent secret.
-
-**n8n.**
+Run the desktop app:
 
 ```bash
-cp n8n/.env.example n8n/.env
-docker compose up
+npm run electron:dev:local
 ```
 
-Put the same two secrets and the Convex HTTP URL in `n8n/.env`; the SMTP defaults already point at the Mailpit container. The first `docker compose up` imports the three workflows and publishes them. Later starts skip that so edits made in the editor stick; remove the `n8n_data` volume to import again. The error workflow has to be published as well, otherwise n8n 2.x never runs it. If Convex runs in the cloud, n8n needs a public URL (a tunnel is fine) so Convex can reach the webhook.
+That compiles the Electron main process, starts Vite, and opens the app. Edits to
+renderer code hot-reload.
 
-**App.**
+To run just the renderer in a browser tab (faster, but no filesystem, native
+menus or ffmpeg export):
 
 ```bash
-npm run dev
+npm run dev:local
 ```
 
-To try borrowing with a single account, sign in, list a tool, then run `npx convex run seed:demo`. That adds a neighbor (Sam) with two tools, a request from Sam for your tool, and an overdue loan of Sam's ladder to you.
+Both `:local` scripts set `VITE_EDITION=local`. Dropping the suffix
+(`npm run electron:dev`) builds the `server` edition, which will sit on a sign-in
+screen unless you point it at a backend.
 
-### Tests
+## Requirements
+
+- **Node.js 20 or newer** and npm.
+- **A GPU that supports WebGPU or WebGL2.** The engine picks WebGPU when
+  available and falls back to WebGL2; there is no software rasteriser.
+- **ffmpeg**, for `.mp4` / `.mov` export only. Everything else — including the
+  editor itself and webm/GIF/PNG/Lottie export — works without it. The app looks
+  for ffmpeg in this order:
+  1. `$FFMPEG_PATH`
+  2. a binary bundled next to the packaged app
+  3. `ffmpeg` on your `PATH`
+
+  If it finds none, mp4 export fails with a message saying exactly that, and
+  nothing else is affected.
+
+Windows, macOS and (since 1.0.2) Linux installers ship from every release:
+an NSIS installer, two dmgs and an x64 AppImage.
+
+## What's in the box
+
+Counts below were taken from the source, not from memory — if you change a
+registry, this section is expected to drift, so re-check before quoting it.
+
+**Compositing and layout**
+- Nested compositions and comp instances, with collapse-transformation
+- 2D and 3D layers in one space, with cameras and lights (parenting included)
+- Masks, track mattes, blend modes, layer styles
+- Shape layers, paths, trim paths, repeaters, path operations
+- **339 effects** ([`src/core/effects/effects.ts`](src/core/effects/effects.ts))
+
+**Animation**
+- Keyframes with full easing control and one graph editor, shared by the timeline
+  and the Motion panel — Animated/Selected modes, a frozen reference curve, rove,
+  and a library of saved ease curves
+- **84 presets** — 15 animation, 18 text, 6 behaviour, 6 camera, 5 scenery, 34 film
+  look — plus your own, saved from any layer and exported as a shareable file
+- Per-glyph text animators with a real selector stack
+- Expressions, with caret autocomplete
+- Modifier stacks — ordered offset / wiggle / spring / loop / delay / audio rows
+  per property, compiled to one expression and edited as sliders
+- Parametric stagger across a selection, audio-reactive drivers, and bake-dynamics
+  that turns a simulation into ordinary keyframes
+- Bone and puppet mesh rigging (FK, linear-blend skinning, FABRIK IK, ARAP)
+- Particles, motion blur, motion paths
+
+**Editing footage**
+- A source monitor — in/out in source seconds, JKL shuttle, insert / overwrite /
+  add to end / new comp from range
+- Razor, slip, slide and roll as visible timeline tools, with clip-edge snapping
+- Per-cut transitions you can select, lengthen and remove — cross dissolve, dip to
+  black or white, wipe
+- Assemble from Footage: detect the cuts in a rush, drop the runts, sequence the
+  rest with dissolves, one undo
+- Scopes — waveform, RGB parade, vectorscope, histogram
+- A transcript panel with text-based editing: select words, delete the time range
+  from every layer at once
+- Silence removal and ducking, both as editable keyframes
+
+**3D**
+- Cameras, five light types, extrusion and bevels, per-face materials
+- Imported glTF/GLB models as ordinary layers, with skinning, morph targets,
+  baked clips and 3D IK ([`docs/3d-layer-model.md`](docs/3d-layer-model.md))
+- Curved primitives — sphere, cylinder, cone, torus, capsule, box
+- An environment light fed by any image or EXR, giving both irradiance and
+  split-sum reflections, plus the glTF PBR map set
+
+**Import**
+- Video, audio and images
+- SVG — static files import as one intact layer; animated SVG (CSS or SMIL)
+  converts to keyframes
+- Lottie / Bodymovin
+- Captions — `.srt` / `.vtt` in and out, or generated from the composition's
+  own audio ([`docs/CAPTIONS.md`](docs/CAPTIONS.md))
+
+**Delivery**
+- `premation render` — render a project from a terminal, with no editor open
+  ([`docs/CLI.md`](docs/CLI.md))
+- Data-driven batches — one file per row of a CSV, filled through template fields
+- Auto-reframe — retarget a composition to 9:16, 1:1, 4:5 or 16:9, following the
+  subject and cutting where the edit cuts ([`docs/AUTO_REFRAME.md`](docs/AUTO_REFRAME.md))
+
+**Engine**
+- One GPU render graph, WebGPU or WebGL2, used by the viewport *and* the exporter
+- 3D transforms, extrusion, bevels, per-fragment shading, image-based lighting
+- A render queue that pauses and resumes within a session, keeping staged frames
+- Golden-image render tests to keep output stable across refactors
+
+## Export
+
+mp4, mov, webm, GIF, PNG/JPG sequences, and Lottie/JSON.
+
+Frames are rasterised by the same engine that draws the viewport, streamed to
+disk one at a time (so peak memory is one frame, not the whole render), and muxed
+by a local ffmpeg process. A long export leaves the app usable.
+
+## Projects on disk
+
+A project is a **`.motion` directory bundle**, not a single opaque file:
+
+```
+MyProject.motion/
+├── manifest.json          written last, so a crash can't corrupt the bundle
+├── scene.json             ├─ separate chunks, content-hashed, so a save
+├── animation.json         │  writes only what actually changed
+├── timeline.json          │
+├── meta.json              ┘
+├── assets/                imported media, addressed by SHA-256
+└── versions/              local version history, structurally shared
+```
+
+Saving is incremental and version history is local — snapshots share unchanged
+objects rather than storing full copies, so an animation-only change costs one
+new object.
+
+## The AI assistant
+
+The editor contains a complete AI layer: **74 AI tools** it can call, an agent loop,
+a deterministic "caster" pipeline that assembles motion from a hand-authored
+technique library, and a self-critique pass.
+
+**Both editions include it.** Keys never enter the renderer:
+
+- **Local** — you paste an OpenAI / Anthropic / Gemini key into Settings → AI.
+  The desktop shell stores it in the OS keystore (`safeStorage`) and makes the
+  provider call from the main process (`electron/aiProxy.ts`, including
+  `ai:image` for generated imagery).
+- **Server** — the same settings UI uploads the key to motion-back, which
+  encrypts it at rest and proxies `POST /ai/stream` / `POST /ai/image`.
+
+`aiEnabled()` in `src/core/config/edition.ts` is the surface gate (on in both
+editions). `aiRunsThroughBackend()` picks the transport. Everything else in the
+editor still works fully offline when you are not using the assistant.
+
+## Repository layout
+
+```
+src/
+├── core/          document model, engine glue, commands, export, AI, plugins
+│   └── config/    edition + feature flags
+├── layout/        panels — timeline, inspector, workspace, effects
+├── components/    reusable UI primitives
+├── stores/        Zustand state
+└── routes/        app shell and routing
+packages/
+├── scene/         scene graph, transforms, hit-testing
+├── animation/     keyframes, easing, evaluation
+├── timeline/      timeline model
+├── renderer/      GPU render graph (WebGPU + WebGL2)
+├── audio/         audio graph
+├── workspace/     viewport interaction, gizmos
+├── ai-tools/      the tool registry the assistant calls
+├── caster/        deterministic generative pipeline
+├── technique-library/ hand-authored motion techniques
+├── design-system/ look packs and design tokens
+├── product-motion/ UI-motion technique packs
+└── render-tests/  golden-image harness
+electron/          main process, IPC, native integration
+```
+
+## Plugins
+
+Plugins are native SDK plugins that run inside the C++ engine process
+(`premation-engine`), modelled on the After Effects effect API. See
+[`docs/PLUGIN_SDK.md`](docs/PLUGIN_SDK.md). The earlier JavaScript/WGSL plugin
+system is gone (owner decision G2, `docs/TS_ENGINE_REMOVAL.md`): a project
+that used it still opens, without that content.
+
+## Testing
 
 ```bash
 npm test
 ```
 
-`convex-test` tests for:
-- permissions: owner and admin rules, roles, unverified emails, removing admins
-- the public list only returning name and category
-- booking rules, including late loans
-- what goes into the webhook payload
-- signature checks: tampering, wrong secret, old timestamp
-- the overdue reminder round trip and repeated write-backs
-- delivery retries
+Roughly 440 suites and 4,800 tests, and they are fast (under a minute). Also:
 
-## Env vars
+```bash
+npm run typecheck
+```
 
-| Where | Variable | |
-|---|---|---|
-| `.env.local` | `NEXT_PUBLIC_CONVEX_URL` | written by `convex dev` |
-| `.env.local` | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Clerk keys |
-| Convex | `CLERK_JWT_ISSUER_DOMAIN` | Clerk Frontend API URL |
-| Convex | `ADMIN_EMAILS` | comma-separated |
-| Convex | `N8N_REQUEST_WEBHOOK_URL` | n8n webhook URL |
-| Convex, n8n | `CONVEX_TO_N8N_SECRET` | signs requests to n8n |
-| Convex, n8n | `N8N_TO_CONVEX_SECRET` | signs requests to Convex |
-| n8n | `CONVEX_SITE_URL` | Convex HTTP actions URL |
-| n8n | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` | outgoing mail, turned into the "LendLoop SMTP" credential |
-| n8n | `MAIL_FROM` | sender address |
-| n8n | `GENERIC_TIMEZONE`, `TZ` | timezone for the 09:00 run |
+```bash
+npm run lint
+```
 
-## What I'd change for production
+Golden-image render tests compare real GPU output against committed reference
+frames:
 
-The n8n-side dedupe mentioned above. Dates are UTC calendar days at the moment, so "overdue" flips at midnight UTC; a timezone per neighborhood would fix that. The list queries use fixed `take()` limits and would need pagination with more data. I'd also want rate limits on requests.
+```bash
+npm run render-tests
+```
 
-Hosting: the app on Vercel (or Amplify) and Convex Cloud. n8n self-hosted on AWS, roughly:
+```bash
+npm run render-tests:update
+```
 
-- ECS Fargate running n8n in queue mode (main + workers), RDS Postgres instead of SQLite, ElastiCache Redis for the queue
-- an ALB with HTTPS (ACM certificate), only the webhook path public, the editor behind SSO or a VPN
-- the two HMAC secrets in Secrets Manager, injected into the task definition rather than an `.env` file, and rotated with two secrets accepted for a short overlap
-- SES as the SMTP server (just different `SMTP_*` values)
-- CloudWatch alarms on failed n8n executions and on the Convex deliveries that end up `failed`, instead of only the admin page
+Only update goldens when you have looked at the diff and can say why the new
+pixels are correct.
+
+## Packaging a release
+
+```bash
+npm run dist:local
+```
+
+Produces an installer in `release/` via electron-builder. `npm run pack:local`
+builds an unpacked directory instead, which is much faster for testing.
+
+## Contributing
+
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for how to set
+up, what the review bar is, and which areas need help. By participating you agree
+to the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+Security issues should **not** be filed as public issues — see
+[SECURITY.md](SECURITY.md).
+
+## Documentation
+
+**Start here:** [`docs/EDITOR_REFERENCE.md`](docs/EDITOR_REFERENCE.md) — what the
+editor does, what it does not, and an honest gap analysis against After Effects.
+Its feature counts are derived from the registries by `scripts/featureCounts.cjs`
+and pinned by `src/__tests__/docFeatureCounts.test.ts`, so they cannot silently
+go stale.
+
+Deep dives on individual subsystems:
+
+- [`docs/3d-layer-model.md`](docs/3d-layer-model.md) — the 3D model, and where it
+  departs from After Effects
+- [`docs/BONE_AND_PUPPET_RIGGING.md`](docs/BONE_AND_PUPPET_RIGGING.md) — mesh
+  deformation, the math and the current gaps
+- [`docs/ANIMATED_SVG_PIPELINE.md`](docs/ANIMATED_SVG_PIPELINE.md) — SVG import,
+  end to end
+- [`docs/AFTER_EFFECTS_IMPORT.md`](docs/AFTER_EFFECTS_IMPORT.md) — opening `.aep`
+  and `.aepx` projects: what converts, what does not, and the undocumented
+  binary format behind it
+- [`docs/PLUGIN_SDK.md`](docs/PLUGIN_SDK.md) — the native plugin SDK
+- [`docs/MOTION_FORMAT_FREEZE.md`](docs/MOTION_FORMAT_FREEZE.md) — what the
+  `.motion` bundle is, the six migrations behind it, and what a 1.0
+  compatibility promise would actually require
+- [`docs/CLI.md`](docs/CLI.md) — headless rendering and data-driven batches
+- [`docs/CAPTIONS.md`](docs/CAPTIONS.md) — subtitles in, out, and from speech
+- [`docs/AUTO_REFRAME.md`](docs/AUTO_REFRAME.md) — how the crop decides where to
+  look, and why it jumps at cuts
+- [`docs/PICK_WHIP.md`](docs/PICK_WHIP.md) — drag-to-link, and how a panel
+  becomes a drop target
+
+Prose drifts faster than code. Where a document and the source disagree, the
+source is right — and a PR fixing the document is very welcome.
+
+## License
+
+Copyright © Premation contributors.
+
+Licensed under the **GNU Affero General Public License v3.0 only**. The full text
+is in [LICENSE](LICENSE).
+
+In short: you may use, study, modify and redistribute this software, but derived
+works must also be licensed under the AGPL and must carry the same source-code
+offer. Section 13 matters in particular — **if you run a modified version as a
+network service, you must offer its users the corresponding source.**
+
+The AGPL covers this repository. It does not cover the separate hosted backend
+service, which is not distributed here.

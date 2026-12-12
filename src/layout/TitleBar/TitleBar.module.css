@@ -1,0 +1,426 @@
+/* INTENTIONAL DARK CHROME: the title bar uses the platform's theme surface tokens
+   with a subtle translucent surface blur and sleek divider seam. */
+.titleBar {
+  height: 32px;
+  background: var(--color-surface-1);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--color-border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  user-select: none;
+  color: var(--color-text-primary);
+  z-index: 1000;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Off the editor route the bar keeps its own surface but drops the divider
+   under it. The editor keeps its divider. */
+.seamless {
+  border-bottom-color: transparent;
+}
+
+.dragRegion {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-app-region: drag;
+  z-index: -1;
+}
+
+.left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 10px;
+  z-index: 1;
+  /* Shrinks LAST: `.center` has a zero basis, so the project chip gives up all
+     of its room before this is asked for any — and when it is, the menu bar
+     folds its trailing groups into "…" rather than being clipped. */
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* The brand mark supplies its own blue rounded-square, so this only handles
+   layout — a tinted badge behind it would read as blue-on-blue. */
+.appIconBadge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.15s ease;
+  flex-shrink: 0;
+}
+
+.appIconBadge:hover {
+  opacity: 0.8;
+}
+
+.appName {
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--color-text-secondary);
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The centre slot: ProjectStatus (name · dirty dot · saved-ago).
+
+   IN THE FLOW, between the two clusters, taking only what they leave. It used
+   to be absolutely placed at the window's middle with `max-width: 40%`, which
+   kept it optically centred and let it sit ON TOP of whatever was there: at a
+   1175px window "Untitled" covered Help, and a long name covered View, Window,
+   Plugins, Help and the panel toggles (elementFromPoint at Help's centre
+   returned the chip). Centred in the free space is a few pixels off the
+   window's axis; a menu you cannot click is not a trade worth making for it.
+
+   `.projectName` and `.dirtyDot` live in ProjectStatus.module.css — both this
+   bar and the web TopNav mount the component. */
+.center {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  box-sizing: border-box;
+  overflow: hidden;
+  z-index: 1;
+  /* The slot itself stays draggable — only the chip inside opts out — so the
+     empty title-bar space around the name still moves the window. */
+  container-type: inline-size;
+}
+
+/* No room for even a stub of the name: yield entirely rather than show a
+   one-letter chip. The name is still in the window title and the tab strip. */
+@container (max-width: 72px) {
+  .center > * {
+    display: none;
+  }
+}
+
+/* The Mac bar's title has no neighbours to collide with, so it keeps the true
+   window-centre placement every Mac window has. */
+.center.macTitle {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  max-width: 40%;
+  padding: 0;
+  container-type: normal;
+}
+
+.right {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  z-index: 1;
+  /* The controls are never the thing that gives way. */
+  flex: none;
+  -webkit-app-region: no-drag;
+}
+
+/* Where a non-editor page puts its own controls (routeSlot.ts). Empty, it
+   takes no room. */
+.routeSlot {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  -webkit-app-region: no-drag;
+}
+
+.routeSlot:empty {
+  display: none;
+}
+
+.editorControls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 8px;
+}
+
+.menuDivider {
+  width: 1px;
+  height: 14px;
+  margin: 0 6px;
+  flex: none;
+  background: var(--color-divider);
+}
+
+.layoutToggle {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--color-text-secondary) !important;
+  border-radius: var(--radius-lg) !important;
+  width: 26px !important;
+  height: 26px !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+  cursor: pointer;
+  transition: background 0.12s ease-out, color 0.12s ease-out, transform 0.1s ease-out !important;
+  -webkit-app-region: no-drag;
+}
+
+.layoutToggle:hover {
+  background: var(--color-hover) !important;
+  color: var(--color-text-primary) !important;
+}
+
+.layoutToggle:active {
+  transform: scale(0.94) !important;
+}
+
+.layoutToggle[data-active] {
+  background: transparent !important;
+  color: var(--color-primary) !important;
+  border: none !important;
+}
+
+.layoutToggle[data-active]:hover {
+  background: var(--color-hover) !important;
+  color: var(--color-primary-hover) !important;
+}
+
+.titleBarBtn {
+  -webkit-app-region: no-drag;
+}
+
+.appMenuBarWrapper {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  -webkit-app-region: no-drag;
+}
+
+.userProfile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  -webkit-app-region: no-drag;
+}
+
+.avatarIcon {
+  color: var(--color-primary-foreground);
+  background: var(--color-primary);
+  border-radius: 2px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+}
+
+.userEmail {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Window Action Buttons (Minimize, Maximize, Close) */
+.windowActions {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.btn {
+  width: 44px;
+  height: 100%;
+  background: transparent;
+  border: none;
+  color: var(--color-text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s ease-out, color 0.12s ease-out;
+  outline: none;
+}
+
+.btn:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+.btn:active {
+  background: var(--color-active);
+}
+
+/* Windows' own close-button red. Fixed in BOTH themes on purpose — it is
+   a platform convention, and white-on-#e81123 is the pairing users know. */
+.btnClose:hover {
+  background: #e81123 !important;
+  color: #ffffff !important;
+}
+
+.btnClose:active {
+  background: #c40e1e !important;
+  color: #ffffff !important;
+}
+
+/*
+ * Windows / Linux with the OS's own caption buttons (Window Controls Overlay):
+ * keep our content out from under them. The `titlebar-area-*` variables exist
+ * only while the overlay is on, and the fallbacks make this 0 everywhere else.
+ */
+.titleBar[data-controls='native'] {
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+}
+
+/* ── macOS ────────────────────────────────────────────────────────────────
+   44px on every route so the traffic lights main places at y=15 are centred
+   whether this bar or TopNav's unified toolbar is on top. */
+.mac {
+  height: 44px;
+}
+
+.mac .left {
+  padding-left: 0;
+}
+
+/* The window title, centred as on every Mac window. Part of the drag area. */
+.macTitle {
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+  -webkit-app-region: drag;
+}
+
+/* The traffic-light corner. Its width is the inset the real buttons need
+   (x=16 + three 12px buttons + two 8px gaps) plus air before the first tool. */
+.macControls {
+  flex: none;
+  width: 80px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 16px;
+  box-sizing: border-box;
+}
+
+.light {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0.5px solid rgba(0, 0, 0, 0.18);
+  display: grid;
+  place-items: center;
+  cursor: default;
+  -webkit-app-region: no-drag;
+}
+
+.light svg {
+  width: 8px;
+  height: 8px;
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.6);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  opacity: 0;
+}
+
+/* As on macOS: the glyphs appear on all three when the group is hovered. */
+.macControls:hover .light svg,
+.light:focus-visible svg {
+  opacity: 1;
+}
+
+/* macOS's own colours — platform convention, fixed in both themes. */
+.lightClose { background: #ff5f57; }
+.lightMinimize { background: #febc2e; }
+.lightZoom { background: #28c840; }
+
+
+/*
+ * The pending-update button. Filled primary, because the whole reason it
+ * replaced a toast is that the toast was not visible enough.
+ *
+ * `.exportBtn` is also primary-filled, so this deliberately differs in two
+ * ways that survive a glance: it carries a glyph, and it wears a soft
+ * attention ring that Export does not. It also sits at the opposite end of the
+ * right-hand cluster, so the two are never adjacent.
+ */
+.updateBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 11px;
+  margin-right: 8px;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  border: 1px solid transparent;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.15s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  /* The ring is what makes it read as NEW rather than as a second Export. */
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25),
+              0 0 0 3px color-mix(in srgb, var(--color-primary) 22%, transparent);
+  -webkit-app-region: no-drag;
+}
+
+.updateBtn:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  box-shadow: 0 2px 12px color-mix(in srgb, var(--color-primary) 45%, transparent),
+              0 0 0 3px color-mix(in srgb, var(--color-primary) 30%, transparent);
+  transform: translateY(-0.5px);
+}
+
+.updateBtn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.updateBtn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+/*
+ * A slow breath on the ring, so the button is findable in peripheral vision
+ * without ever being the thing you are looking at. 2.4s and a 22%..38% swing:
+ * fast or wide enough to nag would be the toast's problem in a new place.
+ *
+ * Dropped entirely under `prefers-reduced-motion` — the button is already the
+ * loudest thing in the bar without it.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .updateBtn:not(:disabled) {
+    animation: updatePulse 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes updatePulse {
+  0%, 100% {
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25),
+                0 0 0 3px color-mix(in srgb, var(--color-primary) 22%, transparent);
+  }
+  50% {
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25),
+                0 0 0 5px color-mix(in srgb, var(--color-primary) 38%, transparent);
+  }
+}

@@ -1,0 +1,93 @@
+.root {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.horizontal {
+  flex-direction: row;
+}
+
+.vertical {
+  flex-direction: column;
+}
+
+.pane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.first {
+  flex: none;
+}
+
+.last {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.splitter {
+  flex: none;
+  background: var(--color-splitter);
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-standard);
+  position: relative;
+  z-index: 20;
+  touch-action: none;
+}
+
+.splitterH {
+  width: 2px;
+  cursor: col-resize;
+  margin: 0;
+}
+
+.splitterV {
+  height: 2px;
+  cursor: row-resize;
+  margin: 0;
+}
+
+/* Hit target — 12px transparent overlay centered on the splitter. */
+.splitterH::after,
+.splitterV::after {
+  content: '';
+  position: absolute;
+  background: transparent;
+  z-index: 1;
+}
+
+.splitterH::after {
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  right: -5px;
+}
+
+.splitterV::after {
+  left: 0;
+  right: 0;
+  top: -5px;
+  bottom: -5px;
+}
+
+.splitter:hover,
+.splitter:focus-visible {
+  background: var(--color-selection);
+  outline: none;
+}
+
+/* When collapsed, the splitter stays a thin visible line. */
+.root[data-collapsed] .splitterH { width: 2px; }
+.root[data-collapsed] .splitterV { height: 2px; }
+
+/* A collapsible divider hints that it does more than resize. */
+.splitter[data-collapsible]:hover {
+  background: var(--color-selection-hover);
+}

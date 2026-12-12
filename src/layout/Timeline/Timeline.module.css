@@ -1,0 +1,2737 @@
+/* Timeline — refined After Effects–style renderer.
+   Design goals: calm dark surface, ONE hairline per row (no doubled borders),
+   crisp playhead that floats above rows, single-line track labels with a type
+   icon, and a proper major/minor ruler tick hierarchy. */
+
+.root {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  /*
+   * One row: the header column / resizer / lanes. The edit-tool row that used
+   * to span above them is the PANEL's toolbar now (`BottomTimeline`), so this
+   * grid holds only the track list and its ruler.
+   */
+  grid-template-rows: minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-timeline-bg);
+  overflow: hidden;
+  user-select: none;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+  /**
+   * ── The track-header column model ────────────────────────────────────────
+   *
+   * ONE set of widths, read by both the column HEADS (`.colHeads`) and the
+   * track ROWS (`.trackHeader`). They used to be two independent sets, and had
+   * drifted in two ways at once:
+   *
+   *   1. `.trackHeader` had `gap: var(--space-2)`; `.colHeads` had none. So
+   *      every column boundary added 4px of drift — measured in the running
+   *      app as +43px at the switches, +47 at Mode, +51 at T, +55 at Parent.
+   *   2. Both name columns were `flex: 1` inside `min-width: max-content`
+   *      containers whose intrinsic contents differ, so flex resolved them to
+   *      99px (head) against 134px (row) — 35px more drift underneath that.
+   *
+   * The visible result: the shy / fx / motion-blur / adjustment / guide / 3D
+   * legend sat 43px left of the switches it labels, and Mode / T / Parent &
+   * Link named the wrong columns too. Fixed widths on both sides make the two
+   * unable to disagree.
+   */
+  /*
+   * NB: every width below is mirrored in `TL_COLUMN_WIDTHS` in Timeline.tsx,
+   * which adds them up to work out how wide the header column has to be for
+   * the visible columns to actually fit. Change one, change the other, or the
+   * right-hand columns go back to hiding behind the lanes.
+   */
+  --tl-col-gap: var(--space-2);
+  --tl-col-name: 190px;
+  /* The A/V gutter — video · audio · solo · lock. AE's leftmost column, and ours now
+     too; the row and the legend both put it before the layer name.
+     4 × 22px cells + 3 × 3px gaps. */
+  --tl-col-preinfo: 97px;
+  /* Room for the longest blend mode ("Linear Dodge (Add)") — 2026-10-14. */
+  --tl-col-mode: 96px;
+  /* The legend reads "TrkMat" now — AE's name for it — rather than a bare "T".
+     100px, not 58: the pick-whip takes a 22px square out of the column (as in
+     Parent & Link), which left the mode dropdown ~25px — "None" / "Alpha Inv"
+     cut to a sliver. Room for the whip plus the longest label, "Alpha Inv". */
+  --tl-col-matte: 124px;
+  --tl-col-parent: 150px;
+  /* In / Out / Duration, off by default. 72px each — the same number
+     `TIMELINE_EXTRA_COLUMNS` in `timelineColumns.ts` carries, and the two have
+     to agree or `headerWidthFor` sizes the header for a layout the rows do not
+     use. Five digits of tabular mono plus air. */
+  --tl-col-extra: 72px;
+  /* One hairline between column groups, drawn as a left border with equal air
+     on both sides. AE rules every group boundary, not just the one before
+     Mode — without them the switches read as part of the layer name. */
+  --tl-col-rule: 1px solid transparent;
+  /* 7 switches × 22px + 6 gaps × 4px — shy, fx, motion blur, adjustment,
+     guide, preserve-underlying-transparency, 3D. It was 126px back when there
+     were six, so the switches OVERFLOWED their own column by 26px and, being
+     centre-justified, spilled ~13px past each edge. That right-hand spill is
+     what drove the 3D switch into the Mode column's divider rule. This has to
+     grow whenever a switch is added to the row. */
+  /* 10 switches × 22px + 9 × 4px gap (shy, collapse, quality, fx, frame
+     blend, motion blur, adjustment, guide, T, 3D). */
+  --tl-col-switches: 256px;
+  /* Clearance between the last switch and Mode's divider rule. */
+  --tl-col-divider-space: var(--space-4);
+  /* Where AE starts a property's values and the group's Reset: the switch
+     column's left edge — row padding, the A/V gutter and its rule, the name
+     column and the gaps between them. */
+  --tl-values-x: calc(var(--space-2) + var(--tl-col-preinfo) + var(--tl-col-divider-space) * 3 + var(--tl-col-gap) * 2 + var(--tl-col-name) + 1px);
+}
+
+.headerCol {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--color-panel);
+  /*
+   * The panel's main vertical division: track headers on the left, time on the
+   * right. It was a 1px `--color-border` hairline, which was legible while the
+   * two sides were different surfaces and disappeared once they became one
+   * ground. Same 2px dark rule the horizontal divisions use, so the panel's
+   * boundaries are one system rather than three weights.
+   *
+   * The panel's toolbar above is one flat row now, so this line starts at
+   * the ruler rather than continuing up through it.
+   */
+  border-right: 2px solid var(--color-timeline-ruler-border);
+  box-shadow: none;
+  flex: none;
+  z-index: 10;
+}
+
+.trackHeaderScroller {
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* Its scrollbar is in the status bar, shown when the columns overflow
+     (owner 2026-11-05); Shift+wheel and the trackpad scroll them too. */
+  scrollbar-width: none;
+  /* Scroll room past the last row, so this column can always reach the same
+     scrollTop as the lanes it follows. */
+  padding-bottom: 10px;
+}
+
+.lanes {
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+  background: var(--color-timeline-bg);
+  /* No bars here (owner 2026-11-05): the wheel scrolls the rows, and the sideways
+     scrollbar is in the status bar, shown when the lanes overflow. The time
+     navigator above and Shift+wheel scroll them too. */
+  scrollbar-width: none;
+}
+
+.lanesInner {
+  position: relative;
+  contain: layout style;
+}
+
+/* ── Ruler ─────────────────────────────────────────────────────── */
+
+/*
+ * The whole time header — ruler, cache bars, work area, playhead grabber —
+ * pinned to the top of the lanes scrollport. `top: 0` only pins the VERTICAL
+ * axis, which is what we want: the ruler must still travel horizontally with
+ * the clips it measures.
+ *
+ * z-index 20 lifts it over `.lanesInner` (positioned, z-index auto, later in
+ * DOM order) while staying under `.durationHandle` at 25, which spans ruler
+ * AND lanes and therefore cannot live inside a sticky box.
+ */
+/* The sticky wrapper. The RULER STACK inside it stays `relative` so its
+   absolutely-positioned overlays (cache bars, work-area band, the playhead
+   grabber) keep measuring from the ruler's own top edge — inserting the marker
+   lane above them would otherwise have shifted every one of those `top`
+   values by the lane's height. */
+.stickyChrome {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--color-timeline-ruler-bg);
+}
+
+.rulerStack {
+  position: relative;
+  /* Not `overflow: hidden` — the cache bars deliberately overhang the ruler's
+     bottom edge by 2-4px so they read as a strip attached to it. */
+}
+
+/* The column-head strip and the time ruler share one row. Same ground as the
+   rows below it — a 2px dark rule is what separates them, not a second
+   surface. */
+.ruler {
+  position: relative;
+  border-bottom: 2px solid var(--color-timeline-ruler-border);
+  background: var(--color-timeline-ruler-bg);
+  flex: none;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.rulerProgressTrack {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.02);
+  pointer-events: none;
+}
+
+/**
+ * How far the playhead has got — an EDGE, not a wash.
+ *
+ * This used to paint a primary-tinted gradient across everything left of the
+ * playhead. On a ruler that is mostly numbers, a blue field behind them is a
+ * background that changes as you scrub: the tick labels sat on a different
+ * colour depending on where the playhead happened to be, and the tint carried
+ * no information the playhead itself was not already giving. What remains is
+ * the leading edge, which is the part that says "here".
+ */
+.rulerProgressFill {
+  /* The progress line: a zero-width box whose right border is the mark, moved
+     by transform every frame (a width with a transition was a layout and a
+     repaint per frame, U1). */
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: transparent;
+  border-right: 1.5px solid var(--color-primary);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.rulerSpacer {
+  width: 100%;
+  height: 100%;
+}
+
+/**
+ * Ruler ticks — marks rising from the BASELINE, with the label above them.
+ *
+ * The major tick used to run the ruler's full height with its label set beside
+ * it, so the number read as a caption attached to a floor-to-ceiling rule and
+ * the rule itself competed with the playhead for "this is a position in time".
+ * Now the mark is a stub at the bottom of the strip and the number sits over
+ * it: the label is the thing you read, the mark is what pins it to a frame.
+ *
+ * Both weights went up as the heights came down — a 1px hairline that is only
+ * a few pixels tall disappears, and the minor ticks are the ruler's scale.
+ */
+.tick {
+  position: absolute;
+  bottom: 0;
+  height: 5px;
+  width: 1.5px;
+  background: var(--color-timeline-tick);
+  pointer-events: none;
+}
+
+/* Taller and heavier than a minor tick, but nothing like full height: it is
+   the labelled one, so it only has to be the mark the number points at. */
+.tickMajor {
+  top: auto;
+  height: 9px;
+  width: 2px;
+  background: var(--color-timeline-tick-major);
+}
+
+/* Centred over its tick rather than set beside it. `translateX(-50%)` needs the
+   label's own box, so the left edge stays on the tick and the transform does
+   the centring — no width to measure. */
+.tickLabel {
+  position: absolute;
+  bottom: 11px;
+  left: 0;
+  transform: translateX(-50%);
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-medium);
+  line-height: 1;
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ── Lanes / rows ──────────────────────────────────────────────── */
+/* Exactly one hairline per row lives on the background lane; the content
+   rows (.laneRow) are transparent so lines never double up. */
+.lane {
+  border-bottom: 1px solid var(--color-timeline-row-rule);
+  background: transparent;
+  pointer-events: none;
+}
+
+/* AE draws no zebra: the row lines and the lighter layer rows are the rhythm. */
+.laneAlt {
+  background: transparent;
+}
+
+/* A layer's own lane: one shade above the property lanes under it, as its
+   outline row is. */
+.laneLayer {
+  background: var(--color-timeline-layer-row);
+}
+
+.laneRow {
+  position: relative;
+  width: 100%;
+}
+
+.clip {
+  position: absolute;
+  /* A solid bar with even air above and below it (ClipBar sets the height), so
+     neighbouring rows read as separate blocks and not one striped wall. */
+  top: 2px;
+  border-radius: 3px;
+  border: none;
+  /* One crisp edge, so a bar holds its shape on any lane colour. */
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-2) 0 calc(var(--space-2) + 3px);
+  /* Flat: a layer bar is a block of its label colour on the lane, not a card
+     lifted off it. The drop shadow under every bar blurred the lane lines. */
+  transition: filter var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.clip:hover {
+  filter: brightness(1.08);
+}
+
+/*
+ * Selected bar. Clicking a bar now selects its layer, so the lanes have to
+ * SHOW the selection — otherwise the click looks like it did nothing and you
+ * still end up checking the name column to be sure.
+ *
+ * An outline rather than a fill change: clip colour is meaningful (layer kind,
+ * user-assigned label) and must survive selection intact.
+ */
+/* AE's selected bar: the same colour, lighter. No outline (owner 2026-10-14). */
+.clipSelected {
+  filter: brightness(1.25);
+}
+
+/* A locked layer's bar: still selectable, never draggable. The cursor is the
+   whole message — the drag used to start and be refused on release. */
+.clipLocked,
+.clipLocked:hover {
+  cursor: not-allowed;
+  filter: saturate(0.6);
+}
+
+/* The waveform, drawn under the label. Was an inline style block per bar. */
+.clipWave {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.35;
+}
+
+/* AE's LL row. Full-height and untinted, unlike the bar's own waveform: this
+   one is for reading transients, so it gets contrast rather than decoration. */
+.waveformLane {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--color-primary);
+}
+
+.waveformLaneSvg {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  opacity: 0.55;
+}
+
+.clipSelected::before {
+  background: rgba(255, 255, 255, 0.85);
+  opacity: 1;
+}
+
+/* White on purpose, in BOTH themes: the label sits on the clip's own
+   saturated fill (layer-category hue or a user label colour), which does not
+   change with the theme — so neither can the text on top of it. */
+.clipLabel {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: #ffffff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* Audio mute toggle on a clip bar.
+   Sits above the trim handles in z-order but inside their inset, so it never
+   steals a trim drag from the clip's leading edge. Muted state is the loud
+   one — an un-muted clip is the default and should stay quiet visually. */
+.clipMute {
+  position: absolute;
+  right: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.clipMute:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--color-surface-raised) 55%, transparent);
+}
+
+.clipMute[aria-pressed='true'] {
+  opacity: 1;
+  color: var(--color-danger);
+}
+
+/* Clip trim handles: nothing at rest, so a bar is one clean block. They show on
+   the bar you are pointing at, and quietly on a selected one. */
+.clipHandle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* Set per bar by ClipBar from `clipHandleLayout`: 10px on a wide bar,
+     narrower on a bar that must keep a grabbable body. */
+  width: var(--clip-handle-w, 10px);
+  cursor: ew-resize;
+  z-index: 3;
+  transition: background-color 100ms ease, opacity 100ms ease;
+  opacity: 0;
+}
+
+.clipSelected .clipHandle {
+  opacity: 0.6;
+}
+
+.clipHandle[data-edge='start'] {
+  left: 0;
+  border-left: 2px solid rgba(255, 255, 255, 0.75);
+  border-radius: 0;
+}
+
+.clipHandle[data-edge='end'] {
+  right: 0;
+  border-right: 2px solid rgba(255, 255, 255, 0.75);
+  border-radius: 0;
+}
+
+.clip:hover .clipHandle {
+  opacity: 1;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* A bar narrower than three handle widths (`data-narrow`, set by ClipBar):
+   the handles shrink — via `--clip-handle-w` — so the BODY can be grabbed. At
+   10px each, two handles covered a 20px bar entirely and it could not be
+   moved; below the point where any body would be left they are not rendered. */
+
+.clipHandle:hover {
+  opacity: 1;
+  background-color: rgba(255, 255, 255, 0.24) !important;
+}
+
+/* Animation duration bar — AE uses a flat tinted bar, no border. */
+.animBlock {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  height: auto;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  border: none;
+  border-top: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+  pointer-events: none;
+  z-index: 1;
+}
+
+
+/* ── Work area (in/out region) — AE solid bar with blue brackets ── */
+.workAreaBar {
+  position: absolute;
+  z-index: 3;
+  pointer-events: auto;
+  cursor: grab;
+  /* AE's work area: a flat grey band along the ruler's top edge, a lighter
+     grip at each end. No blue anywhere in it: the accent in the ruler belongs
+     to the playhead alone (the 2026-10-19 sheet). */
+  background: var(--color-surface-3);
+  border-radius: 1px;
+  box-sizing: border-box;
+}
+
+.workAreaBar:hover,
+.workAreaBar:active {
+  background: var(--color-timeline-work-area-hover);
+}
+
+.workAreaBar:active {
+  cursor: grabbing;
+}
+
+/* Edge handles — light bracket tabs on in/out. Neutral: the accent in the
+   ruler belongs to the playhead alone. */
+.workAreaHandle {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 4px;
+  background: var(--color-text-tertiary);
+  border-radius: 1px;
+  cursor: ew-resize;
+  transition: transform var(--motion-duration-fast);
+}
+
+.workAreaHandle[data-edge='in'] {
+  left: 0;
+}
+
+.workAreaHandle[data-edge='out'] {
+  right: 0;
+}
+
+.workAreaHandle:hover {
+  transform: scaleY(1.15);
+}
+
+.workAreaTint {
+  position: absolute;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--color-text-primary) 22%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--color-text-primary) 22%, transparent);
+  box-sizing: border-box;
+}
+
+/* Marquee (rubber-band) keyframe-selection rectangle — drawn while dragging
+   on empty lane space; purely visual (hit math runs in marqueeSelection.ts). */
+.marquee {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 55%, transparent);
+  box-sizing: border-box;
+}
+
+/* ── Keyframes ─────────────────────────────────────────────────── */
+/* The glyph is an SVG of two halves (see keyframeShape.ts), so the element
+   itself is a plain positioned box — no rotation, no border. Rotating a square
+   could only ever express one shape; interpolation needs four per side. */
+.keyframe {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: grab;
+  z-index: 2;
+  transition: transform var(--motion-duration-fast) var(--motion-ease-standard),
+              filter var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+/* A row's glyphs: ONE svg on the row's centre line (KeyframeLayer.tsx — an
+   svg per diamond made each its own paint chunk, re-layerized every frame). */
+.keyframeGlyphs {
+  /* A 12px band on the row's centre line (a zero-height svg is not painted). */
+  position: absolute;
+  left: 0;
+  top: calc(50% - 6px);
+  width: 100%;
+  height: 12px;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.kfGlyph {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.kfGlyph path {
+  fill: var(--color-timeline-keyframe);
+  stroke: var(--color-timeline-keyframe-stroke);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+/* Roving is a statement about TIME (auto-positioned for constant speed), not
+   about the curve, so it keeps its own full-circle glyph and must stay
+   distinguishable from auto-bezier's half-circles. */
+.keyframeRoving {
+  background: var(--color-timeline-keyframe);
+  border: 1.5px solid var(--color-timeline-keyframe-stroke);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.keyframeRoving:hover {
+  transform: translate(-50%, -50%) scale(1.3);
+}
+
+
+/* Transparent hit padding — a 24px square around the 12px glyph, so a
+   diamond is comfortable to hit without being drawn any bigger. */
+.keyframe::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  cursor: grab;
+}
+
+/* ── Interpolation colour (AE) ─────────────────────────────────────
+   `data-interp` names the OUT segment's family; the fill follows it so a row of
+   diamonds reads as its curve at a glance. Tokens: TIMELINE-KF-TOKENS in
+   domain.css. Hover / selection / drag states below override the fill. */
+.kfGlyph[data-interp='linear'] path { fill: var(--color-timeline-kf-linear); }
+.kfGlyph[data-interp='bezier'] path { fill: var(--color-timeline-kf-bezier); }
+.kfGlyph[data-interp='auto'] path   { fill: var(--color-timeline-kf-auto); }
+.kfGlyph[data-interp='hold'] path   { fill: var(--color-timeline-kf-hold); }
+
+/* AE keyframe colour label: the fill is the label's, so a marked key reads at a
+   glance; hover, drag and the selection still repaint it as they do any key. */
+.kfGlyph[data-label]:not(.kfGlyphHover):not(.kfGlyphDragging):not(.kfGlyphSelected) path {
+  fill: var(--kf-label);
+}
+
+/* A hold keyframe's TAIL — the flat stretch until the next key. A short bar
+   to the right of the glyph, in the hold colour, so a hold is legible even
+   when the diamond's right half is hidden under the selection ring. */
+.keyframe[data-hold]::after {
+  content: "";
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  width: 8px;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--color-timeline-kf-hold);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.keyframeLocked,
+.keyframeLocked::before,
+.keyframeLocked:hover {
+  cursor: not-allowed;
+}
+
+.keyframe:hover {
+  transform: translate(-50%, -50%) scale(1.25);
+  cursor: grab;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-primary) 70%, transparent));
+}
+
+.kfGlyphHover {
+  transform: scale(1.25);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-primary) 70%, transparent));
+}
+
+.kfGlyphHover path {
+  fill: var(--color-primary);
+  stroke: var(--color-timeline-keyframe-stroke-active);
+}
+
+.keyframeDragging {
+  transform: translate(-50%, -50%) scale(1.35);
+  cursor: grabbing !important;
+  z-index: 4;
+}
+
+.kfGlyphDragging {
+  transform: scale(1.35);
+}
+
+.kfGlyphDragging path {
+  fill: var(--color-primary);
+  stroke: var(--color-timeline-keyframe-stroke-active);
+}
+
+.keyframeRoving.keyframeDragging {
+  transform: translate(-50%, -50%) scale(1.35);
+  cursor: grabbing !important;
+}
+.keyframeSelected {
+  transform: translate(-50%, -50%) scale(1.2);
+  cursor: grab;
+}
+
+.kfGlyphSelected {
+  transform: scale(1.2);
+}
+
+.kfGlyphSelected path {
+  fill: var(--color-primary);
+  /* A 2px RING in the selection colour, not just a fill change — a selected
+     linear key and an unselected bezier one used to be the same blue. */
+  stroke: var(--color-timeline-selected);
+  stroke-width: 2;
+}
+
+.keyframeRoving.keyframeSelected {
+  transform: translate(-50%, -50%) scale(1.2);
+}
+/* ── Markers ───────────────────────────────────────────────────── */
+.marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  color: var(--color-temporal);
+  pointer-events: none;
+}
+
+/* ── The marker LANE, above the ruler ────────────────────────────
+   The chips you can grab. The full-height `.marker` guide below stays
+   click-through, so nothing in the lanes competes with a gesture on a row. */
+/* The playhead's progress across the comp, in the row above the time labels:
+   a dark track the comp's length, its blue fill scaled to the playhead by a
+   transform written from the clock (no layout, no React render per frame). */
+.progressTrack {
+  position: absolute;
+  /* `top` / `height` inline: inside the row above the labels only. */
+  border-radius: 2px;
+  background: var(--color-timeline-switch-well);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.progressFill {
+  position: absolute;
+  inset: 0;
+  background: var(--color-primary);
+  transform-origin: 0 50%;
+  will-change: transform;
+}
+
+.markerLane {
+  position: relative;
+  /* The ruler's own ground: this row holds the work-area band and the
+     markers, one strip with the time labels under it. */
+  background: var(--color-timeline-ruler-bg);
+  overflow: hidden;
+}
+
+.markerChip {
+  position: absolute;
+  top: 1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 160px;
+  height: 14px;
+  padding: 0 4px 0 2px;
+  transform: translateX(-4px);
+  border-radius: 2px 6px 6px 2px;
+  background: var(--color-timeline-marker-blue);
+  color: var(--color-primary-foreground);
+  font-size: var(--font-size-micro, 10px);
+  line-height: 1;
+  cursor: grab;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.markerChip:hover {
+  filter: brightness(1.15);
+}
+
+.markerChipDragging {
+  cursor: grabbing;
+  z-index: 2;
+  box-shadow: var(--shadow-md);
+}
+
+.markerChipLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The editor. `position: fixed` in CLIENT coordinates because it is opened
+   from a chip inside a horizontally scrolling lane — anchored in lane content
+   coords it would be left behind by the first scroll under it. */
+.markerEditor {
+  position: fixed;
+  z-index: var(--z-index-popover);
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md, 6px);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--font-size-sm);
+}
+
+.markerEditorRow {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.markerEditorRow input {
+  min-width: 0;
+  padding: 2px 6px;
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm, 3px);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+}
+
+.markerSwatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.markerSwatch {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm, 3px);
+  cursor: pointer;
+}
+
+.markerSwatchActive {
+  border-color: var(--color-selection);
+  box-shadow: 0 0 0 2px var(--color-selection);
+}
+
+.markerEditorActions {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.markerEditorActions button {
+  padding: 3px 10px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm, 3px);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+}
+
+.markerEditorActions button:hover {
+  background: var(--color-hover);
+}
+
+/* A LAYER marker — a small pennant sitting on its own layer's row, distinct
+   from the full-height comp markers above. */
+.layerMarker {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -3.5px;
+  transform: translateX(-50%) rotate(45deg);
+  background: var(--color-temporal);
+  border: 1px solid rgba(0, 0, 0, 0.55);
+  border-radius: 1px;
+  pointer-events: auto;
+  cursor: default;
+  z-index: 2;
+}
+
+/* ── Playhead ──────────────────────────────────────────────────── */
+.playhead {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  background: var(--color-timeline-playhead);
+  pointer-events: auto;
+  cursor: ew-resize;
+  z-index: 3;
+  will-change: transform;
+}
+
+/* Invisible widened grab zone — the 1px line stays hairline-crisp but the
+   draggable/scrubbable target is comfortable to hit. */
+.playhead::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 11px;
+  transform: translateX(-50%);
+}
+
+/*
+ * Playhead grabber inside the sticky ruler stack. The 1px line itself still
+ * lives in `.lanesInner` (it has to be as tall as the rows); this is the
+ * hit target, so it is pinned to the ruler and stays grabbable however far
+ * down the row list you have scrolled.
+ */
+.stickyPlayhead {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  background: var(--color-timeline-playhead);
+  cursor: ew-resize;
+  pointer-events: auto;
+  z-index: 10;
+  will-change: transform;
+}
+
+.stickyPlayhead::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 14px;
+  transform: translateX(-50%);
+}
+
+/* After Effects-style compact downward shield playhead head */
+.playheadHead {
+  position: absolute;
+  /* Under the work-area band that runs along the ruler's top edge. */
+  top: 8px;
+  left: 50%;
+  width: 12px;
+  height: 14px;
+  background: var(--color-timeline-playhead);
+  clip-path: polygon(0% 0%, 100% 0%, 100% 60%, 50% 100%, 0% 60%);
+  transform: translateX(-50%);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+  transition: transform var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.stickyPlayhead:hover .playheadHead {
+  transform: translateX(-50%) scale(1.1);
+}
+
+/* Keyboard focus lands on the grabber, not a full-height glowing bar. */
+.playhead:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.playhead:focus-visible .playheadHead {
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
+}
+
+/* ── Track header (single line: chevron · icon · name · actions) ─ */
+.trackHeader {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--color-timeline-row-rule);
+  cursor: pointer;
+  background: var(--color-timeline-layer-row);
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-standard);
+  min-width: max-content;
+  box-sizing: border-box;
+}
+
+.trackHeader:hover {
+  background: color-mix(in srgb, var(--color-text-primary) 6%, var(--color-timeline-layer-row));
+}
+
+/* A layer an assistant just added. Existing rows are already known, so this
+   does not replay when the list scrolls. */
+.trackHeader[data-arrive],
+.laneRow[data-arrive] {
+  animation: assistantLayerIn 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes assistantLayerIn {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trackHeader[data-arrive],
+  .laneRow[data-arrive] {
+    animation: none;
+  }
+}
+
+.trackHeader[data-locked] .dragHandle {
+  cursor: not-allowed;
+}
+
+/*
+ * A selected layer is a LIGHTER row with full-strength text — the way a file
+ * list or After Effects marks selection. It was a blue tint with a blue stripe
+ * down its left edge; with the accent now kept for values and the playhead,
+ * a blue row read as "live" rather than "selected".
+ */
+.trackHeaderSelected,
+.trackHeaderSelected:hover {
+  /* AE's slate selected row (2026-10-14). */
+  background: var(--color-timeline-layer-selected);
+  color: var(--color-text-primary);
+}
+
+/* Fixed width, matching `.colHeadLayer` — the pair is what keeps every column
+   to their right (switches, Mode, T, Parent) under its own legend. */
+.layerInfoCol {
+  width: var(--tl-col-name);
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  min-width: 0;
+  /* 2px, not 4: five pieces of chrome sit ahead of the name in this column
+     (grip · index · colour chip · disclosure · kind glyph), so every gap here
+     is spent five times over and came out of the name — which then ellipsised
+     at "Adjustment ..." inside a 190px column. */
+  gap: var(--space-1);
+}
+
+/* Layer number column — AE draws it at the row's text size, centred. */
+.trackIndex {
+  flex: none;
+  width: 22px;
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-md);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+  text-align: center;
+  user-select: none;
+}
+
+/* The divider rule needs air on BOTH sides: 8px was not enough once the 3D
+   switch had spilled out of its column, and the glyph sat on the line. */
+.modeCol {
+  width: var(--tl-col-mode);
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-left: var(--tl-col-divider-space);
+  padding-left: var(--tl-col-divider-space);
+  border-left: var(--tl-col-rule);
+}
+
+.matteCol {
+  width: var(--tl-col-matte);
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-left: var(--tl-col-divider-space);
+  padding-left: var(--tl-col-divider-space);
+  border-left: var(--tl-col-rule);
+}
+
+/* 132px, not 110: the pick-whip took a 22px square out of this column, and the
+   whole point of the earlier widening was that a parent layer's NAME reads in
+   full instead of ellipsising at ~40px. Giving the whip its own width keeps
+   that. The legend below matches, or the header drifts off its column. */
+.parentCol {
+  width: var(--tl-col-parent);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin-left: var(--tl-col-divider-space);
+  padding-left: var(--tl-col-divider-space);
+  border-left: var(--tl-col-rule);
+}
+
+/**
+ * In / Out / Duration — the optional frame columns.
+ *
+ * Right-aligned mono, because they are a column of NUMBERS to be compared down
+ * the panel, and left-aligned digits of differing width do not line up on the
+ * place value. Widths mirror `TIMELINE_EXTRA_COLUMNS` in `timelineColumns.ts`
+ * (72px + the gap and rule `extraColumnsWidth` accounts for) — the two halves
+ * of the column model have to agree or `headerWidthFor` sizes the header for a
+ * layout the rows do not use.
+ */
+.extraCol,
+.colHeadExtra {
+  width: var(--tl-col-extra);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+  margin-left: var(--tl-col-divider-space);
+  padding-left: var(--tl-col-divider-space);
+  border-left: var(--tl-col-rule);
+}
+
+.colHeadExtra {
+  color: var(--color-text-tertiary);
+  font-family: var(--font-family-sans);
+}
+
+/**
+ * The six AE layer switches: shy · fx · motion blur · adjustment · guide · 3D.
+ *
+ * 152px, not 126px. Six 22px squares with five 4px gaps need 152, so at 126 the
+ * row overflowed its own column by 26px and — being centre-justified — spilled
+ * ~13px past each edge. The right-hand spill is what drove the 3D switch into
+ * the Mode column's divider rule; the left-hand spill is why the legend above
+ * could not be squared up by adjusting either side on its own.
+ */
+.aeSwitchesCol {
+  width: var(--tl-col-switches);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 100%;
+  margin-left: var(--tl-col-divider-space);
+  padding-left: var(--tl-col-divider-space);
+  border-left: var(--tl-col-rule);
+}
+
+/**
+ * Letter switches (fx, T) share the same 22px cell as the icon switches.
+ * Sized off `--icon-size-sm` (~72%) so they sit in the same optical band as
+ * the 15px row glyphs — not `--font-size-sm`, which made "fx" / "T" look
+ * larger than every icon beside them.
+ */
+.fxText {
+  font-size: calc(var(--icon-size-sm) * 0.72);
+  font-weight: var(--font-weight-bold);
+  font-style: italic;
+  font-family: var(--font-family-sans);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  display: block;
+  text-align: center;
+}
+
+.timelineSelectTrigger {
+  position: relative;
+  background: var(--color-timeline-switch-well);
+  border: 1px solid transparent;
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  padding: 0 18px 0 7px;
+  /* The row's height less a 3px inset each side — the same box the row's
+     hover draws, so pickers, switches and the name share one height. */
+  height: calc(100% - 6px);
+  min-height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  border-radius: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  text-align: left;
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/**
+ * Mode / T / Parent & Link fill their column.
+ *
+ * `inline-flex` sized these to their CONTENT, so a "None" parent was a 40px
+ * pill sitting under a 110px column headed "Parent & Link" — 70px of dead
+ * space, and the control looked unrelated to the label above it. Mode was 50 of
+ * 76 and T was 40 of 60, the same defect in smaller doses.
+ *
+ * Filling the column also buys room: a real parent layer's name gets ~110px
+ * before it ellipsises instead of ~40px, so most names now read in full.
+ */
+.modeCol .timelineSelectTrigger,
+.matteCol .timelineSelectTrigger,
+.parentCol .timelineSelectTrigger {
+  flex: 1;
+  min-width: 0;
+}
+
+.timelineSelectTrigger:hover {
+  background: var(--color-timeline-well-hover);
+  border-color: var(--color-timeline-well-border-hover);
+  color: var(--color-text-primary);
+}
+
+/* AE's popup chevron, drawn in CSS so every picker gets it without markup. */
+.timelineSelectTrigger::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-right: 1.3px solid var(--color-text-secondary);
+  border-bottom: 1.3px solid var(--color-text-secondary);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+/**
+ * Column heads — the legend that sits in the ruler strip above the tracks.
+ *
+ * Its gap, its padding and every column width MUST equal `.trackHeader`'s, or
+ * the legend names the wrong column. It had NO gap while `.trackHeader` had
+ * `var(--space-2)`, so each boundary shifted the heads 4px left of the controls
+ * they label — cumulatively 43px by the switches and 55px by Parent & Link.
+ */
+.colHeads {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--tl-col-gap);
+  padding: 0 var(--space-2);
+  min-width: max-content;
+  box-sizing: border-box;
+}
+
+.colHeadPreInfo {
+  width: var(--tl-col-preinfo);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
+  color: var(--color-text-secondary);
+  height: 22px;
+  margin-right: var(--tl-col-divider-space);
+  padding-right: var(--tl-col-divider-space);
+  border-right: var(--tl-col-rule);
+}
+
+/**
+ * One switch legend cell — same 22×22 slot as `.trackAction` on the rows.
+ * Icons and letter glyphs (fx / T) both centre in this box so the legend
+ * and the switches below share one visual grid.
+ */
+.colHeadItem {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 0;
+  color: inherit;
+}
+
+.colHeadItem > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* Fixed, not `flex: 1` — see the column model on `.root`. Flex resolved this to
+   99px here against 134px on the row, because the two containers' intrinsic
+   widths differ under `min-width: max-content`.
+ *
+ * Label size (`--font-size-sm`, 12px), not tiny (`xs` 11px) and no longer `md`
+ * (13px): this title sits in the same 22px strip as the 15px eye / lock /
+ * pop-out glyphs, and 11px next to those reads as a caption glued to oversized
+ * chrome — but 13px read as a heading, where AE's column legend is a quiet
+ * caption over the controls. 12px is the size that is legibly smaller than the
+ * layer names below without dropping out of the glyphs' optical band. Every
+ * legend cell shares it. Line-height matches `--icon-size-sm` so the text box
+ * and the icon box share a centre. */
+.colHeadLayer {
+  width: var(--tl-col-name);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  font-size: var(--font-size-md);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-regular);
+  padding-left: 0;
+  overflow: hidden;
+  line-height: var(--icon-size-sm);
+  white-space: nowrap;
+}
+
+.colHeadIndex {
+  flex: none;
+  /* Over the row's index: past the twirl (16), the label slot (11 + 2×4) and
+     the column's 2px gaps, then the same 22px centred cell. */
+  width: 22px;
+  margin-left: 39px;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-md);
+  line-height: var(--icon-size-sm);
+}
+
+.colHeadLayerLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  /* Starts with the layer NAME, after the row's kind glyph (16 + 2). */
+  margin-left: 12px;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.colHeadNameToggle {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.colHeadNameToggle:hover {
+  color: var(--color-text-primary);
+}
+
+.colHeadPopOut {
+  background: transparent;
+  border: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 0;
+  margin: 0;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 0;
+}
+
+.colHeadPopOut:hover {
+  color: var(--color-text-primary);
+}
+
+.colHeadAeSwitches {
+  width: var(--tl-col-switches);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 22px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+  margin-left: var(--tl-col-divider-space);
+  padding-left: var(--tl-col-divider-space);
+  border-left: var(--tl-col-rule);
+}
+
+/* Matches `.modeCol` exactly — same width, same divider, same spacing.
+   Same type size as Source Name so the whole legend strip is one scale. */
+.colHeadMode {
+  width: var(--tl-col-mode);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+  margin-left: var(--tl-col-divider-space);
+  padding-left: var(--tl-col-divider-space);
+  border-left: var(--tl-col-rule);
+  line-height: var(--icon-size-sm);
+  white-space: nowrap;
+}
+
+.colHeadMatte {
+  width: var(--tl-col-matte);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--icon-size-sm);
+  margin-left: var(--tl-col-divider-space);
+  padding-left: var(--tl-col-divider-space);
+  border-left: var(--tl-col-rule);
+  white-space: nowrap;
+}
+
+.colHeadParent {
+  width: var(--tl-col-parent);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--icon-size-sm);
+  margin-left: var(--tl-col-divider-space);
+  padding-left: var(--tl-col-divider-space);
+  border-left: var(--tl-col-rule);
+  white-space: nowrap;
+}
+
+.colHeadSwitches {
+  width: 65px;
+  flex: none;
+  text-align: right;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+  padding-right: 6px;
+}
+
+/* Category glyph — the hue lives on `color`.
+   A bare glyph, not a bordered chip: AE's timeline shows the layer's kind as a
+   small mark beside the name, and a boxed chip here read as a second control
+   the row does not have. Dropping the box also gives 6px back to the name. */
+/* The kind glyph is monochrome, as in AE: the label swatch carries colour.
+   Its own air before the name — at the column's 2px gap the two touched. */
+.trackIcon {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 100%;
+  flex: none;
+  margin: 0 var(--space-3) 0 var(--space-1);
+  color: var(--color-text-secondary);
+}
+
+.trackColorPicker {
+  width: 16px;
+  height: 16px;
+  /* Square, like AE's layer colour chip — a dot reads as a status light
+     (on/off/recording); a square chip reads as a swatch you can set. */
+  border-radius: 0;
+  border: 1px solid var(--color-divider);
+  padding: 0;
+  cursor: pointer;
+  outline: none;
+  background: none;
+  overflow: hidden;
+  flex: none;
+  margin-right: var(--space-2);
+}
+.trackColorPicker::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.trackColorPicker::-webkit-color-swatch {
+  border: none;
+  border-radius: 0;
+}
+
+.trackName {
+  flex: 1;
+  min-width: 80px;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: default;
+}
+
+/* The name's text: an ellipsis needs a block box — text straight inside the
+   flex .trackName was cut mid-letter with none ("Beat 1 — Boarc"). */
+.trackNameText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Character rig: a character's row says so after its name, and a part's row
+   names the bone it follows. Quiet text, never a second control. */
+.characterTag,
+.boneTag {
+  flex: none;
+  margin-left: 6px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.characterTag {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.boneTag {
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Inline rename input — appears on double-click, styled to look like the span */
+.trackNameInput {
+  flex: 1;
+  min-width: 80px;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  font-family: var(--font-family-sans);
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  padding: 0 4px;
+  outline: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  height: 20px;
+}
+
+.trackHeaderActions {
+  width: 65px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  flex: none;
+}
+
+/* Leftmost column, as in AE — the eye / solo / lock gutter is the panel's left
+   edge there, not something trailing the layer name. Width and rule must match
+   `.colHeadPreInfo` exactly. */
+.preInfoCol {
+  width: var(--tl-col-preinfo);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
+  /* The row's full height, so each switch's hover box IS the row's box. */
+  height: 100%;
+  margin-right: var(--tl-col-divider-space);
+  padding-right: var(--tl-col-divider-space);
+  border-right: var(--tl-col-rule);
+}
+
+/* Switch cells — After Effects' grammar (owner redesign 2026-10-14).
+     • on → the glyph, full strength, monochrome (AE colours none of them);
+     • off and available → a small dark well that holds the column, so every
+       row reads eye · well · well like AE and the column never looks empty;
+     • not available for this layer → an empty cell.
+   The well is a background square, not a border, so the 22px hit target and
+   the glyph's position are the same in every state. */
+.trackAction {
+  width: 22px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 0;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  /* The well matches the Mode / Parent pickers' height (the row less 3px
+     each side), so the row's controls are one height (owner 2026-10-14). */
+  background: linear-gradient(var(--color-timeline-switch-well), var(--color-timeline-switch-well)) center / 18px calc(100% - 6px) no-repeat;
+  border-radius: 2px;
+  box-sizing: border-box;
+  padding: 0;
+  flex: none;
+  line-height: 0;
+}
+
+.trackAction > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.trackAction:hover {
+  background-color: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+.trackAction[data-on] {
+  background: transparent;
+  color: var(--color-text-primary);
+}
+
+.trackAction[data-on]:hover {
+  background: var(--color-hover);
+}
+
+.trackAction:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+
+/* A switch that cannot apply to this layer: an empty cell, never a well. */
+.trackAction:disabled,
+.trackAction[data-spacer] {
+  background: transparent;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* Hidden track — dim the row. */
+/* Hidden track — dim the row. */
+.trackHeader[data-hidden] .trackName,
+.trackHeader[data-hidden] .trackIcon {
+  color: var(--color-text-muted);
+  opacity: 0.6;
+}
+
+/* Ghosted — outside the current Focus Mode context. */
+.trackHeader[data-ghost] {
+  opacity: 0.4;
+}
+
+/* ── Layer minimap (auto-appears when layers exceed one screen) ─── */
+.minimap {
+  position: absolute;
+  right: 0;
+  width: 12px;
+  z-index: 4;
+  background: color-mix(in srgb, var(--color-surface-0) 70%, transparent);
+  border-left: 1px solid var(--color-border);
+  cursor: pointer;
+}
+
+.minimapRow {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.minimapCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.minimapWindow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--color-primary-subtle);
+  border: 1px solid var(--color-primary);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* ── Disclosure chevron ────────────────────────────────────────── */
+.disclosure {
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-xs);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  flex: none;
+  transition:
+    color var(--motion-duration-fast) var(--motion-ease-standard),
+    background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.disclosure:hover {
+  color: var(--color-text-primary);
+  background: var(--color-hover);
+}
+
+.disclosureHidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ── A property group's row (Transform, Contents, Effects…) ───────────
+   As After Effects draws one: a twirl and the group's name on the row's own
+   ground, "Reset" as a link in the value column. No icon, no count chip, no
+   tinted band — a twirled-open layer is a quiet outline, not a stack of
+   headers. */
+.categoryHeader {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-right: var(--space-3);
+  padding-left: 88px;
+  border-bottom: 1px solid var(--color-timeline-row-rule);
+  background: var(--color-timeline-bg);
+  min-width: max-content;
+  box-sizing: border-box;
+  cursor: pointer;
+  user-select: none;
+}
+
+.categoryHeader:hover {
+  background: var(--color-hover);
+}
+
+/* The group's icon and its property count are not shown (the DOM keeps them
+   for the pinned copy and for tests that read the count). */
+.categoryIcon,
+.categoryBadge {
+  display: none;
+}
+
+.categoryName {
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-primary);
+}
+
+/* AE's "Reset" on a group row: a link where the values are, not a chip. */
+/* In the value column, where AE puts it. */
+.categoryReset {
+  position: absolute;
+  left: calc(var(--tl-values-x) + var(--tl-prop-pin, 0px));
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-sm);
+  color: var(--color-primary-text);
+  background: none;
+  border: none;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.categoryReset:hover,
+.categoryReset:focus-visible {
+  text-decoration: underline;
+}
+
+/* One applied effect's twirl (AE): the italic "fx" switch before its name.
+   On = the effect renders; off = applied but skipped, its name dimmed. */
+.categoryFx {
+  flex: none;
+  width: 18px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 3px;
+  background: none;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  font-style: italic;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.categoryFxOn {
+  color: var(--color-text-primary);
+  border-color: var(--color-border);
+}
+
+.categoryFx:hover,
+.categoryFx:focus-visible {
+  border-color: var(--color-primary);
+}
+
+.categoryHeaderOff .categoryName {
+  color: var(--color-text-tertiary);
+}
+
+/* ── Property sub-row header (Level 2 Indent) ───────────────────── */
+.propHeader {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-right: var(--space-2);
+  /* Indent inside its parent category accordion so property names start ~10-14px after parent category name. */
+  padding-left: 124px;
+  border-bottom: 1px solid var(--color-timeline-row-rule);
+  background: var(--color-timeline-bg);
+  min-width: max-content;
+  box-sizing: border-box;
+}
+
+.propName {
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-md);
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* The value fields used to squeeze the name to an ellipsis, so rows read as
+     "P…"/"S…" and were indistinguishable. The name gets first call on the row's
+     width — the fields shrink first, and the column is resizable. */
+  flex: 0 1 auto;
+  min-width: 86px;
+}
+
+/* Live, scrubbable values beside each property (AE keeps them here so an
+   animation can be built without crossing to the inspector). They sit between
+   the name and the keyframe navigator, and shrink before the name does. */
+/* AE's value column: every property's values start at one x — the switch
+   column's left edge (`--tl-values-x`) — whatever the name's length. */
+.propValues {
+  position: absolute;
+  left: calc(var(--tl-values-x) + var(--tl-prop-pin, 0px));
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+}
+
+/* Each value gets a real field wrapper — a well with a border, a tinted
+   background and a caret cursor. Bare numbers on the row background read as
+   LABELS, so nobody discovers they are editable; this is the affordance. The
+   accent tint separates "a number you can change" from the muted property name
+   next to it. */
+.propValues > * {
+  min-width: 44px;
+  max-width: 80px;
+  padding: 1px 4px;
+  /* At rest a value is an accent NUMBER on the row, the way After Effects
+     shows one — the colour alone says "editable". The well is drawn under the
+     pointer and while typing; drawn always, a twirled-open layer was a column
+     of blue boxes. */
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--color-primary-text);
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-md);
+  font-variant-numeric: tabular-nums;
+  cursor: ew-resize;
+  transition: all 0.1s ease;
+}
+
+.propValues > *:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-timeline-well));
+  background: var(--color-timeline-well);
+}
+
+/* Constrain Proportions: an icon before the values, not a value field. */
+.propValues > .propLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 0;
+  width: 18px;
+  height: 18px;
+  margin-right: 2px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  opacity: 0.45;
+  cursor: pointer;
+}
+
+.propValues > .propLink[data-on] {
+  color: var(--color-text-primary);
+  opacity: 1;
+}
+
+.propValues > .propLink:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+  opacity: 1;
+}
+
+.propValues > .propLink:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.propValues > *:focus-within {
+  border-color: var(--color-primary);
+  background: var(--color-timeline-well);
+}
+
+/* ── Header column resizer ─────────────────────────────────────── */
+/* The property names and their value fields need very different room depending
+   on what is twirled open; a fixed column either truncates names or wastes half
+   the panel. Sits on the column's edge, widened to a usable hit target. */
+.headerResizer {
+  position: relative;
+  z-index: 3;
+  width: 5px;
+  margin-left: -3px;
+  margin-right: -2px;
+  cursor: col-resize;
+  background: transparent;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.headerResizer:hover,
+.headerResizer:active {
+  background: color-mix(in srgb, var(--color-primary) 60%, transparent);
+}
+
+/* RAM-preview cache coverage — a thin green indicator line under the progress bar ruler. */
+/* AE's green "cached for playback" line: flat, no glow. */
+.cacheBar {
+  position: absolute;
+  height: 2px;
+  background: var(--color-timeline-cache);
+  border-radius: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Static placeholder rows (property tree before any keyframes): slightly
+   dimmed, with a leading stopwatch that enables animation. */
+.propHeaderStatic {
+  gap: var(--space-2);
+}
+
+/* The name reads the same animated or not — the stopwatch says which. */
+/* AE's expression `=` beside a property name: lit while it runs, dim when
+   disabled, red when the engine reports it failing. A click opens the editor. */
+.exprBadge {
+  flex: 0 0 auto;
+  height: 16px;
+  min-width: 16px;
+  padding: 0 3px;
+  margin-left: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-primary);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.exprBadge:hover {
+  border-color: var(--color-border);
+}
+
+.exprBadgeOff {
+  color: var(--color-text-tertiary);
+}
+
+.exprBadgeError {
+  color: var(--color-danger);
+}
+
+.propHeaderStatic .propName {
+  color: var(--color-text-secondary);
+}
+
+.propStopwatch[data-on] {
+  opacity: 1;
+  color: var(--color-primary);
+}
+
+.propStopwatch {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: var(--radius-xs);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  opacity: 0.6;
+  transition: var(--motion-hover-transition);
+}
+
+.propStopwatch:hover {
+  opacity: 1;
+  background: var(--color-hover);
+  color: var(--color-primary);
+}
+
+/* ── Keyframe navigator (AE's ◀ ◆ ▶) ───────────────────────────── */
+/* AE's ◀ ◆ ▶ sits at the row's left, under the A/V switch columns. */
+.propNav {
+  position: absolute;
+  left: calc(var(--space-2) + var(--tl-prop-pin, 0px));
+  top: 0;
+  bottom: 0;
+  width: var(--tl-col-preinfo);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.propNavBtn {
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-xs);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  opacity: 0.5;
+  transition: var(--motion-hover-transition);
+}
+
+.propNavBtn:hover:not(:disabled) {
+  opacity: 1;
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+.propNavBtn:disabled {
+  opacity: 0.18;
+  cursor: default;
+}
+
+/* Filled diamond = a keyframe sits at the playhead. */
+.propNavBtn[data-on] {
+  opacity: 1;
+  color: var(--color-primary);
+}
+
+.lanePropBg,
+.lanePropBg.laneAlt {
+  background: var(--color-timeline-bg);
+}
+
+/* ── Track row drag handle ─────────────────────────────────── */
+.dragHandle {
+  width: 14px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-muted);
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.15s;
+  flex: none;
+  margin-left: auto;
+}
+
+.trackHeader:hover .dragHandle {
+  opacity: 0.6;
+}
+
+.dragHandle:active {
+  cursor: grabbing;
+  opacity: 1;
+}
+
+/* Drop-target insertion line shown between rows during drag */
+.dropIndicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--color-primary);
+  box-shadow: 0 0 6px var(--color-primary);
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* Region past the composition end — clips may overhang it (AE-style). */
+.pastEndShade {
+  position: absolute;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-slate-1000) 22%, transparent);
+  border-left: 1px solid var(--color-border-strong);
+  box-sizing: border-box;
+}
+
+/* ── Keyframe snap indicator ─────────────────────────────────────── */
+/* Only drawn during a drag, and only when the drag actually latched onto
+   something. The frame grid gets no line — it is the fallback quantization,
+   not an alignment the user was aiming for, and a line on every drag would be
+   noise rather than feedback. */
+.kfSnapLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.kfSnapPlayhead {
+  background: var(--color-timeline-playhead);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--color-timeline-playhead) 70%, transparent);
+}
+
+.kfSnapKeyframe {
+  background: var(--color-primary);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--color-primary) 70%, transparent);
+}
+
+/* ── Clip snap indicator ──────────────────────────────────────────
+   Shares `.kfSnapLine`'s geometry; only the colour differs, so the line can
+   say WHAT the bar latched onto. A playhead hit reuses `.kfSnapPlayhead` — it
+   is the same object and must not read as two different things. The frame grid
+   still draws nothing, for the reason above. */
+.clipSnapClip {
+  background: var(--color-primary);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--color-primary) 70%, transparent);
+}
+
+.clipSnapMarker {
+  background: var(--color-warning);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--color-warning) 70%, transparent);
+}
+
+/* Work-area in/out and the comp bounds — structural edges rather than content,
+   so they get the quieter dashed treatment the graph editor uses. */
+.clipSnapBound {
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--color-text-secondary) 0,
+    var(--color-text-secondary) 3px,
+    transparent 3px,
+    transparent 6px
+  );
+}
+
+/* ── Property selection (proportional scrubbing acts on it) ─────────── */
+
+.propNameSelectable {
+  cursor: default;
+  border-radius: 2px;
+  padding: 0 3px;
+  margin-left: -3px;
+}
+.propNameSelectable:hover {
+  color: var(--color-text-primary);
+}
+.propNameSelectable:focus-visible {
+  outline: 1px solid var(--color-primary);
+  outline-offset: 1px;
+}
+/* Selected = AE's inverted property name: the name lights, not the row. */
+.propNameSelected,
+.propHeaderStatic .propNameSelected {
+  color: var(--color-primary-foreground);
+  background: var(--color-primary);
+}
+.propHeaderSelected {
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+
+
+/* ── Razor guide ──────────────────────────────────────────────────
+   Where a click would cut. Deliberately NOT one of the snap-indicator colours:
+   those report where a drag landed, this predicts where a click will land, and
+   two different meanings sharing a colour is how a user learns to ignore both.
+   Amber is the warning token because a razor is destructive and the line is the
+   only warning before the cut. */
+.razorLine {
+  background: var(--color-danger);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--color-danger) 70%, transparent);
+  z-index: 6;
+}
+
+/* ── Cursors per edit mode ────────────────────────────────────────
+   Driven by `data-edit-mode` on the root so a mode change repaints every clip
+   bar on every virtualized row without re-rendering any of them.
+
+   `!important` is load-bearing here and nowhere else in this file: `.clip`
+   writes `cursor` as an INLINE style (it depends on whether a drag handler is
+   wired), and an inline declaration beats any selector. The alternative is
+   threading the mode down into the memoized row component and re-rendering
+   every bar on every tool change. */
+.root[data-edit-mode='razor'] .clip,
+.root[data-edit-mode='razor'] .lanes {
+  /* No cursor: url() — a bundled SVG cursor is a second asset pipeline and a
+     silent fallback to `auto` wherever it fails to load. `crosshair` says
+     "place a point precisely", which is what the razor does, and the red guide
+     line carries the rest of the meaning. */
+  cursor: crosshair !important;
+}
+
+.root[data-edit-mode='razor'] .clipHandle {
+  /* The trim handles are inert under the razor — a bar's edge is the one place
+     a cut cannot go — so they must not advertise a resize. */
+  cursor: crosshair !important;
+}
+
+.root[data-edit-mode='slip'] .clip,
+.root[data-edit-mode='slide'] .clip {
+  cursor: ew-resize !important;
+}
+
+.root[data-edit-mode='roll'] .clip {
+  /* `col-resize` is the platform's "move this boundary" glyph — the only one
+     of the three that names a cut rather than a bar. */
+  cursor: col-resize !important;
+}
+
+/* ── Drag read-out (slip / slide / roll) ──────────────────────────
+   Fixed to the viewport and following the pointer, because these three edits
+   move the pointer well outside the lanes that started them. Tabular numerals
+   so the delta does not jitter horizontally as it counts through 9 → 10. */
+.dragHud {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-strong);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-micro);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+/* ── Transitions ──────────────────────────────────────────────────
+   A transition belongs to BOTH clips at a cut, so it is drawn as a bracket
+   spanning the two rows rather than as a bar in a lane of its own — a lane
+   would make it look like a third layer that could be moved independently of
+   the two it joins.
+
+   The box sits above the bars and below the playhead: it has to be grabbable
+   over a clip, and it must never hide the one line that says where you are. */
+.transitionBox {
+  position: absolute;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  padding: 0 2px;
+  border-radius: var(--radius-sm, 3px);
+  /* The bracket reads as an OVERLAP, not as a fill: a solid block would hide
+     both bars' waveforms and thumbnails exactly where the user is judging the
+     edit. Hatching says "these two share this span". */
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-primary) 26%, transparent) 0 4px,
+    transparent 4px 8px
+  );
+  border: 1px solid color-mix(in srgb, var(--color-primary) 65%, transparent);
+  /* Left and right edges are the bracket's serifs — heavier, because they are
+     the parts you can actually grab. */
+  border-left-width: 3px;
+  border-right-width: 3px;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+/* The dips borrow the colour they are named after, so four brackets in one comp
+   are told apart at a glance rather than by reading four labels. */
+.transitionBox[data-kind='dipToBlack'] {
+  background: repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.55) 0 4px, transparent 4px 8px);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.transitionBox[data-kind='dipToWhite'] {
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.5) 0 4px, transparent 4px 8px);
+  border-color: rgba(255, 255, 255, 0.75);
+}
+
+.transitionBox[data-kind='wipe'] {
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-accent, var(--color-primary)) 30%, transparent) 0 5px,
+    transparent 5px 10px
+  );
+  border-color: color-mix(in srgb, var(--color-accent, var(--color-primary)) 70%, transparent);
+}
+
+.transitionBoxSelected {
+  outline: 1px solid var(--color-primary);
+  outline-offset: 1px;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-primary) 55%, transparent);
+}
+
+/* The grips. Wider than they look: the visible serif is the border, and this
+   sits over it so the pointer target is a comfortable 7px without the bracket
+   growing fat enough to hide the frames underneath. */
+.transitionGrip {
+  width: 7px;
+  align-self: stretch;
+  flex: 0 0 auto;
+  cursor: ew-resize;
+  background: transparent;
+}
+
+.transitionGrip:hover {
+  background: color-mix(in srgb, var(--color-primary) 45%, transparent);
+}
+
+.transitionLabel {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  padding: 0 2px;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-primary);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+/* The kind label is also the alignment toggle, so it takes pointer events back
+   from `.transitionLabel` — which gives them up so a drag across the bracket
+   reaches the grips. Otherwise it stays a label: no button chrome, no shift on
+   press, just a hover tint saying it is live. */
+.transitionAlign {
+  pointer-events: auto;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 2px;
+}
+
+.transitionAlign:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.transitionAlign:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* ── Cut drop marker ──────────────────────────────────────────────
+   Rendered only while a chip is in flight, and inert: it sits exactly where
+   both clips' trim handles are, so anything interactive here would swallow the
+   gesture a user most often wants at a cut. */
+.cutZone {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  border-radius: 2px;
+  border: 1px dashed color-mix(in srgb, var(--color-text-tertiary) 60%, transparent);
+}
+
+.cutZoneOver {
+  background: color-mix(in srgb, var(--color-primary) 35%, transparent);
+  border: 1px solid var(--color-primary);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-primary) 60%, transparent);
+}
+
+/* Why a transition was refused. Anchored under the tool row rather than floated
+   over the lanes, because the fix — a shorter transition, or trimming the clips
+   — is made in the timeline it must not cover. */
+.transitionError {
+  position: absolute;
+  z-index: 61;
+  /* Just under the ruler's top edge — the tool row it used to sit under is
+     the panel's toolbar now, outside this component. */
+  top: var(--space-1);
+  left: var(--space-3);
+  right: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-danger);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-micro);
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+/* ── "What changed" heat ─────────────────────────────────────────
+   A tint drawn OVER the rows, never a property of a row: a clip bar is
+   memoised precisely so it does not re-render for something it does not
+   depend on, and a `hot` prop would defeat that for every bar on every AI
+   run. Both are click-through — the answer to "what changed" must never sit
+   between the pointer and the thing it is pointing out. */
+.heatClip {
+  position: absolute;
+  border-radius: 4px;
+  background: var(--color-timeline-heat);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-warning, #e0a63a) 80%, transparent);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.heatKeyframe {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: var(--color-timeline-heat);
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* ── Transcript lane ─────────────────────────────────────────────
+   Chips at the words' own times. Under the ruler, inside the sticky chrome,
+   so the words stay beside the picture they describe at any scroll. */
+.transcriptLane {
+  position: relative;
+  background: var(--color-surface-1);
+  border-bottom: 1px solid var(--color-border);
+  overflow: hidden;
+}
+
+.transcriptWord {
+  position: absolute;
+  top: 2px;
+  height: 16px;
+  padding: 0 3px;
+  border: none;
+  border-radius: 2px;
+  background: var(--color-timeline-transcript-word);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-micro, 10px);
+  line-height: 16px;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.transcriptWord:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+.transcriptWordSelected {
+  background: var(--color-timeline-transcript-word-selected);
+  color: var(--color-primary-foreground);
+}
+
+/* An estimated timing is drawn as such rather than quietly: the chip is
+   positioned by dividing a sentence across its words, and a user cutting to
+   the frame has to know which chips are a measurement and which are a guess. */
+.transcriptWordEstimated {
+  border-bottom: 1px dotted var(--color-text-tertiary);
+}
+
+.transcriptWordText {
+  display: block;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.transcriptDelete {
+  position: absolute;
+  top: 1px;
+  height: 18px;
+  padding: 0 8px;
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-sm, 3px);
+  background: var(--color-surface-1);
+  color: var(--color-danger);
+  font-size: var(--font-size-micro, 10px);
+  cursor: pointer;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.transcriptDelete:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* ── The pinned category heading ─────────────────────────────────
+   One extra copy of the heading, drawn over the rows it names. Opaque and
+   shadowed so it reads as sitting ABOVE them rather than as a duplicate row
+   that has somehow got out of order. */
+.categoryHeaderSticky {
+  background: var(--color-surface-2);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+/* The pinned layer row (both halves) — see `stickyStack.ts`. The layer-row
+   colour is translucent in the light theme, so it is laid over the panel's
+   own background or the rows scrolled under it would show through. z-index 3
+   with the playhead's: the playhead comes later in the lanes, so it stays on
+   top of the band; the header lifts its copy over the group heading inline. */
+.pinnedRow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  background:
+    linear-gradient(var(--color-timeline-layer-row), var(--color-timeline-layer-row)),
+    var(--color-timeline-bg);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+/* ── Keyframe selection bar (KeyframeSelectionBar.tsx) ───────────────────
+   The dock covers the LANES' own grid cell (column 3), so the bar floats over
+   them at the bottom centre with no geometry of its own to keep in sync and
+   never scrolls with them. Absolute, not an in-flow grid item: an explicitly
+   placed item in that cell would push the lanes, which are auto-placed, into
+   a new row. The dock is also the size container: whether the labels fit is
+   a question about the LANES' width, whatever the header column takes. */
+.keySelDock {
+  position: absolute;
+  grid-column: 3;
+  grid-row: 1;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 12px var(--space-3);
+  pointer-events: none;
+  container-type: size;
+}
+
+/* Too narrow for the words: icons only (each keeps its tooltip). */
+@container (max-width: 700px) {
+  .keySelLabel {
+    display: none;
+  }
+}
+
+/* A panel dragged down to a sliver: the bar would sit on the ruler and hide
+   the only rows left. F9 and the right-click menu still work there. */
+@container (max-height: 110px) {
+  /* Scoped through the dock so it outranks `.keySelBar`'s own `display`
+     further down (same specificity would lose to the later rule). */
+  .keySelDock .keySelBar {
+    display: none;
+  }
+}
+
+.keySelBar {
+  pointer-events: auto;
+  animation: keySelIn 140ms var(--motion-ease-standard, ease-out);
+  transition: opacity 120ms ease-out;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--color-surface-3);
+  border: 1px solid var(--color-border-strong);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+@keyframes keySelIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .keySelBar {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* A drag that started elsewhere is crossing: see through, click through. */
+.keySelPassThrough {
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+.keySelCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 8px;
+  margin-right: 2px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  border-right: 1px solid var(--color-border);
+}
+
+.keySelLayers {
+  font-weight: 400;
+  color: var(--color-text-tertiary);
+}
+
+/* The ease the whole selection already has. */
+.keySelOn,
+.keySelOn:hover {
+  background: var(--color-primary-subtle);
+  color: var(--color-primary-text);
+}
+
+.keySelDivider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--color-border);
+}
+
+/* Lanes half of the pinned group heading: blank, as the real one is. Drawn
+   before the layer band, so it slides under it while the next layer pushes
+   both off. */
+.pinnedLaneGroup {
+  background: var(--color-surface-2);
+}
+
+/* ── Row height grip ─────────────────────────────────────────────
+   On the seam where the header column meets the lanes, so the two size
+   gestures — column width, row height — share one edge. */
+.rowHeightGrip {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 16px;
+  color: var(--color-text-tertiary);
+  cursor: ns-resize;
+  opacity: 0.5;
+  z-index: 1;
+}
+
+.rowHeightGrip:hover {
+  opacity: 1;
+  color: var(--color-primary);
+}
+
+
+/* ── Trim-handle hit region ──────────────────────────────────────
+   The handle DRAWS as a 10px edge and HITS as ~24. The outward half of the
+   pad is clipped by the bar's own `overflow: hidden`, so the extra reach is
+   inward — which is the side the pointer approaches from anyway.
+
+   On a narrow bar the pad collapses with the handle: below three handle
+   widths the body would otherwise be unreachable, and moving a clip is the
+   gesture you lose. That precedence is the same rule `[data-narrow]` states
+   for the visual handle above. */
+.clipHandle::before {
+  content: "";
+  position: absolute;
+  inset: 0 -7px;
+}
+
+.clip[data-narrow] .clipHandle::before {
+  inset: 0;
+}
+
+/* An editable In / Out / Duration / Stretch cell: reads as text until focused. */
+.extraColInput {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 2px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: inherit;
+}
+
+.extraColInput:hover:not(:disabled) {
+  border-color: var(--color-field-border);
+}
+
+.extraColInput:focus {
+  outline: none;
+  border-color: var(--color-focus-ring);
+  background: var(--color-surface-0);
+}
+
+/* Where a dragged Library transition will land: a lit bar end. */
+.transitionEdgeTarget {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 6px;
+  background: var(--color-primary);
+  opacity: 0.8;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* The layer's label swatch (AE): a flat chip that opens the named label menu. */
+/* AE's label chip: a small solid square in its own slot after the twirl. */
+.labelSwatch {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  margin: 0 var(--space-2);
+  padding: 0;
+  border: none;
+  border-radius: 1px;
+  cursor: pointer;
+}
+
+.labelSwatch:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/* Object Matte: the frames a selection has been propagated to (AE 26's green
+   segments along the bottom of the layer bar). Above the clip, under the
+   keyframes; never takes the pointer. */
+.matteSpan {
+  position: absolute;
+  height: 3px;
+  border-radius: 1.5px;
+  background: var(--color-success);
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* An Object Matte selection's mode (Add / Subtract), read-only text in the value column. */
+.propValues > .selectionMode {
+  max-width: none;
+  border: none;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  cursor: default;
+}

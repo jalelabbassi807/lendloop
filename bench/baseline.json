@@ -1,0 +1,553 @@
+{
+  "machine": {
+    "platform": "win32",
+    "cpuModel": "AMD Ryzen 7 8845HS w/ Radeon 780M Graphics",
+    "cores": 16,
+    "node": "v24.16.0"
+  },
+  "commit": "affdf26a",
+  "timestamp": "2026-09-22T12:45:36.881Z",
+  "node": "v24.16.0",
+  "note": "Written by `npm run bench:baseline` from .artifacts/bench/results.json. Compare only against the same machine class; regenerate after an intentional perf change.",
+  "records": [
+    {
+      "name": "buildSnapshot/animated-paths-300",
+      "metric": "buildSnapshot.min",
+      "unit": "ms",
+      "value": 3.7518,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/animated-paths-300",
+      "metric": "flatten.min",
+      "unit": "ms",
+      "value": 3.7363,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/deep-chain-200x50",
+      "metric": "buildSnapshot.min",
+      "unit": "ms",
+      "value": 1.713,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/deep-chain-200x50",
+      "metric": "flatten.min",
+      "unit": "ms",
+      "value": 0.7105,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/deep-chains-1000x8",
+      "metric": "buildSnapshot.min",
+      "unit": "ms",
+      "value": 10.5332,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/deep-chains-1000x8",
+      "metric": "flatten.min",
+      "unit": "ms",
+      "value": 3.6359,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/flat-shapes-1000",
+      "metric": "buildSnapshot.min",
+      "unit": "ms",
+      "value": 9.2826,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/flat-shapes-1000",
+      "metric": "flatten.min",
+      "unit": "ms",
+      "value": 3.222,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/flat-shapes-2000",
+      "metric": "buildSnapshot.min",
+      "unit": "ms",
+      "value": 21.1835,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/flat-shapes-2000",
+      "metric": "flatten.min",
+      "unit": "ms",
+      "value": 6.5637,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/flat-shapes-500",
+      "metric": "buildSnapshot.min",
+      "unit": "ms",
+      "value": 4.4249,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/flat-shapes-500",
+      "metric": "flatten.min",
+      "unit": "ms",
+      "value": 1.6622,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/precomps-50x20-cache-off",
+      "metric": "buildSnapshot.min",
+      "unit": "ms",
+      "value": 11.6434,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/precomps-50x20-cache-off",
+      "metric": "flatten.min",
+      "unit": "ms",
+      "value": 4.0749,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/precomps-50x20",
+      "metric": "buildSnapshot.min",
+      "unit": "ms",
+      "value": 1.3386,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/precomps-50x20",
+      "metric": "flatten.min",
+      "unit": "ms",
+      "value": 4.0671,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/text-200",
+      "metric": "buildSnapshot.min",
+      "unit": "ms",
+      "value": 2.3973,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/text-200",
+      "metric": "flatten.min",
+      "unit": "ms",
+      "value": 0.784,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/text-feed-200-paused",
+      "metric": "buildSnapshot.min",
+      "unit": "ms",
+      "value": 3.1156,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/text-feed-200-paused",
+      "metric": "feed.min",
+      "unit": "ms",
+      "value": 0.9401,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/text-feed-200-paused",
+      "metric": "flatten.min",
+      "unit": "ms",
+      "value": 0.7953,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/text-feed-200-reuse-off",
+      "metric": "buildSnapshot.min",
+      "unit": "ms",
+      "value": 3.2314,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/text-feed-200-reuse-off",
+      "metric": "feed.min",
+      "unit": "ms",
+      "value": 0.9513,
+      "samples": 180
+    },
+    {
+      "name": "buildSnapshot/text-feed-200-reuse-off",
+      "metric": "flatten.min",
+      "unit": "ms",
+      "value": 0.8007,
+      "samples": 180
+    },
+    {
+      "name": "deepPrecomp/8levels-1080p",
+      "metric": "full.dropped",
+      "unit": "count",
+      "value": 15,
+      "samples": 0
+    },
+    {
+      "name": "deepPrecomp/8levels-1080p",
+      "metric": "full.intervalP50",
+      "unit": "ms",
+      "value": 33.3,
+      "samples": 45
+    },
+    {
+      "name": "deepPrecomp/8levels-1080p",
+      "metric": "full.renderP50",
+      "unit": "ms",
+      "value": 10.42,
+      "samples": 46
+    },
+    {
+      "name": "deepPrecomp/8levels-1080p",
+      "metric": "full.renderP95",
+      "unit": "ms",
+      "value": 11.7,
+      "samples": 46
+    },
+    {
+      "name": "deepPrecomp/8levels-1080p",
+      "metric": "half.dropped",
+      "unit": "count",
+      "value": 0,
+      "samples": 0
+    },
+    {
+      "name": "deepPrecomp/8levels-1080p",
+      "metric": "half.intervalP50",
+      "unit": "ms",
+      "value": 33.3,
+      "samples": 59
+    },
+    {
+      "name": "deepPrecomp/8levels-1080p",
+      "metric": "half.renderP50",
+      "unit": "ms",
+      "value": 4.58,
+      "samples": 60
+    },
+    {
+      "name": "deepPrecomp/8levels-1080p",
+      "metric": "half.renderP95",
+      "unit": "ms",
+      "value": 5.42,
+      "samples": 60
+    },
+    {
+      "name": "editLatency/3000layers-1080p",
+      "metric": "build.wall",
+      "unit": "ms",
+      "value": 6852.4,
+      "samples": 1
+    },
+    {
+      "name": "editLatency/3000layers-1080p",
+      "metric": "edit.commandP50",
+      "unit": "ms",
+      "value": 2.9,
+      "samples": 20
+    },
+    {
+      "name": "editLatency/3000layers-1080p",
+      "metric": "edit.p50",
+      "unit": "ms",
+      "value": 97.7,
+      "samples": 20
+    },
+    {
+      "name": "editLatency/3000layers-1080p",
+      "metric": "edit.p95",
+      "unit": "ms",
+      "value": 144.3,
+      "samples": 20
+    },
+    {
+      "name": "export/jpeg-stage-1080p",
+      "metric": "fps.best10",
+      "unit": "fps",
+      "value": 32.7316,
+      "samples": 180
+    },
+    {
+      "name": "export/jpeg-stage-1080p",
+      "metric": "frame.best10",
+      "unit": "ms",
+      "value": 30.5515,
+      "samples": 180
+    },
+    {
+      "name": "export/raw-pipe-1080p",
+      "metric": "fps.best10",
+      "unit": "fps",
+      "value": 121.1009,
+      "samples": 180
+    },
+    {
+      "name": "export/raw-pipe-1080p",
+      "metric": "frame.best10",
+      "unit": "ms",
+      "value": 8.2576,
+      "samples": 180
+    },
+    {
+      "name": "export/solid-text-shapes-1080p",
+      "metric": "fps.best10",
+      "unit": "fps",
+      "value": 175.6997,
+      "samples": 180
+    },
+    {
+      "name": "export/solid-text-shapes-1080p",
+      "metric": "frame.best10",
+      "unit": "ms",
+      "value": 5.6915,
+      "samples": 180
+    },
+    {
+      "name": "generatorField/10000",
+      "metric": "bounds.min",
+      "unit": "ms",
+      "value": 3.5352,
+      "samples": 20
+    },
+    {
+      "name": "generatorField/10000",
+      "metric": "flatten.min",
+      "unit": "ms",
+      "value": 0.0228,
+      "samples": 20
+    },
+    {
+      "name": "generatorField/10000",
+      "metric": "render.min",
+      "unit": "ms",
+      "value": 2.1581,
+      "samples": 20
+    },
+    {
+      "name": "generatorField/10000",
+      "metric": "validate.min",
+      "unit": "ms",
+      "value": 3.5545,
+      "samples": 20
+    },
+    {
+      "name": "generatorField/50000",
+      "metric": "bounds.min",
+      "unit": "ms",
+      "value": 20.636,
+      "samples": 20
+    },
+    {
+      "name": "generatorField/50000",
+      "metric": "flatten.min",
+      "unit": "ms",
+      "value": 0.0143,
+      "samples": 20
+    },
+    {
+      "name": "generatorField/50000",
+      "metric": "render.min",
+      "unit": "ms",
+      "value": 2.2545,
+      "samples": 20
+    },
+    {
+      "name": "generatorField/50000",
+      "metric": "validate.min",
+      "unit": "ms",
+      "value": 19.1851,
+      "samples": 20
+    },
+    {
+      "name": "longTimeline/30min-200layers",
+      "metric": "build.wall",
+      "unit": "ms",
+      "value": 48680.9,
+      "samples": 1
+    },
+    {
+      "name": "longTimeline/30min-200layers",
+      "metric": "edit.command",
+      "unit": "ms",
+      "value": 4.4,
+      "samples": 1
+    },
+    {
+      "name": "longTimeline/30min-200layers",
+      "metric": "edit.toFrame",
+      "unit": "ms",
+      "value": 20.2,
+      "samples": 1
+    },
+    {
+      "name": "longTimeline/30min-200layers",
+      "metric": "firstFrame.wall",
+      "unit": "ms",
+      "value": 328.3,
+      "samples": 1
+    },
+    {
+      "name": "longTimeline/30min-200layers",
+      "metric": "keyIndex.active",
+      "unit": "count",
+      "value": 0,
+      "samples": 0
+    },
+    {
+      "name": "longTimeline/30min-200layers",
+      "metric": "seek.0s.wall",
+      "unit": "ms",
+      "value": 180.6,
+      "samples": 1
+    },
+    {
+      "name": "longTimeline/30min-200layers",
+      "metric": "seek.10min.wall",
+      "unit": "ms",
+      "value": 93.9,
+      "samples": 1
+    },
+    {
+      "name": "longTimeline/30min-200layers",
+      "metric": "seek.29min.wall",
+      "unit": "ms",
+      "value": 62.6,
+      "samples": 1
+    },
+    {
+      "name": "manySources/150clips-5min",
+      "metric": "engineMemory.MB",
+      "unit": "count",
+      "value": 3661.9,
+      "samples": 0
+    },
+    {
+      "name": "manySources/150clips-5min",
+      "metric": "open.import",
+      "unit": "ms",
+      "value": 1197,
+      "samples": 1
+    },
+    {
+      "name": "manySources/150clips-5min",
+      "metric": "open.wall",
+      "unit": "ms",
+      "value": 7098.4,
+      "samples": 1
+    },
+    {
+      "name": "manySources/150clips-5min",
+      "metric": "scrub.max",
+      "unit": "ms",
+      "value": 6575.8,
+      "samples": 10
+    },
+    {
+      "name": "manySources/150clips-5min",
+      "metric": "scrub.p50",
+      "unit": "ms",
+      "value": 9.8,
+      "samples": 10
+    },
+    {
+      "name": "manySources/150clips-5min",
+      "metric": "threads",
+      "unit": "count",
+      "value": 250,
+      "samples": 0
+    },
+    {
+      "name": "rasterKey/animated-paths-300",
+      "metric": "key.min",
+      "unit": "ms",
+      "value": 0.4225,
+      "samples": 180
+    },
+    {
+      "name": "rasterKey/flat-shapes-1000",
+      "metric": "key.min",
+      "unit": "ms",
+      "value": 0.2825,
+      "samples": 180
+    },
+    {
+      "name": "rasterKey/text-200",
+      "metric": "key.min",
+      "unit": "ms",
+      "value": 0.1537,
+      "samples": 180
+    },
+    {
+      "name": "scrubLatency/1500layers-idlePrefetch",
+      "metric": "grab.p50",
+      "unit": "ms",
+      "value": 47,
+      "samples": 12
+    },
+    {
+      "name": "scrubLatency/1500layers-idlePrefetch",
+      "metric": "grab.p95",
+      "unit": "ms",
+      "value": 71,
+      "samples": 12
+    },
+    {
+      "name": "scrubLatency/40fx-1080p",
+      "metric": "click.p50",
+      "unit": "ms",
+      "value": 9.4,
+      "samples": 16
+    },
+    {
+      "name": "scrubLatency/40fx-1080p",
+      "metric": "click.p95",
+      "unit": "ms",
+      "value": 10.1,
+      "samples": 16
+    },
+    {
+      "name": "scrubLatency/40fx-1080p",
+      "metric": "drag.firstMax",
+      "unit": "ms",
+      "value": 57.1,
+      "samples": 3
+    },
+    {
+      "name": "scrubLatency/40fx-1080p",
+      "metric": "drag.lagP50",
+      "unit": "ms",
+      "value": 9.4,
+      "samples": 297
+    },
+    {
+      "name": "scrubLatency/40fx-1080p",
+      "metric": "drag.lagP95",
+      "unit": "ms",
+      "value": 30.6,
+      "samples": 297
+    },
+    {
+      "name": "scrubLatency/40fx-1080p",
+      "metric": "drag.seekRttP50",
+      "unit": "ms",
+      "value": 0.6,
+      "samples": 359
+    },
+    {
+      "name": "scrubLatency/40fx-1080p",
+      "metric": "drag.settleMax",
+      "unit": "ms",
+      "value": 19.2,
+      "samples": 3
+    },
+    {
+      "name": "scrubLatency/40fx-1080p",
+      "metric": "drag.shown",
+      "unit": "count",
+      "value": 297,
+      "samples": 360
+    }
+  ]
+}

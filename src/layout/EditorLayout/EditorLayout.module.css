@@ -1,0 +1,92 @@
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-panel);
+  overflow: hidden;
+}
+
+.body {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  background: var(--color-panel);
+}
+
+.split {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.workspacePane {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: var(--color-panel);
+}
+
+/* ── Detached-panel placeholder ────────────────────────────────────
+   Shown in a pane whose panel has been popped into its own window. It is a
+   real empty state, so it gets the same type scale, tokens and control
+   sizing as the rest of the chrome rather than an ad-hoc inline style. */
+.detached {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  height: 100%;
+  background: var(--color-panel);
+  color: var(--color-text-tertiary);
+}
+
+/* The timeline is a short pane, so its placeholder lays out on one line. */
+.detachedRow {
+  flex-direction: row;
+  gap: var(--space-5);
+}
+
+.detachedLabel {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.detachedActions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.timelinePane {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  background: var(--color-panel);
+}
+
+@media (max-width: 640px) {
+  .workspacePane {
+    min-height: 160px;
+  }
+  .timelinePane {
+    min-height: 120px;
+  }
+}

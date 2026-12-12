@@ -1,0 +1,267 @@
+/**
+ * Style presets — one-click composed looks (glass, neon, soft-UI, chrome text…).
+ *
+ * Every preset is built ONLY from primitives the renderer already supports:
+ * multi-fill (`fillPaints`), gradients, multi-stroke (`strokes`), corner radius,
+ * opacity, blend mode and layer styles (drop shadow / outer glow). Several of
+ * those — the multi-fill and multi-stroke stacks especially — were fully wired
+ * in the engine with no UI to reach them, which is a large part of why the app
+ * felt like it had no styling depth.
+ *
+ * A preset is a plain description, not a special node type: applying one writes
+ * ordinary props, so everything stays editable afterwards and animates through
+ * the normal keyframe path.
+ *
+ * Undo caveat: applying a preset is a handful of separate prop writes ending in
+ * one `bumpScene`, and history records a debounced whole-document snapshot —
+ * so it *usually* undoes in one step because those writes land inside the same
+ * debounce window, NOT because it is a single command. An edit made immediately
+ * before or after can be swallowed into the same step.
+ *
+ * `glass` and `frosted` request REAL backdrop blur (`backdropBlur`), which blurs
+ * what is BEHIND the layer and shows it through the layer's alpha. A normal blur
+ * effect blurs the layer itself, which is why glass was previously only a
+ * translucent fill approximation.
+ */
+
+import { solidFill, linearFill, radialFill,  type FillPaint, type ColorStop } from '@core/paint/fill';
+import { defaultStroke,  type Stroke } from '@core/paint/stroke';
+import {  type LayerStyles } from '@core/effects/layerStyles';
+import {  type LayerBlendMode } from '@core/effects/blendMode';
+import { t } from '@core/i18n';
+
+export type StylePresetCategory = 'surface' | 'outline' | 'text' | 'depth' | 'material';
+
+export interface StylePreset {
+  id: string;
+  label: string;
+  category: StylePresetCategory;
+  /** One line explaining what it does — shown as the swatch tooltip. */
+  hint: string;
+  /** Bottom→top fill stack. */
+  fills: (accent: string) => FillPaint[];
+  /** Bottom→top stroke stack (empty = no outline). */
+  strokes?: (accent: string) => Stroke[];
+  styles?: (accent: string) => LayerStyles;
+  cornerRadius?: number;
+  opacity?: number;
+  blend?: LayerBlendMode;
+  /** Frosted-glass backdrop blur radius (comp px). */
+  backdropBlur?: number;
+  /**
+   * 3D material response — how the lit shader treats the surface.
+   *
+   * These arrived as a SIXTH hard-coded preset grid living in the Transform
+   * panel ("Pro 3D Material Presets"), which also wrote the layer's fill and so
+   * silently discarded whatever colour the user had chosen, from a panel that
+   * does not own fill. Folding them in here puts every preset behind one
+   * registry and one apply path.
+   */
+  specular?: number;
+  shininess?: number;
+}
+
+function stops(...list: Array<[number, string]>): ColorStop[] {
+  return list.map(([offset, color], i) => ({ id: `sp_${i}`, offset, color }));
+}
+
+function grad(angle: number, ...list: Array<[number, string]>): FillPaint {
+  return { ...linearFill(), angle, stops: stops(...list) };
+}
+
+/** Hex + alpha → 8-digit hex, which the paint layer already understands. */
+function alpha(hex: string, a: number): string {
+  const byte = Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0');
+  return `${hex}${byte}`;
+}
+
+function stroke(color: string, width: number, extra: Partial<Stroke> = {}): Stroke {
+  return { ...defaultStroke(color), width, ...extra };
+}
+
+export const STYLE_PRESETS: readonly StylePreset[] = [
+  // ── Surfaces ────────────────────────────────────────────────────
+  {
+    id: 'glass',
+    get label() { return t('core.stylePresets.glass', 'Glass'); },
+    category: 'surface',
+    get hint() { return t('core.stylePresets.glassHint', 'Frosted acrylic — actually blurs the artwork behind it'); },
+    cornerRadius: 24,
+    backdropBlur: 18,
+    fills: () => [
+      solidFill(alpha('#ffffff', 0.10)),
+      grad(160, [0, alpha('#ffffff', 0.28)], [0.45, alpha('#ffffff', 0.04)], [1, alpha('#ffffff', 0.0)]),
+    ],
+    strokes: () => [stroke(alpha('#ffffff', 0.45), 1.5)],
+    styles: () => ({
+      dropShadow: { enabled: true, color: '#000000', opacity: 0.35, distance: 18, angle: 90, blur: 36 },
+    }),
+  },
+  {
+    id: 'soft-ui',
+    get label() { return t('core.stylePresets.softUi', 'Soft UI'); },
+    category: 'surface',
+    get hint() { return t('core.stylePresets.softUiHint', 'Neumorphic pad — matched light and dark shadows, almost no outline'); },
+    cornerRadius: 28,
+    backdropBlur: 6,
+    fills: (a) => [grad(145, [0, alpha('#ffffff', 0.14)], [1, alpha(a, 0.06)])],
+    strokes: () => [stroke(alpha('#ffffff', 0.16), 1)],
+    styles: () => ({
+      dropShadow: { enabled: true, color: '#000000', opacity: 0.55, distance: 14, angle: 115, blur: 26 },
+      outerGlow: { enabled: true, color: '#ffffff', opacity: 0.20, size: 18 },
+    }),
+  },
+  {
+    id: 'input-field',
+    get label() { return t('core.stylePresets.inputField', 'Input Field'); },
+    category: 'surface',
+    get hint() { return t('core.stylePresets.inputFieldHint', 'Recessed control surface with a crisp border — for form and UI mockups'); },
+    cornerRadius: 12,
+    fills: () => [solidFill(alpha('#000000', 0.35))],
+    strokes: () => [stroke(alpha('#ffffff', 0.22), 1.5)],
+    styles: () => ({
+      dropShadow: { enabled: true, color: '#000000', opacity: 0.45, distance: 2, angle: 90, blur: 6 },
+    }),
+  },
+  {
+    id: 'gradient-card',
+    get label() { return t('core.stylePresets.gradientCard', 'Gradient Card'); },
+    category: 'surface',
+    get hint() { return t('core.stylePresets.gradientCardHint', 'Saturated two-tone card with a lifted shadow'); },
+    cornerRadius: 20,
+    fills: (a) => [grad(135, [0, a], [1, '#7b2ff7'])],
+    styles: (a) => ({
+      dropShadow: { enabled: true, color: a, opacity: 0.40, distance: 20, angle: 90, blur: 40 },
+    }),
+  },
+
+  // ── Outlines ────────────────────────────────────────────────────
+  {
+    id: 'neon',
+    get label() { return t('core.stylePresets.neon', 'Neon'); },
+    category: 'outline',
+    get hint() { return t('core.stylePresets.neonHint', 'Hollow shape with a saturated glowing rim'); },
+    fills: () => [solidFill('#00000000')],
+    strokes: (a) => [stroke(a, 3)],
+    styles: (a) => ({
+      outerGlow: { enabled: true, color: a, opacity: 1, size: 26 },
+    }),
+    blend: 'screen',
+  },
+  {
+    id: 'outline',
+    get label() { return t('core.stylePresets.outline', 'Outline'); },
+    category: 'outline',
+    get hint() { return t('core.stylePresets.outlineHint', 'Flat hollow shape — no fill, single clean stroke'); },
+    fills: () => [solidFill('#00000000')],
+    strokes: (a) => [stroke(a, 2)],
+  },
+  {
+    id: 'sticker',
+    get label() { return t('core.stylePresets.sticker', 'Sticker'); },
+    category: 'outline',
+    get hint() { return t('core.stylePresets.stickerHint', 'Solid fill inside a thick white keyline, with a contact shadow'); },
+    cornerRadius: 16,
+    fills: (a) => [solidFill(a)],
+    // Two strokes: the white keyline over a slightly wider dark edge.
+    strokes: () => [stroke('#00000055', 14), stroke('#ffffff', 8)],
+    styles: () => ({
+      dropShadow: { enabled: true, color: '#000000', opacity: 0.45, distance: 10, angle: 90, blur: 12 },
+    }),
+  },
+
+  // ── Text ────────────────────────────────────────────────────────
+  {
+    id: 'chrome-text',
+    get label() { return t('core.stylePresets.chromeText', 'Chrome'); },
+    category: 'text',
+    get hint() { return t('core.stylePresets.chromeTextHint', 'Metallic vertical ramp with a dark edge — classic title treatment'); },
+    fills: () => [grad(90,
+      [0, '#ffffff'], [0.35, '#c9d4e0'], [0.5, '#7d8794'], [0.52, '#e8eef5'], [1, '#9aa7b4'],
+    )],
+    strokes: () => [stroke('#1b1f24', 2)],
+    styles: () => ({
+      dropShadow: { enabled: true, color: '#000000', opacity: 0.5, distance: 4, angle: 90, blur: 6 },
+    }),
+  },
+  {
+    id: 'gradient-text',
+    get label() { return t('core.stylePresets.gradientText', 'Gradient Text'); },
+    category: 'text',
+    get hint() { return t('core.stylePresets.gradientTextHint', 'Accent-to-white ramp across the glyphs'); },
+    fills: (a) => [grad(90, [0, '#ffffff'], [1, a])],
+  },
+  {
+    id: 'glow-text',
+    get label() { return t('core.stylePresets.glowText', 'Glow Text'); },
+    category: 'text',
+    get hint() { return t('core.stylePresets.glowTextHint', 'Bright glyphs with a coloured bloom — reads on dark backgrounds'); },
+    fills: () => [solidFill('#ffffff')],
+    styles: (a) => ({
+      outerGlow: { enabled: true, color: a, opacity: 1, size: 22 },
+    }),
+  },
+
+  // ── Depth ───────────────────────────────────────────────────────
+  {
+    id: 'long-shadow',
+    get label() { return t('core.stylePresets.longShadow', 'Long Shadow'); },
+    category: 'depth',
+    get hint() { return t('core.stylePresets.longShadowHint', 'Flat-design cast shadow raking off at 45°'); },
+    fills: (a) => [solidFill(a)],
+    styles: () => ({
+      dropShadow: { enabled: true, color: '#000000', opacity: 0.35, distance: 120, angle: 45, blur: 0 },
+    }),
+  },
+  {
+    id: 'spotlight',
+    get label() { return t('core.stylePresets.spotlight', 'Spotlight'); },
+    category: 'depth',
+    get hint() { return t('core.stylePresets.spotlightHint', 'Radial falloff from a hot centre — good for backdrops and vignettes'); },
+    fills: (a) => [{ ...radialFill(), cx: 0.5, cy: 0.4, radius: 0.7, stops: stops([0, a], [1, alpha(a, 0)]) }],
+  },
+
+  // ── 3D materials ────────────────────────────────────────────────
+  // Colour AND light response together: a material is a look, so it states the
+  // fill like every other preset here rather than mutating it from elsewhere.
+  {
+    id: 'steel', get label() { return t('core.stylePresets.steel', 'Steel'); }, category: 'material',
+    get hint() { return t('core.stylePresets.steelHint', 'Brushed metal — cool grey with a tight highlight'); },
+    fills: () => [solidFill('#8a99a8')],
+    specular: 85, shininess: 64,
+  },
+  {
+    id: 'gold', get label() { return t('core.stylePresets.gold', 'Gold'); }, category: 'material',
+    get hint() { return t('core.stylePresets.goldHint', 'Warm metal with a broad, bright highlight'); },
+    fills: () => [solidFill('#ffd700')],
+    specular: 95, shininess: 80,
+  },
+  {
+    id: 'plastic', get label() { return t('core.stylePresets.plastic', 'Plastic'); }, category: 'material',
+    get hint() { return t('core.stylePresets.plasticHint', 'Matte body with a soft highlight — keeps the accent colour'); },
+    fills: (accent) => [solidFill(accent)],
+    specular: 30, shininess: 24,
+  },
+  {
+    id: 'glass-3d', get label() { return t('core.stylePresets.glass3d', 'Glass'); }, category: 'material',
+    get hint() { return t('core.stylePresets.glass3dHint', 'Pale and highly polished — sharpest highlight'); },
+    fills: () => [solidFill('#e0f7fa')],
+    specular: 95, shininess: 96, opacity: 70,
+  },
+  {
+    id: 'neon-3d', get label() { return t('core.stylePresets.neon3d', 'Neon'); }, category: 'material',
+    get hint() { return t('core.stylePresets.neon3dHint', 'Saturated and hot — the most concentrated highlight'); },
+    fills: () => [solidFill('#ff007f')],
+    specular: 100, shininess: 120,
+  },
+  {
+    id: 'obsidian', get label() { return t('core.stylePresets.obsidian', 'Obsidian'); }, category: 'material',
+    get hint() { return t('core.stylePresets.obsidianHint', 'Near-black with a hard, narrow highlight'); },
+    fills: () => [solidFill('#1a1a1e')],
+    specular: 50, shininess: 70,
+  },
+];
+
+export function stylePreset(id: string): StylePreset | undefined {
+  return STYLE_PRESETS.find((p) => p.id === id);
+}

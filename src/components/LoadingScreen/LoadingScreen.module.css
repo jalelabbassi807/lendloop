@@ -1,0 +1,137 @@
+/*
+ * LoadingScreen — the app frame's own ground, the mark and wordmark, a 2px
+ * progress line, the stage in words and the four stage names under it. No
+ * gradient border, no pulse: the only motion is the line filling (or
+ * sweeping, before the boot has said where it is).
+ */
+
+.root {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background-color: var(--color-surface-0);
+  color: var(--color-text-primary);
+  font-family: var(--panel-font-family);
+  z-index: 999;
+  user-select: none;
+  overflow: hidden;
+}
+
+.mark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.logo {
+  display: block;
+}
+
+.word {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+.line {
+  position: relative;
+  width: 240px;
+  max-width: 70vw;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-surface-2);
+  overflow: hidden;
+}
+
+/* The fill is a full-width bar scaled from the left (a transform, never a
+   width animation), so the line fills without a layout pass. */
+.line i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 100%;
+  background: var(--color-primary);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 240ms var(--motion-ease-standard);
+}
+
+/* Before the boot reports a stage: a sweep, so the line is never a dead bar. */
+.lineSweep i {
+  width: 36%;
+  transform: none;
+  animation: loadingSweep 1.4s ease-in-out infinite;
+}
+
+@keyframes loadingSweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(280%); }
+}
+
+.stage {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.count {
+  font-family: var(--panel-font-family-value);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.stages {
+  display: flex;
+  gap: 14px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.stageDone {
+  color: var(--color-text-secondary);
+}
+
+.stageNow {
+  color: var(--color-text-primary);
+}
+
+.corner,
+.corner2 {
+  position: absolute;
+  bottom: 12px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.corner {
+  left: 16px;
+  font-family: var(--panel-font-family-value);
+}
+
+.corner2 {
+  right: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lineSweep i {
+    animation: none;
+    width: 60%;
+    transform: none;
+  }
+  .line i {
+    transition: none;
+  }
+  .lineSweep i {
+    transform: none;
+  }
+}

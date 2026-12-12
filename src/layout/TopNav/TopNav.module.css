@@ -1,0 +1,451 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  background: color-mix(in srgb, var(--color-toolbar) 85%, transparent);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid var(--color-border-structural);
+  user-select: none;
+  position: relative;
+  z-index: 100;
+}
+
+/* ── Row 1 — menu bar ─────────────────────────────────────────── */
+.menuRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--bar-height-menu);
+  padding: 0 var(--space-2) 0 var(--space-3);
+}
+
+.back {
+  flex: none;
+}
+
+.wordmark {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.01em;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.menuDivider {
+  width: 1px;
+  height: var(--space-6);
+  margin: 0 var(--space-1);
+  background: var(--color-border);
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+/* Composition context chip — centered in the menu row. */
+.comp {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 3px var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border);
+  max-width: 320px;
+  min-width: 0;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  transition: border-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.comp:hover { border-color: var(--color-border-strong); background: var(--color-surface-1); }
+
+.compIcon {
+  color: var(--color-text-tertiary);
+  align-self: center;
+}
+
+.compName {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compMeta {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+
+
+/* Active-tool hint at the right end of the tool row. */
+.toolHint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  text-transform: capitalize;
+  letter-spacing: 0.02em;
+  padding-right: var(--space-1);
+}
+
+/* ── Row 2 — tool bar ─────────────────────────────────────────── */
+/* The tool row, on the approved 2026-10-19 sheet: one 36px strip on the
+   darker ground, groups of 24px buttons separated by 16px hairlines, 14px
+   glyphs, a tint (not a filled box) for the armed tool. */
+.toolRow {
+  display: flex;
+  align-items: center;
+  min-height: var(--bar-height-tool);
+  height: var(--bar-height-tool);
+  padding: 0 var(--space-2);
+  background: var(--color-surface-0);
+  border-top: 1px solid var(--color-border-subtle);
+  border-bottom: 1px solid var(--color-border-structural);
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  width: 100%;
+  gap: var(--space-2);
+}
+
+/* The three clusters of the tool row: tools, project/comp/workspace, actions.
+   Left and right take what they need; the centre gets the rest and centres
+   its chips inside it, so the comp name sits under the window's middle
+   regardless of how many tool groups survived the width collapse. */
+/* The tools never shrink: squeezed below their own width they spilled under
+   the tool options beside them, glyphs and hint text drawn over each other
+   (owner, 2026-10-27). Width is managed by demoting whole groups to the
+   overflow menu (toolbarCollapse.ts); the options strip takes what is left. */
+.left {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: var(--space-2);
+}
+
+.center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+/* Windows / Linux: the title bar holds the project and comp, so the centre is
+   empty — and an empty flex: 1 cluster still took half the free row from the
+   tool options, cutting their hint short at mid-window. */
+.center:empty {
+  display: none;
+}
+
+.right {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: var(--space-2);
+}
+
+.zoomGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/**
+ * A GROUP IS A RUN OF GLYPHS, NOT A CONTAINER.
+ *
+ * This was a "segmented ribbon capsule": a tinted, bordered, rounded box with
+ * its own padding, holding buttons that each carried a second border and their
+ * own rounded chip. Two frames around every icon — and because both frames
+ * charge the icon rent in padding, the glyph inside them had to shrink to fit
+ * a 40px row. The chrome was eating the thing it was supposed to present.
+ *
+ * So the capsule is gone and the chips with it. What separates one group from
+ * the next is `.toolDivider`, a single rule — which is all the capsule was
+ * communicating anyway, at the cost of four borders and 8px of padding per
+ * group. The glyphs get that space back and are drawn at the `lg` step.
+ */
+.toolGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0 var(--space-1);
+}
+
+/* Same two-state pairing as .tool / .toolActive below */
+/* 28px tall with the `md` (19px) glyph — After Effects' tool size. The row
+   drew its tools at 24px with 16px glyphs, a step smaller than AE's, and the
+   difference showed (2026-10-19). The transport bar scopes these back down
+   to its own row height (the container query at the foot). */
+.toolDropdownTrigger,
+.toolDropdownTriggerActive {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-height-lg);
+  min-width: var(--control-height-lg);
+  padding: 0 var(--space-1);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition:
+    color var(--motion-duration-fast) var(--motion-ease-standard),
+    background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+/* Light ink at rest (the icon sheet's), as After Effects draws its tools; hover
+   goes to full white, the armed tool to the accent. */
+.toolDropdownTrigger {
+  color: var(--color-text-primary);
+}
+
+.flyoutLabel {
+  display: block;
+  min-width: 0;
+}
+
+.toolDropdownTrigger:hover {
+  color: var(--color-text-primary);
+}
+
+/* Armed: as After Effects shows its tools (owner, 2026-10-26) — no well, no
+   box; the armed tool's glyph takes the accent and nothing else changes. */
+.toolDropdownTriggerActive {
+  color: var(--color-primary-text);
+}
+
+.toolDropdownTriggerActive:hover {
+  color: var(--color-primary-text);
+}
+
+/* A trigger that holds a flyout gets its own gutter for the mark. The `lg`
+   glyph fills the 28px box edge to edge, so a mark drawn inside that box sat
+   on the glyph's ink and the two read as one smudge (owner, 2026-10-27). The
+   button widens by the gutter instead; the glyph keeps its place and size. */
+.toolDropdownTrigger:has(> .flyoutMark),
+.toolDropdownTriggerActive:has(> .flyoutMark) {
+  padding-right: 10px;
+}
+
+/* The flyout mark: After Effects' small solid triangle in the button's
+   bottom-right corner, under the glyph and off its centre line, so the glyph
+   stays centred and the mark reads as "holds more tools" (owner, 2026-10-26;
+   it was a 9 px chevron beside the glyph). Drawn with borders: a 5 × 3 px
+   triangle lands on whole pixels at any zoom. */
+.flyoutMark {
+  position: absolute;
+  right: 3px;
+  bottom: 5px;
+  width: 0;
+  height: 0;
+  border-left: 3px solid transparent;
+  border-right: 3px solid transparent;
+  border-top: 4px solid currentColor;
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.toolDropdownTrigger:focus-visible,
+.toolDropdownTriggerActive:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/* The disclosure chevron on a dropdown trigger, a step quieter than the glyph
+   beside it. A class rather than an inline opacity so the tokens rule holds. */
+.triggerChevron {
+  opacity: 0.6;
+}
+
+/* The only thing between two groups now, so it is drawn to be seen. It was
+   `--color-border` at 0.6 opacity: #282828 on a #1d1d1d bar, faded — which
+   read as nothing, and could, because the capsule around each group was doing
+   the separating. With the capsules gone this line IS the grouping, so it
+   takes the strong border token at full opacity and the air the capsules
+   used to reserve. */
+.toolDivider {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--space-1);
+  background: var(--color-border);
+}
+
+/**
+ * Viewport toggles & Tools — Rulers, Safe Areas, Magnet, Text, etc.
+ */
+.tool,
+.toolActive {
+  min-width: var(--control-height-lg);
+  height: var(--control-height-lg);
+  display: grid;
+  place-items: center;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-1);
+  cursor: pointer;
+  transition:
+    color var(--motion-duration-fast) var(--motion-ease-standard),
+    background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.tool {
+  color: var(--color-text-primary);
+}
+
+.tool:hover {
+  color: var(--color-text-primary);
+}
+
+/* ON: as After Effects shows its tools (owner, 2026-10-26): no grey well, no
+   hover fill; the armed tool's glyph takes the accent. */
+.toolActive {
+  color: var(--color-primary-text);
+}
+
+.toolActive:hover {
+  color: var(--color-primary-text);
+}
+
+.tool:focus-visible,
+.toolActive:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.layoutToggle {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--color-text-secondary) !important;
+  padding: 0 !important;
+  cursor: pointer;
+}
+
+.layoutToggle:hover {
+  background: transparent !important;
+  color: var(--color-text-primary) !important;
+}
+
+.layoutToggle[data-active] {
+  background: transparent !important;
+  color: var(--color-primary-text) !important;
+  border: none !important;
+}
+
+.layoutToggle[data-active]:hover {
+  background: transparent !important;
+  color: var(--color-primary-text) !important;
+  border: none !important;
+}
+
+/* ── macOS unified toolbar ────────────────────────────────────────────
+   On a Mac the title bar and this row are one 44px bar (TitleBar draws nothing
+   on the editor route): traffic lights, tools, the project, the actions. The
+   height matches where main places the real traffic lights. The whole row
+   drags the window; anything that can be pressed opts back out. */
+.macUnified {
+  height: 44px;
+  min-height: 44px;
+  padding-left: 0;
+  border-top: none;
+  -webkit-app-region: drag;
+}
+
+.macUnified :is(button, input, select, textarea, a, [role='button'], [role='menuitem']) {
+  -webkit-app-region: no-drag;
+}
+
+/* ── Responsive Overrides ─────────────────────────────────────────── */
+@media (max-width: 1024px) {
+  .compMeta {
+    display: none;
+  }
+  .toolRow {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .toolRow::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .wordmark {
+    display: none;
+  }
+  .menuDivider {
+    display: none;
+  }
+  .compName {
+    max-width: 110px;
+  }
+  .toolHint {
+    display: none;
+  }
+  .inner {
+    gap: 2px;
+  }
+}
+
+@media (max-width: 520px) {
+  .comp {
+    display: none;
+  }
+  .menuRow {
+    padding: 0 var(--space-2);
+  }
+}
+
+
+
+
+/*
+ * The zoom group's own `display: none` breakpoint is gone.
+ *
+ * It hid the cluster at a fixed container width — a second opinion on a
+ * question `useTransportDemote` now answers by measuring: the bar decides which
+ * groups it can afford and stops rendering `ZoomField` itself. Two mechanisms
+ * competing over one element meant the zoom field could vanish while the bar
+ * still had room for it, and the bar's measurement could not see why.
+ */
+
+/*
+ * Inside the transport bar, the tool triggers match the bar's control height.
+ *
+ * `--control-height-lg` (28px) is right in the top nav, where these buttons ARE
+ * the row. Down here they sit beside 26px transport buttons carrying `sm`
+ * glyphs, and 28px with an `md` glyph made View Options the tallest thing in a
+ * row of equals. Scoped to the container rather than changed on the class,
+ * because the top nav still wants the larger size.
+ */
+@container tl-toolbar (min-width: 0) {
+  .toolDropdownTrigger,
+  .toolDropdownTriggerActive,
+  .tool,
+  .toolActive {
+    height: var(--control-height-row);
+  }
+
+  .tool,
+  .toolActive {
+    width: var(--control-height-row);
+  }
+}

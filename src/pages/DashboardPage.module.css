@@ -1,0 +1,2576 @@
+/**
+ * The dashboard is a desktop app's Home screen (the After Effects / Premiere
+ * pattern): a top bar with the mark, search and the account; a left rail that
+ * opens with the two ways to start work, then navigation; and a content area
+ * of flat lists. Neutral greys throughout — the accent is for the primary
+ * action, selection and progress, and nothing else.
+ *
+ * Density: this page is READ, where the editor's panels are glanced at beside
+ * a viewport. So the type and radius tokens are re-stated one step up, scoped
+ * to `.root` — every rule below (and every section mounted inside: Billing,
+ * API keys, Preferences) keeps using the tokens, and the editor is untouched.
+ * Modals portal outside `.root` and keep the app's own scale.
+ */
+.root {
+  --font-size-micro: 11px;
+  --font-size-xs: 13px;
+  --font-size-sm: 13px;
+  --font-size-md: 14px;
+  --font-size-lg: 16px;
+  --radius-sm: 3px;
+  --radius-control: 4px;
+  --radius-surface: 6px;
+  --color-card: color-mix(in srgb, var(--color-surface-1) 42%, var(--color-surface-0));
+  --color-card-hover: color-mix(in srgb, var(--color-surface-1) 62%, var(--color-surface-0));
+  --color-card-border: color-mix(in srgb, var(--color-text-primary) 7%, transparent);
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: var(--color-surface-0);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-sans);
+}
+
+/* ── 1. Top bar ──────────────────────────────────────────────────────────── */
+.topBar {
+  height: 52px;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 480px) 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 0 14px 0 18px;
+  background: var(--color-surface-1);
+  border-bottom: 1px solid var(--color-border-structural);
+}
+
+.topSearch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.topSearchIcon {
+  position: absolute;
+  left: 14px;
+  color: var(--color-text-tertiary);
+  pointer-events: none;
+  transition: color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.topSearchInput {
+  width: 100%;
+  height: 36px;
+  padding: 0 64px 0 38px;
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-card-border, var(--color-border-subtle));
+  border-radius: 999px;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  outline: none;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition:
+  border-color var(--motion-duration-fast) var(--motion-ease-standard),
+  background-color var(--motion-duration-fast) var(--motion-ease-standard),
+  box-shadow var(--motion-duration-base) var(--motion-ease-standard);
+}
+
+.topSearchInput:hover {
+  border-color: var(--color-border-strong);
+}
+
+/* The native clear button would sit under the shortcut hint; Esc clears. */
+.topSearchInput::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.topSearch:focus-within .topSearchIcon {
+  color: var(--color-text-primary);
+}
+
+.topSearchKey {
+  position: absolute;
+  right: 8px;
+  height: 22px;
+  padding: 0 8px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  color: var(--color-text-tertiary);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-micro);
+  pointer-events: none;
+}
+
+.topSearch:focus-within .topSearchKey {
+  opacity: 0;
+}
+
+.topSearchInput::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.topSearchInput:focus,
+.topSearchInput:focus-visible {
+  border-color: color-mix(in srgb, var(--color-primary) 70%, transparent);
+  background: var(--color-surface-0);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 22%, transparent);
+}
+
+/*
+ * The same controls, inside the desktop title bar (32px tall, and outside
+ * `.root`, so the app's own compact scale applies).
+ */
+.topBar > :last-child {
+  justify-self: end;
+}
+
+.titleSlot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+}
+
+.titleSlot .topSearch {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(420px, 38vw);
+  transform: translate(-50%, -50%);
+  -webkit-app-region: no-drag;
+}
+
+.titleSlot .topSearchInput {
+  height: 26px;
+  padding: 0 56px 0 32px;
+  font-size: var(--font-size-sm);
+}
+
+.titleSlot .topSearchIcon {
+  left: 11px;
+}
+
+.titleSlot .topSearchKey {
+  right: 5px;
+  height: 18px;
+  padding: 0 6px;
+  font-size: var(--font-size-micro);
+}
+
+.titleSlot .accountButton {
+  width: 22px;
+  height: 22px;
+}
+
+.accountButton {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--color-surface-3);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-semibold);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 120ms ease;
+}
+
+.accountButton:hover {
+  background: var(--color-border-strong);
+}
+
+.accountButton:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/** The account menu's first row: who is signed in. Not a command. */
+.accountMenuHead {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 10px 8px;
+  min-width: 200px;
+}
+
+.accountName {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accountEmail {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accountPlan {
+  margin-top: 4px;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-secondary);
+}
+
+/* ── 2. Shell: rail + content ────────────────────────────────────────────── */
+.shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.sidebar {
+  width: 224px;
+  background: var(--color-surface-0);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px 12px 14px;
+  flex-shrink: 0;
+  min-height: 0;
+}
+
+/**
+ * The two ways to start work, before anything else in the rail.
+ *
+ * Pills, and the only pills on the page: the shape is reserved for these two
+ * so they read as the start of the app rather than as two more buttons.
+ */
+.railCta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0 8px;
+  flex-shrink: 0;
+}
+
+.ctaPrimary,
+.ctaSecondary {
+  height: 32px;
+  padding: 0 18px;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.ctaPrimary {
+  background: var(--color-primary);
+  border: 2px solid var(--color-primary);
+  color: var(--color-text-on-accent);
+}
+
+.ctaPrimary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+
+.ctaSecondary {
+  background: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+  border: 2px solid color-mix(in srgb, var(--color-text-primary) 22%, transparent);
+  color: var(--color-text-primary);
+}
+
+.ctaSecondary:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-text-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--color-text-primary) 9%, transparent);
+}
+
+.ctaPrimary:disabled,
+.ctaSecondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ctaPrimary:focus-visible,
+.ctaSecondary:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.sidebarNav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-regular);
+  font-size: var(--font-size-xs);
+  transition: background-color 120ms ease, color 120ms ease;
+  text-align: left;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.navLink:hover {
+  color: var(--color-text-primary);
+  background: var(--color-hover);
+}
+
+.navLink:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/** Splits the library destinations from the app's own (Plugins, Preferences). */
+.navDivider {
+  height: 1px;
+  margin: 10px 10px;
+  background: var(--color-divider);
+  flex-shrink: 0;
+}
+
+/*
+ * Selected: a neutral raised fill and full-strength text. No accent tint —
+ * a blue wash on the rail made the selection compete with the primary button
+ * above it, and its label had to be re-inked to stay readable on the tint.
+ */
+.navLinkActive,
+.navLinkActive:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-3);
+  font-weight: var(--font-weight-medium);
+}
+
+.navIcon {
+  flex-shrink: 0;
+}
+
+/*
+ * Preferences: one rail entry that opens into its pages while one is showing.
+ * The pages hang off a hairline under the parent's icon, so the group reads as
+ * one thing and the rail stays short everywhere else.
+ */
+.navGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.navChevron {
+  margin-left: auto;
+  color: var(--color-text-tertiary);
+  transform: rotate(-90deg);
+  transition: transform var(--motion-duration-base) var(--motion-ease-standard);
+}
+
+.navChevronOpen {
+  transform: none;
+}
+
+.navSub {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 2px 0 6px 19px;
+  padding-left: 10px;
+  border-left: 1px solid var(--color-divider);
+  animation: navSubIn var(--motion-duration-slow) var(--motion-ease-decelerate) both;
+}
+
+@keyframes navSubIn {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
+
+.navSubLink {
+  position: relative;
+  height: 28px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.navSubLink:hover {
+  color: var(--color-text-primary);
+  background: var(--color-hover);
+}
+
+.navSubLink:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/* The current page: the parent's selected fill, and a tick on the hairline. */
+.navSubLinkActive,
+.navSubLinkActive:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-3);
+  font-weight: var(--font-weight-medium);
+}
+
+.navSubLinkActive::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: var(--color-text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navSub {
+    animation: none;
+  }
+}
+
+/** A live count beside a destination — renders in flight, and only then. */
+.navCount {
+  margin-left: auto;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.navBadge {
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: var(--font-size-micro);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+.navBadgePro {
+  color: var(--color-text-primary);
+  border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
+}
+
+.railFoot {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 10px;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.engineLine {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.engineDot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.engineDotReady {
+  background: var(--color-success);
+}
+
+/* ── 3. Content ──────────────────────────────────────────────────────────── */
+.container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--color-surface-0);
+}
+
+.mainContent {
+  flex: 1;
+  padding: 28px 32px 40px;
+  max-width: 1120px;
+  width: 100%;
+  /* Centred in the space beside the rail, on every dashboard page. */
+  margin: 0 auto;
+}
+
+.pageTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+
+.pageTitleBlock {
+  min-width: 0;
+}
+
+/** The section a page belongs to (Preferences), one quiet line over its title. */
+.pageEyebrow {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-medium);
+}
+
+.pageTitle {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
+  margin: 0;
+  text-wrap: balance;
+}
+
+/** Home's greeting: the one line on the dashboard set large and light. */
+.welcomeBlock {
+  margin: 0 0 24px;
+}
+
+.welcomeTitle {
+  font-size: var(--font-size-3xl);
+  font-weight: 300;
+  letter-spacing: -0.005em;
+  color: var(--color-text-primary);
+  margin: 0;
+  text-wrap: balance;
+}
+
+.planLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+.planLine:hover {
+  color: var(--color-text-primary);
+}
+
+.planLine:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.planMark {
+  padding: 1px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: var(--font-size-micro);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+.planMark[data-plan='pro'] {
+  color: var(--color-text-primary);
+  border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
+}
+
+.pageSubtitle {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  margin: 4px 0 0;
+  line-height: 1.45;
+  max-width: 64ch;
+}
+
+.pageTools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/**
+ * What changed in this version — one row, closable, remembered per version.
+ * The only place the dashboard announces anything.
+ */
+.newsBanner {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: var(--color-card, var(--color-surface-2));
+  border-radius: var(--radius-surface);
+  overflow: hidden;
+  padding-right: 12px;
+  margin-bottom: 28px;
+}
+
+.newsArt {
+  align-self: stretch;
+  width: 148px;
+  min-height: 88px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--color-surface-3);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-2xl);
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+
+.newsBody {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 0;
+}
+
+.newsTitle {
+  margin: 0 0 3px;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.newsText {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+  max-width: 62ch;
+}
+
+.viewToggle {
+  display: flex;
+  gap: 2px;
+}
+
+.viewToggleBtn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.viewToggleBtn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-hover);
+}
+
+.viewToggleBtn:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.viewToggleBtnActive,
+.viewToggleBtnActive:hover {
+  background: var(--color-surface-3);
+  color: var(--color-text-primary);
+}
+
+/* Project grid: flat tiles, poster on top. */
+.projectGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.projectTile {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--color-card, var(--color-surface-2));
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.projectTile:hover {
+  background: var(--color-card-hover, var(--color-surface-3));
+}
+
+.projectTile:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.projectTileSelected {
+  border-color: var(--color-primary);
+}
+
+.projectTilePoster {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  background: oklch(0.3 0.04 var(--thumb-hue, 250));
+  color: color-mix(in srgb, var(--color-text-inverse) 60%, transparent);
+  overflow: hidden;
+}
+
+/* `contain`, not `cover`: a portrait or square comp shows whole, pillarboxed. */
+.projectTilePoster img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--color-surface-0);
+  display: block;
+}
+
+.projectTileMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 11px;
+  min-width: 0;
+}
+
+.projectTileName {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projectTileFacts {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Action Bar (Filters + Create buttons) */
+.actionBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.filterGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/*
+ * `.filterDropdown` lived here until the format filter stopped being a native
+ * <select> and became the shared segmented control (`.segmentedGroup`). It had
+ * no other consumer, so it left with the element it dressed.
+ */
+
+.actionButtons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btnPrimary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--color-primary);
+  color: var(--color-text-on-accent);
+  padding: 6px 14px;
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  border: none;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+  user-select: none;
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.btnPrimary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btnSecondary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  padding: 6px 14px;
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  user-select: none;
+}
+
+.btnSecondary:hover {
+  background: var(--color-surface-3);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-primary);
+}
+
+.btnSecondary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btnDanger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  border: 1px solid var(--color-danger);
+  color: var(--color-danger);
+  padding: 6px 14px;
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+  user-select: none;
+}
+
+.btnDanger:hover {
+  background: color-mix(in srgb, var(--color-danger) 20%, transparent);
+}
+
+.btnPrimary:focus-visible,
+.btnSecondary:focus-visible,
+.btnDanger:focus-visible,
+.actionBtn:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.btnPrimary:disabled,
+.btnSecondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/*
+ * Lists.
+ *
+ * No card: a list of files sits on the page, ruled by hairlines, the way a
+ * file browser shows it. The bordered, shadowed box this used to be made
+ * every page a panel inside a panel.
+ */
+/** The Renders page: this computer's renders, then any cloud history. */
+.rendersPage {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.tableCard {
+  min-width: 0;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.table th {
+  border-bottom: 1px solid var(--color-divider);
+  padding: 0 14px 8px 0;
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-tertiary);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 8px 14px 8px 0;
+  border-bottom: 1px solid var(--color-divider);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  vertical-align: middle;
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: 8px;
+}
+
+.table tbody tr {
+  transition: background-color 120ms ease;
+}
+
+.table tbody tr:hover {
+  background: var(--color-surface-2);
+}
+
+.rowClickable {
+  cursor: pointer;
+}
+
+/*
+ * The project list holds its columns: a long name truncates inside its own
+ * column, where an auto-laid-out table let it squeeze the others off the edge.
+ */
+.tableFixed {
+  table-layout: fixed;
+}
+
+/** A row's "more" menu. Neutral on hover — `.actionBtn` turns red, for delete. */
+.moreBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  border: none;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.moreBtn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-3);
+}
+
+.moreBtn:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.rowSelected,
+.rowSelected:hover {
+  background: var(--color-primary-subtle) !important;
+}
+
+/* The name column takes the slack; facts keep to their content. */
+.colName {
+  width: 46%;
+}
+
+/* Below this the frame-size column goes: the name must not wrap word by word. */
+@media (max-width: 1100px) {
+  .colOptional {
+    display: none;
+  }
+}
+
+/* Project Cell (Thumbnail + Info) */
+.projectCell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* A project past the Free plan's cloud allowance (server-decided per row). */
+.readOnlyTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 28%, transparent);
+}
+
+/**
+ * The poster frame.
+ *
+ * Bigger than it was (44×30) and a true 16:9, because in a motion tool the
+ * frame IS how you recognise a project — a name you skim, a picture you spot.
+ * At the old size it was a stamp you could not read.
+ *
+ * `--thumb-hue` gives the no-poster case a colour of its own, derived from the
+ * project's id (see `thumbHue`). Every project without a poster used to draw
+ * the same blue glyph on the same dark square, so a list of them was a column
+ * of identical tiles — the fallback made rows harder to tell apart, which is
+ * the opposite of a thumbnail's job.
+ */
+.projectThumb {
+  width: 64px;
+  height: 36px;
+  border: none;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  background: oklch(0.3 0.04 var(--thumb-hue, 250));
+  display: grid;
+  place-items: center;
+  color: color-mix(in srgb, var(--color-text-inverse) 60%, transparent);
+  cursor: pointer;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.thumbImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  display: block;
+}
+
+.projectThumb:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.thumbIcon {
+  opacity: 0.9;
+}
+
+.projectName {
+  display: block;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.projectName:hover {
+  text-decoration: underline;
+}
+
+.projectName:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.projectTime {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-secondary);
+  margin-top: 1px;
+}
+
+.categoryBadge {
+  font-size: var(--font-size-micro);
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+}
+
+/*
+ * ── On monospace ───────────────────────────────────────────────────────────
+ *
+ * This sheet used a code face for every number and half the prose: plan names,
+ * storage totals, aspect tags, a description. The dashboard read as a terminal
+ * emulator rather than a place to manage work.
+ *
+ * The rule now: `--font-family-mono` is for strings a person COMPARES
+ * character by character — an API key prefix, a plugin id. Everything a person
+ * READS is set in the UI face, and anything numeric that sits in a column adds
+ * `font-variant-numeric: tabular-nums`, which is the alignment the mono face
+ * was really being used for.
+ */
+
+/**
+ * A data cell: a resolution, a duration, an age.
+ *
+ * NOT monospace. These are numbers a person reads, not identifiers a machine
+ * matches, and setting `1920×1080 · 16:9` and `3h ago` in a code face made
+ * every table on this dashboard read as log output. `tabular-nums` keeps the
+ * digits aligned down the column, which is the only thing the mono face was
+ * actually buying.
+ *
+ * Monospace is still right for API key prefixes and plugin ids — things you
+ * compare character by character. Those use `.identCell`.
+ */
+.monoCell {
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+/** A true identifier — compared by eye, character by character. */
+.identCell {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-micro);
+  color: var(--color-text-secondary);
+}
+
+/* Status Column & Badges */
+.statusCol {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/**
+ * Loading, as the shape of what is coming.
+ *
+ * Replaces a centred "Loading projects…". The rows are the height the real
+ * rows will be, so the card does not resize under the reader when the data
+ * lands, and the pulse says "working" without a spinner parked in the middle
+ * of the content.
+ */
+.skeletonTable {
+  display: flex;
+  flex-direction: column;
+}
+
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.skeletonRow:last-child {
+  border-bottom: none;
+}
+
+.skeletonThumb {
+  width: 56px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-3);
+  animation: skeletonPulse 1.4s ease-in-out infinite;
+}
+
+.skeletonLines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.skeletonLine {
+  height: 9px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-3);
+  animation: skeletonPulse 1.4s ease-in-out infinite;
+}
+
+.skeletonLineSub {
+  height: 7px;
+  opacity: 0.6;
+}
+
+@keyframes skeletonPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonThumb,
+  .skeletonLine {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
+/**
+ * A table row's actions.
+ *
+ * Right-aligned as a pair so the destructive icon sits at the row's edge,
+ * furthest from the name you are reading and furthest from the pointer's path
+ * to Open.
+ */
+.rowActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.rowActionOpen {
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition:
+    background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.rowActionOpen:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-subtle);
+  color: var(--color-primary-text);
+}
+
+.rowActionOpen:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/**
+ * Home's status strip.
+ *
+ * Replaces `.statsGrid` — three equal bordered cards, each a number over a
+ * label. Signals here are conditional and shaped by what they mean: a failure
+ * is red and a render in flight pulses, while the library's own totals are a
+ * plain line of text, because a count of projects is context, not an alert.
+ *
+ * Deliberately NOT cards. Three boxes of zeroes is the look of a dashboard
+ * rather than the use of one.
+ */
+.overviewStrip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-bottom: 18px;
+}
+
+.overviewSignal {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.overviewSignal:hover {
+  text-decoration: underline;
+}
+
+.overviewSignal:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.overviewSignalDanger {
+  color: var(--color-danger);
+}
+
+/** The quiet half: what the library holds, as a sentence. */
+.overviewFacts {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/**
+ * The reason a render failed, under its status pill.
+ *
+ * Wrapped rather than truncated to one line: an encoder error names a frame
+ * and a cause, and the half of it that fits is rarely the half that helps.
+ * Capped so one very long message cannot push the table's other rows apart.
+ */
+.jobError {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 4px;
+  max-width: 34ch;
+  font-size: var(--font-size-micro);
+  line-height: 1.4;
+  color: var(--color-danger);
+}
+
+/** A job with no progress to show — finished, failed or cancelled. */
+.progressIdle {
+  color: var(--color-text-tertiary);
+}
+
+/**
+ * A status pill.
+ *
+ * Tinted fill, no coloured outline. Every variant used to carry a 1px border in
+ * its own hue, which turned four statuses into four outlined boxes of ALL-CAPS
+ * text — the look of a terminal, not of a product, and the thing that made this
+ * table read as debug output more than any other single detail.
+ *
+ * `inline-flex`, not `flex`: as a `flex` element the pill stretched to the
+ * column's height and the tint became a block behind the row's whole cell.
+ */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.badgeDefault {
+  background: var(--color-surface-3);
+  color: var(--color-text-secondary);
+}
+
+.badgeSuccess {
+  background: color-mix(in srgb, var(--color-success) 16%, transparent);
+  color: var(--color-success);
+}
+
+.badgeProgress {
+  background: color-mix(in srgb, var(--color-warning) 16%, transparent);
+  color: var(--color-warning);
+}
+
+.badgeDanger {
+  background: color-mix(in srgb, var(--color-danger) 16%, transparent);
+  color: var(--color-danger);
+}
+
+.pulseDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-warning);
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0% { transform: scale(0.9); opacity: 0.6; }
+  50% { transform: scale(1.2); opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0.6; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulseDot {
+    animation: none;
+  }
+
+  .navLink,
+  .btnPrimary,
+  .btnSecondary,
+  .btnDanger,
+  .statCard,
+  .topSearchInput,
+  .ctaPrimary,
+  .ctaSecondary {
+    transition: none;
+  }
+
+  .navLink:active,
+  .btnPrimary:active:not(:disabled),
+  .btnSecondary:active:not(:disabled),
+  .btnDanger:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+.actionBtn {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-control);
+  border: none;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color 120ms, color 120ms;
+}
+
+.actionBtn:hover {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+}
+
+/* States styling */
+.loadingState,
+.errorState,
+.emptyState {
+  padding: 48px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--color-text-secondary);
+}
+
+.emptyStateIcon {
+  opacity: 0.5;
+  color: var(--color-text-tertiary);
+}
+
+.emptyState h3 {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  margin: 0;
+}
+
+.emptyState p {
+  font-size: var(--font-size-xs);
+  max-width: 320px;
+  margin-bottom: 4px;
+  line-height: 1.45;
+}
+
+.emptyHint {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent);
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
+.errorState {
+  color: var(--color-danger);
+}
+
+/* ── 3. Dynamic Tab Layouts ─────────────────────────────────── */
+
+/* Stats Summary Row (Home view) */
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.statCard {
+  background: var(--color-card, var(--color-surface-1));
+  border: 1px solid var(--color-card-border, var(--color-border-subtle));
+  border-radius: var(--radius-surface);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.statCard:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-card-hover, var(--color-surface-2));
+}
+
+.statCard:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.statIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-control);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.statIconProjects {
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  color: var(--color-primary);
+}
+
+.statIconRenders {
+  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+  color: var(--color-warning);
+}
+
+.statIconStorage {
+  background: color-mix(in srgb, var(--color-success) 14%, transparent);
+  color: var(--color-success);
+}
+
+.statMeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.statValue {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.statLabel {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  margin-top: 2px;
+  font-weight: var(--font-weight-medium);
+}
+
+.sectionHeaderRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.sectionTitle {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.sectionLink {
+  border: none;
+  background: transparent;
+  color: var(--color-primary-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  padding: 0;
+}
+
+.sectionLink:hover {
+  text-decoration: underline;
+}
+
+/* Template Grid View */
+.templateGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.templateCard {
+  background: var(--color-card, var(--color-surface-1));
+  border: 1px solid var(--color-card-border, var(--color-border-subtle));
+  border-radius: var(--radius-surface);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 140ms ease;
+}
+
+.templateCard:hover {
+  border-color: var(--color-primary);
+}
+
+.templateThumb {
+  height: 120px;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-primary);
+  font-size: 1.8rem;
+}
+
+.templateInfo {
+  padding: 10px;
+}
+
+.templateName {
+  font-weight: var(--font-weight-medium);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-primary);
+}
+
+.templateMeta {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-secondary);
+  margin-top: 2px;
+}
+
+/* Assets Library Tab */
+.assetsContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.assetsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.assetToolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.fileLabel {
+  cursor: pointer;
+}
+
+.fileLabelBusy {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.hiddenFileInput {
+  display: none;
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  padding: 2px 0;
+}
+
+.breadcrumbSeg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.breadcrumbSep {
+  color: var(--color-text-tertiary);
+  opacity: 0.7;
+}
+
+.breadcrumbBtn {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  padding: 2px 4px;
+  border-radius: var(--radius-sm);
+}
+
+.breadcrumbBtn:hover {
+  color: var(--color-text-primary);
+  background: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+}
+
+.breadcrumbBtnActive {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.segmentedGroup {
+  display: flex;
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border-subtle);
+  padding: 3px;
+  border-radius: var(--radius-control);
+  gap: 3px;
+}
+
+.segment {
+  background: transparent;
+  border: none;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.segment:hover {
+  color: var(--color-text-primary);
+  background: var(--color-hover);
+}
+
+/* The group had no focus ring at all — keyboard users could not see where they were. */
+.segment:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -1px;
+}
+
+/* Same story as `.navLinkActive`: a neutral raised fill, not an accent tint. */
+.segmentActive,
+.segmentActive:hover {
+  background: var(--color-surface-3);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+}
+
+.assetsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.assetCard {
+  background: var(--color-card, var(--color-surface-1));
+  border: 1px solid var(--color-card-border, var(--color-border-subtle));
+  border-radius: var(--radius-surface);
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: border-color 140ms ease;
+}
+
+.assetCard:hover {
+  border-color: var(--color-border-strong);
+}
+
+.assetPreview {
+  width: 40px;
+  height: 40px;
+  background: var(--color-surface-0);
+  border-radius: var(--radius-control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+}
+
+.assetPreviewImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  display: block;
+}
+
+.assetPreviewIcon {
+  opacity: 0.85;
+}
+
+.assetMeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.assetName {
+  font-weight: var(--font-weight-medium);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-primary);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.assetDetails {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-secondary);
+  margin-top: 1px;
+}
+
+/* Renders Tab Elements */
+.jobCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.progressCellWrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 200px;
+}
+
+.progressBar {
+  height: 6px;
+  flex: 1;
+  background: var(--color-surface-0);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+}
+
+.progressFill {
+  height: 100%;
+  width: 100%;
+  background: var(--color-primary);
+  /* Scaled, not width-animated: transform stays on the compositor. The TSX
+     sets `--fill` (0–1) instead of an inline width. */
+  transform-origin: left center;
+  transform: scaleX(var(--fill, 0));
+  transition: transform 0.3s ease;
+}
+
+.progressText {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  width: 28px;
+  text-align: right;
+}
+
+/**
+ * Settings keeps a narrow measure, but not a centred one.
+ *
+ * The panel and its header used to be centred in the content area, so Settings
+ * was the only page whose title did not start where every other page's title
+ * starts — switching to it slid the whole page 144px sideways. A reading width
+ * is worth keeping; a moving left edge is not.
+ */
+.settingsTitleRow {
+  max-width: 1040px;
+  width: 100%;
+}
+
+/* Customize & Billing Wide Panels */
+.customizePanel,
+.billingPanel,
+.connectionsPanel,
+.pluginsPanel,
+.settingsPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 1040px;
+  width: 100%;
+}
+
+.settingsCard {
+  background: var(--color-card, var(--color-surface-1));
+  border: 1px solid var(--color-card-border, var(--color-border-subtle));
+  border-radius: var(--radius-surface);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profileHeaderRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.profileAvatarLarge {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  background: var(--color-primary);
+  color: var(--color-text-on-accent);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.profileMetaInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.profileDisplayName {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.profileEmailText {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.profileNodeBadge {
+  font-size: var(--font-size-micro);
+  color: var(--color-primary-text);
+  margin-top: 2px;
+}
+
+.storageBarSection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--color-divider);
+  padding-top: 12px;
+}
+
+.storageBarHeader {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.monoValue {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+.storageBarTrack {
+  height: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+}
+
+.storageBarFill {
+  height: 100%;
+  background: var(--color-primary);
+}
+
+.settingsLabel {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 8px;
+  margin: 0;
+}
+
+.settingsRow {
+  display: flex;
+  flex-direction: column;
+}
+
+.optionDesc {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+/* ── Workspace Setup Modal ─────────────────────────────────────────────────── */
+.modalOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--color-overlay-scrim);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.modalBox {
+  /* The same sheet as every dialog in the app (components/Modal). */
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-structural);
+  box-shadow: var(--shadow-modal);
+  border-radius: var(--radius-panel);
+  width: 100%;
+  max-width: 540px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.modalHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.modalHeaderTitle {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.modalHeaderSubtitle {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  margin-top: 4px;
+}
+
+.modalCloseBtn {
+  background: transparent;
+  border: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: var(--radius-control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modalCloseBtn:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+/*
+ * ── New project ────────────────────────────────────────────────────────────
+ *
+ * A settings dialog: one column of labelled fields, labels right-aligned to
+ * the fields they name, numbers in numeric fields. It replaced two source
+ * cards, a scrolling grid of preset cards and a preview panel that restated
+ * the fields beside it.
+ */
+.setupDialog.setupDialog {
+  width: 640px;
+}
+
+.modalForm {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Bleeds to the dialog's edges so its rule runs the full width. */
+.setupTabs {
+  display: flex;
+  gap: 22px;
+  margin: -18px -18px 0;
+  padding: 12px 18px 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.setupTab {
+  border: none;
+  background: transparent;
+  padding: 0 0 9px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+.setupTab:hover {
+  color: var(--color-text-primary);
+}
+
+.setupTab:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.setupTabActive {
+  color: var(--color-text-primary);
+  box-shadow: inset 0 -2px 0 var(--color-primary);
+}
+
+.setupGrid {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 12px 14px;
+  align-items: center;
+  padding: 20px 0 6px;
+}
+
+.setupLabel {
+  text-align: right;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.setupRule {
+  grid-column: 1 / -1;
+  height: 1px;
+  background: var(--color-divider);
+  margin: 4px 0;
+}
+
+.setupInline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.setupHint {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.setupCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  user-select: none;
+}
+
+.formInput,
+.formSelect {
+  height: 28px;
+  width: 100%;
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  padding: 0 9px;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  outline: none;
+  transition: border-color var(--motion-duration-fast);
+}
+
+.formSelect {
+  cursor: pointer;
+}
+
+.formInput:focus,
+.formSelect:focus {
+  border-color: var(--color-primary);
+}
+
+.formInputNumber {
+  width: 92px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The chosen video, as the first row of the "From video file" tab. */
+.setupFile {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-control);
+  padding: 10px 12px;
+}
+
+.setupFileText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.setupFileName {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setupFileMeta {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.setupFileChange {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--color-primary-text);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.setupFileChange:hover {
+  text-decoration: underline;
+}
+
+.setupFileChange:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.swapDimensionsBtn {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  transition: background-color var(--motion-duration-fast), color var(--motion-duration-fast);
+}
+
+.swapDimensionsBtn:hover {
+  background: var(--color-hover);
+  color: var(--color-text-primary);
+}
+
+.swapDimensionsBtn:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.swatchGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The picker would take the row; it is a hex field here, not the main event. */
+.setupColor {
+  flex: 0 1 132px;
+  min-width: 0;
+}
+
+.modalFooter {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 14px;
+  flex-shrink: 0;
+}
+
+.setupNote {
+  margin-right: auto;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+/* At the Free plan's cloud project cap: said before Create, not after it fails. */
+.setupLimitNote {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-xs);
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+  background: color-mix(in srgb, var(--color-warning) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
+}
+
+.setupLimitNote > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.setupLimitNote > svg {
+  flex-shrink: 0;
+  color: var(--color-warning);
+}
+
+@media (max-width: 620px) {
+  .setupGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .setupLabel {
+    text-align: left;
+    margin-top: 8px;
+  }
+}
+
+.selectionBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--color-card, var(--color-surface-2));
+  border-bottom: 1px solid var(--color-border-strong);
+  flex-wrap: wrap;
+}
+
+.selectionCount {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+}
+
+.trashActions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.purgeSoon {
+  color: var(--color-warning);
+  font-weight: var(--font-weight-semibold);
+}
+
+.colorRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.colorSwatchBtn {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  padding: 0;
+}
+
+.colorSwatchBtnActive {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/** Mono on purpose: a hex value is compared character by character. */
+.colorHexInput {
+  width: 88px;
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: 6px 8px;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  font-family: var(--font-family-mono);
+}
+
+.colorHexInput:focus {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+.startFromGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.transparentToggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  margin-left: auto;
+}
+
+.launchpadSection {
+  margin-bottom: 24px;
+}
+
+.sectionHint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  margin-left: 8px;
+  font-weight: var(--font-weight-regular);
+}
+
+.launchpadGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.launchpadCard {
+  background: var(--color-card, var(--color-surface-1));
+  border: 1px solid var(--color-card-border, var(--color-border-subtle));
+  border-radius: var(--radius-surface);
+  padding: 12px 14px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  transition: border-color 140ms ease, background-color 140ms ease;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.launchpadCard:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+  background: var(--color-card-hover, var(--color-surface-2));
+}
+
+.launchpadCard:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.launchpadCard:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.launchpadHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.launchpadIcon {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.launchpadBadge {
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-medium);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-0);
+  color: var(--color-text-tertiary);
+  border: 1px solid var(--color-border);
+}
+
+.launchpadTitle {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.launchpadDesc {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1024px) {
+  .mainContent {
+    padding: 22px 20px 32px 12px;
+  }
+
+  .sidebar {
+    width: 200px;
+  }
+}
+
+@media (max-width: 760px) {
+  .shell {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--color-divider);
+    overflow-x: auto;
+  }
+
+  .railCta {
+    flex-direction: row;
+    padding: 0;
+  }
+
+  .sidebarNav {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .navDivider {
+    width: 1px;
+    height: auto;
+    margin: 4px;
+    align-self: stretch;
+  }
+
+  .railFoot {
+    display: none;
+  }
+
+  .mainContent {
+    padding: 18px 14px 28px;
+  }
+
+  .newsArt {
+    display: none;
+  }
+
+  .newsBanner {
+    padding-left: 14px;
+  }
+
+  .actionBar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .startFromGrid {
+    grid-template-columns: 1fr;
+  }
+}

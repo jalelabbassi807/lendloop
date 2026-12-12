@@ -1,0 +1,265 @@
+/*
+ * The status bar's contents. These used to be inline styles in App.tsx —
+ * including a hover colour applied by mutating `e.currentTarget.style` — so
+ * none of it could respond to the theme or be found by a guard.
+ */
+
+.dot {
+  opacity: var(--opacity-muted, 0.4);
+  user-select: none;
+}
+
+/* An item together with the separator that introduces it, so the two leave
+   the bar as one — a dropped readout must not strand its "·". */
+.cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* A wrapper that exists only to carry a drop class: its child lays out as if
+   the wrapper were not there, so a child that renders nothing (the VU meter
+   with no audio) leaves no empty box claiming a gap. */
+.passthrough {
+  display: contents;
+}
+
+/*
+ * What goes first as the bar narrows — lowest priority first. Widths are the
+ * BAR's (a `statusbar` query container), so a popped-out or split window behaves
+ * like a narrow one. The timeline's own controls say theirs in
+ * BottomTimeline.module.css.
+ *
+ *   drop2  the fps meter     ≤ 1250px
+ *   drop4  the VU meter      ≤  900px
+ */
+@container statusbar (max-width: 1250px) {
+  .drop2 { display: none; }
+}
+
+@container statusbar (max-width: 900px) {
+  .drop4 { display: none; }
+}
+
+/* The timeline's controls, portalled in from TimelineFooter. */
+.timelineSlot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: 100%;
+  min-width: 0;
+}
+
+.notice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 48ch;
+}
+
+.noticeText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.noticeAction {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.noticeAction:hover {
+  text-decoration: underline;
+}
+
+.mono {
+  font-family: var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.bad {
+  color: var(--color-danger);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Centre: the composition chip. */
+.comp {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-xs);
+  min-width: 0;
+  color: var(--color-text-primary);
+  transition: border-color var(--motion-duration-fast) var(--motion-ease-standard),
+              background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.comp:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-3);
+}
+
+.comp:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.compIcon {
+  color: var(--color-text-tertiary);
+}
+
+.compName {
+  font-weight: var(--font-weight-medium);
+  min-width: 0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dirtyDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-modified);
+}
+
+/* Job tray: one compact chip per running job. The whole tray is one button
+   that opens the Tasks panel (Premiere's Progress Dashboard → Progress panel). */
+.tray {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.trayChips {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.trayChips:hover .job {
+  border-color: var(--color-border-strong);
+  color: var(--color-text-primary);
+}
+
+.trayChips:focus-visible {
+  outline: 2px solid var(--color-focus-ring, var(--color-primary));
+  outline-offset: 2px;
+  border-radius: var(--radius-full);
+}
+
+.trayChips .job {
+  cursor: pointer;
+}
+
+.job {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 220px;
+  min-width: 0;
+  padding: 1px var(--space-2) 1px var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  cursor: default;
+}
+
+.jobLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.jobBar {
+  width: 56px;
+  flex: none;
+}
+
+.jobPct {
+  font-family: var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+  flex: none;
+}
+
+/* Assistant at work: name, the current step, Stop. One line with the rest of the bar. */
+.work {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-text-primary);
+}
+
+.workDot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.workName {
+  flex: none;
+}
+
+.workTask,
+.workGroup {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text-secondary);
+}
+
+.workGroup {
+  max-width: 16em;
+}
+
+.workStop {
+  flex: none;
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.workStop:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-3);
+}
+
+.workStop:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}

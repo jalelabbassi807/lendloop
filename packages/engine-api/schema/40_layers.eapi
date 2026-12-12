@@ -1,0 +1,341 @@
+// Layers: creation, structure, switches, parenting, mattes, and layer time
+// (the timeline bars). Command ids: 200–399.
+
+family "Layers";
+
+enum LayerKind {
+  null = 0; solid = 1; shape = 2; rectangle = 3; ellipse = 4; polygon = 5; path = 6; text = 7;
+  image = 8; video = 9; audio = 10; svg = 11; precomp = 12; camera = 13; light = 14; group = 15;
+  component = 16; particle = 17; model3d = 18;
+  /// A plugin generator layer (the plugin id is in `source` or init props).
+  generator = 19;
+  adjustment = 20;
+  /// Image sequence footage.
+  sequence = 21;
+}
+
+enum LayerQuality { best = 0; draft = 1; wireframe = 2; }
+enum FrameBlend { off = 0; frameMix = 1; pixelMotion = 2; }
+enum AutoOrient { off = 0; alongPath = 1; towardsCamera = 2; towardsPointOfInterest = 3; }
+enum MatteMode { none = 0; alpha = 1; alphaInverted = 2; luma = 3; lumaInverted = 4; }
+
+struct LayerSwitches {
+  visible: bool = 1;
+  audioEnabled: bool = 2;
+  solo: bool = 3;
+  locked: bool = 4;
+  shy: bool = 5;
+  /// Collapse transformations (precomp) / continuously rasterize (vector).
+  collapse: bool = 6;
+  quality: LayerQuality = 7;
+  effectsEnabled: bool = 8;
+  motionBlur: bool = 9;
+  adjustment: bool = 10;
+  threeD: bool = 11;
+  guide: bool = 12;
+  frameBlend: FrameBlend = 13;
+  autoOrient: AutoOrient = 14;
+  preserveTransparency: bool = 15;
+  /// Colour label index (0 = none).
+  label: u32 = 16;
+  /// B3z — a CUSTOM label colour (`#rgb`, `#rrggbb` or `#rrggbbaa`, as stored) when the layer's label is not one of the palette's; absent otherwise (then `label` says it).
+  labelColor?: string = 17;
+}
+
+struct LayerSwitchesPatch {
+  visible?: bool = 1;
+  audioEnabled?: bool = 2;
+  solo?: bool = 3;
+  locked?: bool = 4;
+  shy?: bool = 5;
+  collapse?: bool = 6;
+  quality?: LayerQuality = 7;
+  effectsEnabled?: bool = 8;
+  motionBlur?: bool = 9;
+  adjustment?: bool = 10;
+  threeD?: bool = 11;
+  guide?: bool = 12;
+  frameBlend?: FrameBlend = 13;
+  autoOrient?: AutoOrient = 14;
+  preserveTransparency?: bool = 15;
+  label?: u32 = 16;
+  /// B3z — set the label to any colour (`#rgb`, `#rrggbb`, `#rrggbbaa`; stored verbatim — a palette colour reads back as its `label` index); '' clears it (as label 0). Not together with `label` (`invalidArgument`); a malformed colour is `invalidArgument`.
+  labelColor?: string = 17;
+}
+
+/// A layer's place in time. All comp time except sourceOffset.
+struct LayerTiming {
+  inPoint: Time = 1;
+  outPoint: Time = 2;
+  /// Comp time at which source time 0 plays (AE Start Time).
+  startTime: Time = 3;
+  /// Time stretch, 1 = 100 %. Negative = reversed.
+  stretch: f64 = 4;
+  timeRemapEnabled: bool = 5;
+  retime: RetimeMode = 6;
+  /// B4 — the length of a BOUNDED source (footage, a precomp) on the comp axis at the layer's stretch: what a bar can be trimmed / slipped within (the timeline's source-handle clamps). Absent = unbounded (shapes, text, solids, nulls, a still image, a time-remapped or frozen layer).
+  sourceDuration?: Time = 7;
+  /// B4 — Freeze Frame: the time the layer holds for its whole bar (Layer ▸ Time ▸ Freeze Frame), on the layer's OWN time axis (its keyframe / source time, what `freezeFrame` resolved the comp time to). Absent = not frozen.
+  freeze?: Time = 108;
+  /// B4 — a BAKED Time Stretch on a layer with no source (shape, text, solid, null, camera, light): the factor its last `timeStretchLayers` bake left (1 = 100 %, negative = reversed), what the Time Stretch field shows. Absent = none (100 %). Footage and precomps report their live rate in `stretch` instead.
+  bakedStretch?: f64 = 109;
+}
+
+struct LayerTimingPatch {
+  layer: LayerId = 1;
+  inPoint?: Time = 2;
+  outPoint?: Time = 3;
+  startTime?: Time = 4;
+  stretch?: f64 = 5;
+}
+
+struct TrackMatte {
+  /// The matte source layer (AE 2023 matte-by-reference; any layer, not only the one above). B3z: absent with a mode other than none = the classic positional matte (the layer directly above in the stack; stored without a source).
+  layer?: LayerId = 1;
+  mode: MatteMode = 2;
+}
+
+/// Create a layer. `index` 0 is the top of the stack; absent = above the first selected layer is the UI's job, the engine uses the top.
+command createLayer = 200 {
+  comp: ItemId = 1;
+  kind: LayerKind = 2;
+  name?: string = 3;
+  /// Footage / composition item for footage, precomp and sequence layers.
+  source?: ItemId = 4;
+  parent?: LayerId = 5;
+  index?: u32 = 6;
+  inPoint?: Time = 7;
+  outPoint?: Time = 8;
+  startTime?: Time = 9;
+  /// Property values to set at creation (transform/position, shape/size, text/sourceText, …).
+  init: PropertyInit[] = 10;
+  /// kind=generator: the plugin layer type `<pluginId>:<typeId>` (PluginInfo.layerTypes, SDK 1.4). The layer is a solid of the comp's size carrying that type's generator effect as effect `layer`, whose params are the layer's own properties (`effects/layer/<key>`; `init` may set them). `notFound`: no loaded plugin has that type.
+  generator?: string = 11;
+} -> LayerRef;
+/// Delete layers. Children are un-parented keeping their world transform. Undo restores the layers, their properties, keyframes, effects, parenting and stack position exactly (same ids).
+command deleteLayers = 201 { layers: LayerId[] = 1; }
+/// Duplicate layers directly above each original. Returns the new ids in input order.
+command duplicateLayers = 202 { layers: LayerId[] = 1; } -> LayerList;
+/// Move layers (keeping their relative order) so the first lands at `toIndex` in the stack.
+command reorderLayers = 203 { comp: ItemId = 1; layers: LayerId[] = 2; toIndex: u32 = 3; }
+/// Parent layers (absent parent = unparent). keepWorldTransform = AE's default (no jump).
+command setParent = 204 {
+  layers: LayerId[] = 1;
+  parent?: LayerId = 2;
+  keepWorldTransform: bool = 3;
+  /// B3z — Parent & Link JUMP (AE's Shift-pickwhip): relink WITHOUT compensation, then move each child onto the parent's anchor: its Position becomes 0,0 in the parent's layer space at `time` (an animated Position is re-based rigidly by the same offset, keeping its motion). Ignored when un-parenting. `keepWorldTransform` is not read when set.
+  jump?: bool = 4;
+  /// The composition time the jump measures an animated Position at (AE: the current time). Absent = 0.
+  time?: Time = 5;
+}
+/// Rename a layer. B3z — the rename follows the expressions that name the layer (After Effects updates expression references when a layer is renamed): every quoted `layer('<old>')` / `layerAt('<old>')` reference, in any expression of the document, whose old name RESOLVED to this layer (the first node of that name in document order — the expression resolver's rule) is rewritten to the new name in the same undo entry; an expression's enabled state is kept. References by id (`#<id>`), non-literal references and references that resolved to another layer of the same name are left alone. The result counts the repaired expressions and the CAPTURED ones — expressions naming the new name that resolved to another layer before and resolve to this one now (reported, never rewritten).
+command renameLayer = 205 { layer: LayerId = 1; name: string = 2; } -> RenameLayerResult;
+
+struct RenameLayerResult {
+  /// Expressions rewritten to follow the new name.
+  repaired: u32 = 1;
+  /// Expressions naming the new name that now resolve to this layer instead of the layer they read before.
+  captured: u32 = 2;
+  /// Another node already had the new name.
+  nameAlreadyInUse: bool = 3;
+}
+/// Change switches on several layers at once. Undo restores each layer's previous value of each patched switch.
+command setLayerSwitches = 206 { layers: LayerId[] = 1; patch: LayerSwitchesPatch = 2; }
+command setBlendMode = 207 { layers: LayerId[] = 1; mode: BlendMode = 2; }
+command setTrackMatte = 208 { layer: LayerId = 1; matte: TrackMatte = 2; }
+/// Replace a footage/precomp layer's source (Alt-drag replace). keepSize=false resizes to the new source.
+command replaceLayerSource = 209 { layer: LayerId = 1; source: ItemId = 2; keepSize: bool = 3; }
+/// Group layers under a new group layer (Premation groups; AE has none).
+command groupLayers = 210 { layers: LayerId[] = 1; name: string = 2; } -> LayerRef;
+command ungroupLayer = 211 { group: LayerId = 1; } -> LayerList;
+/// Character rig — make `layers` parts of `character` (a group layer whose skeleton has bones) that follow `bone`: each part then moves with the bone as if parented to it (pose · bind⁻¹ between the group and the part, so binding at the bind pose moves nothing). Absent `bone` detaches the parts from their bone; they stay in the character and follow the group alone. A layer not yet in the character moves into it. Each layer keeps its world transform at the active tab's playhead (its keyframes re-based, as setParent keepWorldTransform does). Reparenting a part out of its character (setParent, ungroupLayer) or deleting its bone also ends the binding where the part stands. Fails when `character` is not a group with a skeleton, `bone` is not one of its bones, a layer is the character or contains it, or the layers are in another composition.
+command bindToBone = 218 { layers: LayerId[] = 1; character: LayerId = 2; bone?: string = 3; }
+/// Character rig — Rig Character: group `layers` (one composition, one parent) into a new character named `name` and rig it, one undo step. Every layer becomes a part bound to its own new bone. A bone runs from the part's anchor point along the part's longer side to its far edge; it hangs from the bone of the part whose box holds that anchor (the largest such part), and the largest part is the root. Layer names tag the anatomy: head, neck, torso / body / chest / hip / pelvis, upper arm / forearm / arm, hand, thigh / shin / leg, foot, tail, with left / right (`L` / `R`, `_l` / `_r`) for sides. A tagged two-bone leg (thigh → shin, or two `leg` parts) gets an IK goal at its tip, arms stay FK, and every limb end gets a controller. The bind pose is the bones as built, so nothing moves. Returns the character.
+command createCharacter = 219 { layers: LayerId[] = 1; name: string = 2; } -> LayerRef;
+
+enum LayerConversion {
+  shapesFromText = 0;
+  masksFromText = 1;
+  shapesFromVector = 2;
+  editableText = 3;
+  /// Precomp → layers (Uncompose).
+  uncompose = 4;
+  /// Bake every expression and parent into keyframes on a copy.
+  bakeTransform = 5;
+}
+
+/// Engine-evaluated conversions (the result depends on fonts, outlines or evaluation, so it cannot be a client macro).
+command convertLayer = 212 { layer: LayerId = 1; conversion: LayerConversion = 2; } -> LayerList;
+/// Paste a document fragment (from copyLayers) into a composition at `time`. References BETWEEN pasted layers follow the copies (AE: parenting, track mattes): a matte source, a layer-valued effect parameter, a cloner's path/falloff layer, an audio driver's source layer, a clone-stamp stroke's source layer and a plugin layer's layer-valued prop that name a layer of the fragment name its copy; references to layers outside the fragment are kept as they are (ENGINE_API.md §4.4). Returns the new ids in fragment order.
+command pasteLayers = 213 {
+  comp: ItemId = 1;
+  fragment: DocumentFragment = 2;
+  time?: Time = 3;
+  /// Stack index (0 = top) among the composition's layers, as createLayer's `index`.
+  index?: u32 = 4;
+  /// Paste INTO this layer of `comp` (Premation groups nest): the fragment's top-level layers become its children. Absent = the composition itself.
+  parent?: LayerId = 5;
+} -> LayerList;
+/// Split a camera/text/shape into per-part layers (Create Shapes → Separate, Break Apart text).
+command separateLayer = 214 { layer: LayerId = 1; } -> LayerList;
+/// Auto-trace a layer's alpha/luma into masks over a range (Layer ▸ Auto-trace).
+command autoTrace = 215 { layer: LayerId = 1; range: TimeRange = 2; channel: string = 3; threshold: f64 = 4; tolerance: f64 = 5; } -> GroupList;
+
+/// The layer's comment (Comments column).
+command setLayerComment = 216 { layer: LayerId = 1; comment: string = 2; }
+
+/// Block 3 — the layer's Pinned properties (the Inspector's Pinned tab): the editor's track names, in order (`LayerInfo.pinned`); empty clears them. Stored as `__pinnedProps` on the first component that already carries the list, else the layer's first component. Repeats and empty names are dropped. Inverse: the previous list.
+command setPinnedProperties = 217 { layer: LayerId = 1; props: string[] = 2; }
+
+/// B4 round 8 — 3D IK solver options (boneIK3d.ts IK_DEFAULTS: 12 sweeps, 0.5 px, 0.6 rad per step).
+struct IkOptions {
+  /// CCD sweeps over the chain.
+  iterations?: u32 = 1;
+  /// Stop early when the tip lands within this many px of the target.
+  tolerance?: f64 = 2;
+  /// Per-step rotation clamp, radians (the damping that keeps CCD stable).
+  maxStepRad?: f64 = 3;
+}
+struct IkResult {
+  /// Frames solved (1 for a pose).
+  frames: u32 = 1;
+}
+/// B4 round 8 — 3D IK on ordinary layers (Ik3DSection, boneIK3d.ts): CCD over `chain` (root → tip, a parent chain of 3D layers; the tip is the end effector and keeps its own rotation) aimed at `target`'s world origin at comp `time`. Every joint but the tip gets its solved X / Y / Z Rotation at `time` (setProperty rules: a keyed rotation gets a key there, else the static value). One entry. `invalidArgument` for a chain shorter than two or a joint that is not 3D.
+command poseIk3D = 1940 { chain: LayerId[] = 1; target: LayerId = 2; time: Time = 3; options?: IkOptions = 4; } -> IkResult;
+/// B4 round 8 — IK baked against an ANIMATED target (boneIK3d.ts planIk3DBake): solved at every composition frame of `range` (both ends included), each solve seeded from the previous pose, and every joint but the tip's X / Y / Z Rotation REPLACED by one linear key per frame. One entry; `IkResult.frames` = the frames solved.
+command bakeIk3D = 1941 { chain: LayerId[] = 1; target: LayerId = 2; range: TimeRange = 3; options?: IkOptions = 4; } -> IkResult;
+
+/// A self-contained piece of document (layers + the items they reference) as produced by copyLayers. Opaque to the UI.
+struct DocumentFragment {
+  /// Fragment format version.
+  version: u32 = 1;
+  /// Encoded payload (engine-defined; JSON in the TS engine).
+  data: bytes = 2;
+}
+
+/// B4 round 8 — a Merge Paths boolean.
+enum MergeOp { union = 0; subtract = 1; intersect = 2; exclude = 3; }
+/// B4 round 8 — Merge Paths ▸ Live <op> (mergePaths.ts planLiveMerge): of `layers`, the unlocked shapes whose stored outline is a closed region are the operands (flagged `layer/booleanOperand`, hidden); a result shape layer "Boolean (<op>)" storing `booleanOp` / `booleanSources` (the renderer re-evaluates it every frame), seeded at the boolean's box with the first operand's style, lands above the first operand. One entry. `invalidArgument` when fewer than two closed paths overlap for the op; `unsupported` without the engine's polygon booleans.
+command createLiveMerge = 1942 { layers: LayerId[] = 1; op: MergeOp = 2; } -> LayerRef;
+
+struct LayerRef { layer: LayerId = 1; }
+struct LayerList { layers: LayerId[] = 1; }
+struct GroupList { groups: PropPath[] = 1; }
+
+family "LayerTime";
+
+enum Edge { in = 0; out = 1; }
+
+enum RetimeMode { normal = 0; speed = 1; frames = 2; }
+
+/// The primitive for every bar edit: set in/out/start/stretch of several layers. Trim and move are this command.
+command setLayerTiming = 300 [coalesce] { items: LayerTimingPatch[] = 1; }
+/// Move layers in time by `delta`. ripple=true shifts every later layer in the composition by the same amount.
+command moveLayersInTime = 301 [coalesce] { layers: LayerId[] = 1; delta: Time = 2; ripple: bool = 3; }
+/// Trim one edge of each layer to `time`. ripple=true closes/opens the gap for later layers.
+command trimLayers = 302 [coalesce] { layers: LayerId[] = 1; edge: Edge = 2; time: Time = 3; ripple: bool = 4; }
+/// Slip: move the source under fixed in/out points.
+command slipLayers = 303 [coalesce] { layers: LayerId[] = 1; delta: Time = 2; }
+/// Slide: move in/out together keeping the source frame at the cut, trimming the neighbours.
+command slideLayer = 304 [coalesce] { layer: LayerId = 1; delta: Time = 2; }
+/// Roll the cut between two adjacent layers.
+command rollEdit = 305 [coalesce] { left: LayerId = 1; right: LayerId = 2; delta: Time = 3; }
+/// Split layers at `time` (Ctrl+Shift+D). The original keeps the left part and its id; returns the right parts' ids.
+command splitLayers = 306 { layers: LayerId[] = 1; time: Time = 2; } -> LayerList;
+/// Delete layers and close the gap they leave.
+command rippleDeleteLayers = 307 { layers: LayerId[] = 1; }
+
+enum WorkAreaEdit { lift = 0; extract = 1; }
+
+/// Lift (leave a gap) or extract (close it) the work area from layers (all layers when empty).
+command editWorkArea = 308 { comp: ItemId = 1; edit: WorkAreaEdit = 2; layers: LayerId[] = 3; } -> LayerList;
+/// Insert a gap at `time` of `duration`, pushing later layers.
+command insertGap = 309 { comp: ItemId = 1; time: Time = 2; duration: Time = 3; }
+/// Reverse layer time (stretch → -stretch, keyframes mirrored).
+command timeReverseLayers = 310 { layers: LayerId[] = 1; }
+/// Enable time remapping; enabling creates the two boundary keyframes AE creates; disabling removes the property.
+command setTimeRemap = 311 { layer: LayerId = 1; enabled: bool = 2; }
+/// Freeze the layer on `time` (Freeze Frame) or on its last frame.
+command freezeFrame = 312 { layer: LayerId = 1; time?: Time = 2; lastFrame: bool = 3; }
+/// Retime mode (Normal / Speed % / Frames) with its parameter.
+command setRetime = 313 { layer: LayerId = 1; mode: RetimeMode = 2; speed?: f64 = 3; }
+/// Lay layers end to end in stack order, with overlap (Keyframe Assistant ▸ Sequence Layers).
+command sequenceLayers = 314 { layers: LayerId[] = 1; overlap: Time = 2; crossfade: bool = 3; }
+
+/// Where Time Stretch holds the layer (AE's Hold in Place).
+enum StretchHold {
+  /// The layer's in point stays put.
+  inPoint = 0;
+  /// The frame at `time` shows the same source frame before and after.
+  currentFrame = 1;
+  /// The layer's out point stays put.
+  outPoint = 2;
+}
+
+/// B3z — AE's Time Stretch dialog. `stretch` is the layer's NEW absolute stretch (1 = 100 %, rounded to whole percent, |stretch| within 0.01…10). Footage, audio and precomps change their playback rate and the bar scales about the Hold in Place frame with the source frame there unchanged (stretch must be positive: footage reverses with timeReverseLayers). Any other layer has no source to resample: its bar(s), every keyframe and its layer markers are scaled about the hold frame by the ratio to its current stretch, a negative value reverses them, and the value is recorded as the layer's stretch. Locked bars are left alone. `time` (comp) is required for currentFrame. Inverse: the previous bars, keys, markers and stretch.
+command timeStretchLayers = 330 { layers: LayerId[] = 1; stretch: f64 = 2; hold: StretchHold = 3; time?: Time = 4; }
+/// B3z — remove Freeze Frame from layers (the layer plays its source again). A layer that is not frozen is left as it is. Inverse: the previous freeze and freeze time.
+command unfreezeLayers = 331 { layers: LayerId[] = 1; }
+/// B3z — delete a composition TIME RANGE and close the gap (transcript editing, a range extract): every unlocked layer of `layers` (empty = every layer of the comp) that crosses an edge of `range` is split there, the parts inside are deleted, then EVERY unlocked layer starting at or after the range end moves left by the range's length. Locked layers are never cut, deleted or moved. Returns the layers the splits created. Inverse: the layers, bars and every shifted timing restored exactly.
+command rippleDeleteRange = 332 { comp: ItemId = 1; range: TimeRange = 2; layers: LayerId[] = 3; } -> LayerList;
+/// B4 — Lift (AE Lift Work Area): delete a composition TIME RANGE and LEAVE the gap — `rippleDeleteRange` without the ripple. Every unlocked layer of `layers` (empty = every layer of the comp) that crosses an edge of `range` is split there and the parts inside are deleted; nothing moves. Locked layers are never cut or deleted. Returns the layers the splits created, how many edges were cut and how many pieces were removed. Inverse: the layers and bars restored exactly.
+command liftRange = 971 { comp: ItemId = 1; range: TimeRange = 2; layers: LayerId[] = 3; } -> TimeRangeEdit;
+
+/// B4 — what a range delete did (liftRange).
+struct TimeRangeEdit {
+  /// The layers the splits created (the part after the range of a layer that straddled it).
+  layers: LayerId[] = 1;
+  /// Range edges a layer was cut at (a layer straddling the whole range counts two).
+  splits: u32 = 2;
+  /// Pieces removed: a layer wholly inside the range, or the part of a layer inside it.
+  deleted: u32 = 3;
+}
+
+/// One layer's keyframe shift (shiftLayerKeyframes).
+struct LayerKeyShift {
+  layer: LayerId = 1;
+  /// In LAYER time (the axis keyframes are stored on; = comp time for an unstretched layer). May be fractional frames and may move keys before 0.
+  delta: Time = 2;
+}
+
+/// B3z — move EVERY keyframe a layer owns by a layer-time delta (Stagger / Sequence animation): every animated property, the data tracks (Source Text, gradient stops, mask shapes) — not the time-remap / speed tracks, which live on the composition axis. Unlike moveKeyframes it neither frame-quantises through the bar nor needs keyframe ids for properties outside the catalog. Inverse: the previous keys (same ids).
+command shiftLayerKeyframes = 333 { items: LayerKeyShift[] = 1; }
+
+enum TransitionKind { crossDissolve = 0; dipToBlack = 1; dipToWhite = 2; wipe = 3; }
+/// Where a transition sits relative to its cut.
+enum TransitionAlignment { centred = 0; startAtCut = 1; endAtCut = 2; }
+/// The ease of a transition's ramp (the two keys it writes); absent = linear.
+enum TransitionEase { linear = 0; easeInOut = 1; easeIn = 2; easeOut = 3; }
+
+/// A cut transition (the timeline's bracket): a record on the composition, MATERIALISED into the two layers — the overlapping kinds (crossDissolve, wipe) extend the left bar's tail and the right bar's head into their source handles; crossDissolve / dipToBlack ramp Opacity, dipToWhite ramps a white Fill effect, wipe ramps a Linear Wipe on the incoming layer.
+struct Transition {
+  id: string = 1;
+  comp: ItemId = 2;
+  /// The layer whose bar ends at the cut.
+  left: LayerId = 3;
+  /// The layer whose bar starts at the cut.
+  right: LayerId = 4;
+  kind: TransitionKind = 5;
+  /// Whole frames of the composition.
+  duration: Time = 6;
+  alignment: TransitionAlignment = 7;
+  /// wipe: the Transition effect it ramps (any registry effect with a Transition Completion param — radial-wipe,
+  /// iris-wipe, venetian-blinds, block-dissolve, card-wipe, …); absent = linear-wipe.
+  effect?: string = 8;
+  /// wipe: the direction in degrees (the effect's wipe / start angle, or angle). Absent = the effect's default.
+  angle?: f64 = 9;
+  /// wipe: the edge softness (the effect's Feather or Softness). Absent = the effect's default.
+  softness?: f64 = 10;
+  /// dipToWhite: the colour dipped through (#rrggbb). Absent = white.
+  color?: string = 11;
+  ease?: TransitionEase = 12;
+}
+
+struct TransitionRef { transition: string = 1; }
+
+/// B3z — add a transition on the cut between two layers of one composition (replacing any transition already on that cut). Refused (`outOfRange`, with the frames the handles lack) when a source cannot pay for the overlap, `invalidArgument` when the layers do not meet at a cut, `locked` for a locked layer. `duration` rounds to whole frames (≥ 1). Returns the new transition's id. Inverse: the cut, the bars, the keys and effects exactly as they were, and the record gone.
+command addTransition = 334 { left: LayerId = 1; right: LayerId = 2; kind: TransitionKind = 3; duration: Time = 4; alignment: TransitionAlignment = 5; effect?: string = 6; angle?: f64 = 7; softness?: f64 = 8; color?: string = 9; ease?: TransitionEase = 10; } -> TransitionRef;
+/// B3z — change a transition's kind, length, alignment or parameters (the bracket drag, the alignment menu, the transition inspector; `effect` '' = back to linear-wipe): the cut is restored to what it was before the transition, then the new one materialised. Coalescable: a drag sends the absolute length per move. Refusals as addTransition (the record is unchanged). Inverse: the previous record and everything it materialised.
+command setTransition = 335 [coalesce] { transition: string = 1; kind?: TransitionKind = 2; duration?: Time = 3; alignment?: TransitionAlignment = 4; effect?: string = 5; angle?: f64 = 6; softness?: f64 = 7; color?: string = 8; ease?: TransitionEase = 9; }
+/// B3z — remove transitions: each cut is put back exactly as it was before the transition was applied (bars, the ramped keys, the effect stack). Hand edits made to those tracks afterwards are discarded with it (transitions.ts). Inverse: the records and their materialisation.
+command removeTransitions = 336 { transitions: string[] = 1; }

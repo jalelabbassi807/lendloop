@@ -1,0 +1,64 @@
+/**
+ * Focus-plane overlay chrome.
+ *
+ * The SVG spans the whole stage, so it MUST stay pointer-transparent: an
+ * `auto` overlay of this size swallows every viewport gesture — pan, zoom,
+ * layer selection — for as long as a camera is selected. Only `.hit`, the one
+ * circle at the handle, opts back in.
+ */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  /* Above Gizmo3dOverlay (z 20), which is itself pointer-transparent — so the
+     handle is reachable even where the transform gizmo overlaps it visually. */
+  z-index: 21;
+}
+
+.hit {
+  pointer-events: all;
+  cursor: grab;
+}
+
+.hit:active {
+  cursor: grabbing;
+}
+
+.hudHost {
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* The live focus distance, in the same badge language as the 3D gizmo's
+   dimensional-guide callout: dark, blurred, tabular figures so the number does
+   not jitter in width as it counts. */
+.hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  /* The shared overlay glass panel — see `--color-overlay-*` in
+     tokens/domain.css. Theme-fixed on purpose: this card sits over the
+     rendered frame, not over the app's ground. */
+  border: 1px solid var(--color-overlay-panel-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-overlay-panel-bg);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--color-overlay-panel-shadow);
+  color: var(--color-overlay-text);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hudDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  /* The plane's own pink, so the badge reads as belonging to it. */
+  background: var(--color-overlay-focus);
+}

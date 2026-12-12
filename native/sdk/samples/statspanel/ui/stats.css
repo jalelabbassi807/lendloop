@@ -1,0 +1,5 @@
+/* Layout only: colours, type and controls come from the editor's panel kit (--pm-*). */
+.kinds { list-style: none; padding: 0; margin: var(--pm-gap) 0; display: flex; flex-wrap: wrap; gap: var(--pm-gap); }
+.kinds li { background: var(--pm-surface-2); border-radius: var(--pm-radius); padding: 1px 6px; color: var(--pm-text-secondary); }
+.layers { margin: var(--pm-gap) 0; max-height: 50vh; overflow: auto; }
+.layers li.pm-selected { color: var(--pm-text); font-weight: var(--pm-weight-heading); }

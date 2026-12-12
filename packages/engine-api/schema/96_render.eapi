@@ -1,0 +1,523 @@
+// Render: a SERIALIZED FrameScene — the flat, paint-ordered render description
+// the renderer consumes (packages/renderer/src/scene/FrameScene.ts), plus the
+// viewport it is drawn through and the pixels of every texture it samples.
+//
+// Phase D2 of docs/NATIVE_CORE_PLAN.md. The C++ render graph
+// (native/engine/src/render_graph) consumes exactly this. Two producers:
+//
+//   today   the TypeScript engine: buildSnapshot → snapshotToFrameScene, exported
+//           by src/core/rendering/frameSceneExport.ts (render-tests `native`
+//           backend, `premation-render`). Text / vector / video rasters are
+//           produced on the TS side and ride along as blobs until E3/E1 port them.
+//   later   the C++ engine itself, from its own document (D1 + E*): the same
+//           struct, built in-process, never serialized.
+//
+// NOT part of EngineMessage: nothing here travels over the command pipe. It is a
+// file format (one RenderFrameFile per frame) and an in-process value.
+//
+// Mapping rules (the exporter is the reference):
+//   * Every `Mat3` is carried as its 9 float32 values, column-major, exactly.
+//   * Absent TS optionals stay absent; an empty list and an absent list are the
+//     same thing (every renderer branch tests `length > 0` / `length > 1`).
+//   * An effect entry is a tagged parameter bag (RenderEffect): FrameScene has
+//     ~170 effect kinds whose fields ARE the renderer's uniform inputs, and a
+//     struct per kind would freeze the parameter vocabulary into the wire
+//     identity. The bag is lossless: every field of the TS entry, by name.
+//   * Raw geometry (Float32Array / Uint16Array / Uint32Array) is `bytes`,
+//     little-endian, element-packed.
+//   * Textures are referenced by the renderer's KEY; `textures` maps each key to
+//     a content hash and `blobs` holds each distinct content once.
+
+family "Render";
+
+enum RenderableKind { rect = 0; image = 1; video = 2; text = 3; path = 4; group = 5; }
+/// packages/renderer BlendMode.
+enum RenderBlendMode { normal = 0; multiply = 1; screen = 2; overlay = 3; add = 4; subtract = 5; darken = 6; lighten = 7; none = 8; }
+enum RenderSdfShape { rounded = 0; ellipse = 1; }
+enum RenderSampling { linear = 0; nearest = 1; }
+enum RenderMatteMode { alpha = 0; luma = 1; }
+enum RenderTextureFormat { rgba8unorm = 0; rgba8unormSrgb = 1; bgra8unorm = 2; rgba16float = 3; rgba32float = 4; r8unorm = 5; }
+enum RenderLightType { ambient = 0; point = 1; spot = 2; parallel = 3; }
+enum RenderMeshRole { front = 0; back = 1; side = 2; bevel = 3; }
+enum RenderGeneratorPrimitive { point = 0; sprite = 1; quad = 2; mesh = 3; }
+enum RenderGeneratorBlend { normal = 0; add = 1; }
+enum RenderIndexFormat { uint16 = 0; uint32 = 1; }
+enum RenderWorkingSpace { srgbLinear = 0; acesCg = 1; }
+enum RenderDisplayTransform { srgb = 0; aces = 1; pq = 2; hlg = 3; }
+enum RenderSsaoQuality { half = 0; full = 1; }
+enum RenderGridStyle { lines = 0; dashed = 1; dots = 2; }
+enum RenderGuideAxis { x = 0; y = 1; }
+/// AE parity 4.1: where a mesh's effect chain runs — the layer's own box (an extrusion's caps) or the mesh's UV space
+/// (a primitive / model surface).
+enum RenderMeshSurface { layer = 0; uv = 1; }
+/// AE parity 4.8: how fog thickens with distance from the camera.
+enum RenderFogMode { linear = 0; exponential = 1; exponential2 = 2; }
+/// D3: a colour space by what After Effects offers (Project Settings ▸ Working Space, Interpret Footage ▸ Color, the
+/// display, the output module). Resolved to an OCIO colour space by the C++ engine (render_graph/color).
+///   srgb          sRGB-encoded Rec.709 primaries (IEC 61966-2-1)    linearSrgb     linear Rec.709 primaries
+///   rec709        Rec.709 primaries, gamma 2.4 (BT.1886 display)    acesCg         linear AP1 (ACEScg)
+///   rec2020       Rec.2020 primaries, gamma 2.4                     linearRec2020  linear Rec.2020 primaries
+///   aces2065      linear AP0 (ACES2065-1, interchange)
+///   displayP3     sRGB-encoded P3-D65 (Apple Display P3)            linearDisplayP3 linear P3-D65
+///   rec2100Pq     Rec.2020, ST 2084 (PQ), 203 nits = 1.0            rec2100Hlg     Rec.2020, ARIB STD-B67 (HLG), 75 % signal = 1.0
+///   acesCct       ACEScct (AP1, log)
+///   camera logs (OCIO's studio config): arriLogC3 (EI800, ARRI Wide Gamut 3), arriLogC4 (AWG4), sLog3SGamut3,
+///   sLog3SGamut3Cine, vLogVGamut, log3G10RedWideGamut, canonLog3CinemaGamut (D55), appleLog (Rec.2020),
+///   bmdFilmGen5 (Blackmagic Wide Gamut Gen 5), davinciIntermediate (DaVinci Wide Gamut)
+enum RenderColorSpace {
+  srgb = 0; rec709 = 1; linearSrgb = 2; acesCg = 3; rec2020 = 4; linearRec2020 = 5; aces2065 = 6;
+  displayP3 = 7; linearDisplayP3 = 8; rec2100Pq = 9; rec2100Hlg = 10; acesCct = 11;
+  arriLogC3 = 12; arriLogC4 = 13; sLog3SGamut3 = 14; sLog3SGamut3Cine = 15; vLogVGamut = 16; log3G10RedWideGamut = 17;
+  canonLog3CinemaGamut = 18; appleLog = 19; bmdFilmGen5 = 20; davinciIntermediate = 21;
+}
+/// What a RenderEffectParam carries: `number`, `numbers` (a list, a colour as [r,g,b,a], packed vec4 rows, a Float32Array), `text`, `texts`, or a boolean in `number` (0/1).
+enum RenderParamKind { number = 0; numbers = 1; text = 2; flag = 3; color = 4; texts = 5; }
+
+/// One field of an effect entry. Nested objects flatten to dotted names (`hostInputs.fps`).
+struct RenderEffectParam {
+  name: string = 1;
+  kind: RenderParamKind = 2;
+  number: f64 = 3;
+  numbers: f64[] = 4;
+  text: string = 5;
+  texts: string[] = 6;
+}
+
+/// One entry of a renderable's spatial effect chain (FrameScene RenderableEffect), by its `type` tag.
+struct RenderEffect {
+  type: string = 1;
+  params: RenderEffectParam[] = 2;
+}
+
+struct RenderSdf { shape: RenderSdfShape = 1; radiusPx: f64 = 2; width: f64 = 3; height: f64 = 4; }
+
+struct RenderColorMatrix {
+  /// Row-major 3×3.
+  m: f64[] = 1;
+  offset: f64[] = 2;
+}
+
+struct RenderGlass {
+  refraction: f64 = 1; edgeWidth: f64 = 2; aberration: f64 = 3; saturation: f64 = 4;
+  tint: Color = 5; tintOpacity: f64 = 6; rim: Color = 7; rimOpacity: f64 = 8; rimWidth: f64 = 9;
+  rimAngle: f64 = 10; specularAngle: f64 = 11; specularIntensity: f64 = 12; specularFalloff: f64 = 13; grain: f64 = 14;
+  /// Liquid glass (stream D, 2026-11-02): where the surface normal comes from — 0 the alpha-edge gradient
+  /// (the original glass), 1 a dome over the alpha's distance field, 2 the layer's luminance as height,
+  /// 3 another layer's luminance (`bumpLayerId`). 0 with caustic = fresnel = 0 is the original shader, bit for bit.
+  bumpSource: f64 = 15;
+  /// Dome radius / height scale, px; the refractive index and its per-channel spread (fraction);
+  /// the inner caustic highlight and the Fresnel rim, 0..1.
+  thickness: f64 = 16; ior: f64 = 17; dispersion: f64 = 18; caustic: f64 = 19; fresnel: f64 = 20;
+  bumpLayerId?: string = 21;
+}
+
+struct RenderMotionSample {
+  modelMatrix: f64[] = 1; opacity: f64 = 2;
+  /// AE parity 4.2: a 3D layer's sample as its own column-major 4×4 model (empty = a 2D sample), so motion blur stays
+  /// on the depth-tested path.
+  model3d: f64[] = 3;
+}
+struct RenderAdjustment { colorMatrix?: RenderColorMatrix = 1; lutTextureKey?: string = 2; }
+struct RenderMatte { mode: RenderMatteMode = 1; inverted: bool = 2; sourceId: string = 3; }
+
+struct RenderDeformedMesh {
+  /// f32 LE, 4 floats per vertex (x, y, u, v).
+  vertices: bytes = 1;
+  /// u16 LE.
+  triangles: bytes = 2;
+  /// f32 LE, one per vertex; absent = flat.
+  depth?: bytes = 3;
+}
+
+struct RenderGenerator {
+  /// f32 LE, `stride` floats per instance.
+  instances: bytes = 1;
+  count: u32 = 2;
+  stride: u32 = 3;
+  primitive: RenderGeneratorPrimitive = 4;
+  meshVertices?: bytes = 5;
+  meshIndices?: bytes = 6;
+  meshIndexFormat: RenderIndexFormat = 7;
+  textureKey?: string = 8;
+  cellSize: f64[] = 9;
+  blend: RenderGeneratorBlend = 10;
+  revision: f64 = 11;
+  width: f64 = 12;
+  height: f64 = 13;
+  perspective?: f64 = 14;
+}
+
+struct RenderMeshRange {
+  role: RenderMeshRole = 1; first: u32 = 2; count: u32 = 3; color: Color = 4; gain: f64 = 5;
+  textured: bool = 6; textureKey?: string = 7;
+}
+
+struct RenderPbrMaps {
+  normalKey?: string = 1; metallicRoughnessKey?: string = 2; occlusionKey?: string = 3; emissiveKey?: string = 4;
+  normalScale: f64 = 5; occlusionStrength: f64 = 6; emissive: f64[] = 7;
+}
+
+struct RenderExtrudedMesh {
+  key: string = 1;
+  /// f32 LE, 8 floats per vertex (position xyz, normal xyz, uv).
+  vertices: bytes = 2;
+  indices: bytes = 3;
+  indexFormat: RenderIndexFormat = 4;
+  ranges: RenderMeshRange[] = 5;
+  pbr?: RenderPbrMaps = 6;
+  /// AE parity 4.1: the space the renderable's effect chain runs in before it textures the mesh.
+  surface: RenderMeshSurface = 7;
+  /// The layer box (layer px) of a `layer` surface: the effect chain's canvas, centred on the mesh origin.
+  surfaceWidth: f64 = 8;
+  surfaceHeight: f64 = 9;
+  /// AE parity 4.7: per-vertex colours (glTF COLOR_0), f32 LE rgba per vertex (linear), multiplied into the base
+  /// colour; empty = white.
+  colors: bytes = 10;
+  /// SDK 1.4 (D3): a plugin's material function, linked into the solid mesh shader (drawn standard when it fails).
+  material?: RenderMeshMaterial = 11;
+}
+
+/// SDK 1.4 (D3): WGSL defining `premation_material` (pr_scene.h) and its 16 params.
+struct RenderMeshMaterial { wgsl: string = 1; params: f64[] = 2; }
+
+struct RenderShade3D {
+  specular: f64 = 1; shininess: f64 = 2; metal?: f64 = 3; roughness?: f64 = 4; toonBands?: f64 = 5;
+  /// Empty = absent.
+  quadGain: f64[] = 6;
+  oneSided?: bool = 7; ambient?: f64 = 8; diffuse?: f64 = 9;
+  reflectionIntensity?: f64 = 10; reflectionSharpness?: f64 = 11; reflectionRolloff?: f64 = 12;
+  transparency?: f64 = 13; transparencyRolloff?: f64 = 14; ior?: f64 = 15; acceptsShadows?: bool = 16;
+  /// AE parity 4.8: this surface mirrors the other 3D layers of its run (planar reflection, scaled by
+  /// reflectionIntensity / sharpness / rolloff).
+  layerReflections?: bool = 17;
+}
+
+struct RenderThreeD {
+  /// Column-major 4×4.
+  model: f64[] = 1;
+  castsShadow?: bool = 2;
+  shade?: RenderShade3D = 3;
+  /// false = Accepts Shadows off. Read for an unlit surface (no `shade`): a mapped
+  /// shadow still darkens it (AE parity 4.3); a lit one reads shade.acceptsShadows.
+  acceptsShadows?: bool = 4;
+}
+
+struct RenderDof {
+  strength: f64 = 1; focus: f64 = 2; aperture: f64 = 3; focalLength?: f64 = 4; fStop?: f64 = 5;
+  irisBlades?: f64 = 6; irisRoundness?: f64 = 7; highlightGain?: f64 = 8; irisRotation?: f64 = 9;
+  irisAspect?: f64 = 10; highlightThreshold?: f64 = 11; highlightSaturation?: f64 = 12; diffractionFringe?: f64 = 13;
+}
+
+struct RenderCamera3D {
+  view: f64[] = 1;
+  projection: f64[] = 2;
+  /// Empty = ortho (no eye).
+  eye: f64[] = 3;
+  dof?: RenderDof = 4;
+}
+
+struct RenderLight3D {
+  type: RenderLightType = 1;
+  /// r, g, b.
+  color: f64[] = 2;
+  gain: f64 = 3; x: f64 = 4; y: f64 = 5; z: f64 = 6; radius: f64 = 7;
+  aimX: f64 = 8; aimY: f64 = 9; aimZ: f64 = 10; halfConeRad: f64 = 11; coneFeatherRad: f64 = 12;
+  falloffMode: f64 = 13; falloffDistance: f64 = 14;
+  shadowMap?: bool = 15; shadowMapSize?: f64 = 16; shadowBias?: f64 = 17; shadowSoftness?: f64 = 18; shadowDarkness?: f64 = 19;
+  /// AE's Shadow Diffusion in world px: widens the map's filter (AE parity 4.3).
+  shadowDiffusion?: f64 = 20;
+}
+
+struct RenderEnvMap {
+  id: string = 1; width: u32 = 2; height: u32 = 3; levels: u32 = 4; scale: f64 = 5;
+  /// RGBA8 (sqrt-encoded) or, when `format` is rgba16float, linear half floats.
+  data: bytes = 6;
+  intensity: f64 = 7; rotationDeg: f64 = 8;
+  /// AE parity 4.4 — image-based lighting that does not use light slots.
+  format: RenderTextureFormat = 9;
+  /// Irradiance as 9 SH coefficients × rgb (27 numbers, linear, already scaled by the light's intensity); empty =
+  /// no diffuse IBL (the probe's derived light rig carries it).
+  sh: f64[] = 10;
+  /// Draw the environment behind the 3D scene (a visible sky), at this blur 0..1 and gain.
+  visibleSky: bool = 11;
+  skyBlur: f64 = 12;
+  skyIntensity: f64 = 13;
+  /// A live layer texture (a comp or video layer, equirectangular) in place of `data`: the animated environment.
+  textureKey?: string = 14;
+  /// Environment shadows: the probe's dominant direction (unit, light travel) casts a mapped shadow at this darkness.
+  shadowDir: f64[] = 15;
+  shadowDarkness: f64 = 16;
+  shadowSoftness: f64 = 17;
+}
+
+/// AE parity 4.8: distance fog / atmosphere over the 3D scene.
+struct RenderFog {
+  mode: RenderFogMode = 1;
+  color: Color = 2;
+  /// Linear: where fog starts and is complete (px from the camera). Exponential: density per 1000 px.
+  start: f64 = 3; end: f64 = 4; density: f64 = 5;
+  /// 0..1 — the most fog can hide (atmosphere that never fully whites out).
+  maxOpacity: f64 = 6;
+}
+
+/// AE parity 4.3: an invisible floor at the comp's ground level that only catches shadows.
+struct RenderShadowCatcher {
+  /// World y of the floor plane.
+  y: f64 = 1;
+  /// 0..1.
+  opacity: f64 = 2;
+  /// Half-extent of the catcher plane (px).
+  size: f64 = 3;
+}
+
+struct RenderSsao { enabled: bool = 1; radius: f64 = 2; intensity: f64 = 3; quality: RenderSsaoQuality = 4; }
+
+/// E8: the viewport's engine-drawn ground grid (setViewport `groundGrid`): the floor plane at the comp's Ground Level,
+/// centred under the comp, depth-tested against the 3D scene. Viewport frames only — never an export, a thumbnail or the cache.
+struct RenderGroundGrid {
+  /// World y of the floor plane (comp height + Ground Level).
+  y: f64 = 1;
+  /// The floor's centre on the plane (x = comp width / 2, z = 0).
+  centerX: f64 = 2;
+  centerZ: f64 = 3;
+}
+
+/// Composition Settings ▸ Renderer (U3): the 3D renderer's per-composition quality knobs the frame carries.
+struct RenderRendererSettings {
+  /// Depth-of-field gather rings (dof-gather.wgsl): 3 draft, 5 medium, 7 high.
+  dofRings: u32 = 1;
+  /// Multisample count of the 3D runs' colour targets: 1 (off) or 4.
+  msaa: u32 = 2;
+}
+
+/// An isolated precomp's own frame (FrameScene `Renderable.precomp` minus its children, which ride on the renderable as `precompChildren`).
+struct RenderPrecompFrame {
+  camera3d?: RenderCamera3D = 1;
+  lights3d: RenderLight3D[] = 2;
+  envMap?: RenderEnvMap = 3;
+  /// A 3D composition card: children are in the comp's own pixels.
+  flatWidth?: f64 = 4;
+  flatHeight?: f64 = 5;
+  fog?: RenderFog = 6;
+}
+
+/// FrameScene `Renderable`.
+struct Renderable {
+  id: string = 1;
+  kind: RenderableKind = 2;
+  /// Mat3, column-major, 9 float32 values.
+  modelMatrix: f64[] = 3;
+  bounds: Rect = 4;
+  opacity: f64 = 5;
+  blend: RenderBlendMode = 6;
+  advancedBlend?: f64 = 7;
+  preserveTransparency: bool = 8;
+  depthExempt: bool = 9;
+  backdropBlur?: f64 = 10;
+  glass?: RenderGlass = 11;
+  sampling: RenderSampling = 12;
+  color?: Color = 13;
+  sdf?: RenderSdf = 14;
+  colorMatrix?: RenderColorMatrix = 15;
+  effects: RenderEffect[] = 16;
+  textureKey?: string = 17;
+  uvRect?: Rect = 18;
+  clip: bool = 19;
+  motionSamples: RenderMotionSample[] = 20;
+  /// 8 numbers (TL, TR, BR, BL); empty = no pin.
+  cornerPin: f64[] = 21;
+  maskId?: string = 22;
+  maskTextureKey?: string = 23;
+  lutTextureKey?: string = 24;
+  adjustment?: RenderAdjustment = 25;
+  matte?: RenderMatte = 26;
+  matteSource: bool = 27;
+  lightWash: bool = 28;
+  precomp?: RenderPrecompFrame = 29;
+  precompChildren: Renderable[] = 30;
+  generator?: RenderGenerator = 31;
+  deformedMesh?: RenderDeformedMesh = 32;
+  extrudedMesh?: RenderExtrudedMesh = 33;
+  threeD?: RenderThreeD = 34;
+  /// The layer's world scale (its own and its parents', geometric mean of the
+  /// two axes): effect radii, offsets and widths are layer px, so a 2D chain
+  /// runs them at this scale, as After Effects runs effects in layer space.
+  /// Absent = 1.
+  fxScale?: f64 = 35;
+}
+
+/// FrameScene.
+struct RenderFrameScene {
+  compositionId: string = 1;
+  width: f64 = 2;
+  height: f64 = 3;
+  background?: Color = 4;
+  renderables: Renderable[] = 5;
+  hasEffects: bool = 6;
+  dissolveFrame?: f64 = 7;
+  camera3d?: RenderCamera3D = 8;
+  lights3d: RenderLight3D[] = 9;
+  envMap?: RenderEnvMap = 10;
+  ssao?: RenderSsao = 11;
+  fog?: RenderFog = 12;
+  shadowCatcher?: RenderShadowCatcher = 13;
+  /// Composition Settings ▸ Renderer: DOF rings and MSAA for the 3D runs (absent = 5 rings, 4×).
+  renderer?: RenderRendererSettings = 14;
+  /// E8: the viewport's ground grid (absent = none; exports and thumbnails never carry one).
+  groundGrid?: RenderGroundGrid = 15;
+}
+
+/// One user guide (OverlayPass).
+struct RenderGuide { axis: RenderGuideAxis = 1; position: f64 = 2; color?: Color = 3; }
+
+/// Viewport overlays (Viewport.overlays): the grid, the proportional grid and user guides. Editor chrome only.
+struct RenderOverlays {
+  grid: bool = 1;
+  gridSpacing: f64 = 2;
+  gridSubdivisions: f64 = 3;
+  gridStyle: RenderGridStyle = 4;
+  /// Absent = OverlayPass.gridColor.
+  gridColor?: Color = 5;
+  proportionalGrid: bool = 6;
+  proportionalColumns: f64 = 7;
+  proportionalRows: f64 = 8;
+  /// The comp rect in world units (proportional grid).
+  compRect?: Rect = 9;
+  guides: RenderGuide[] = 10;
+}
+
+/// The viewer/monitor LUT (colorPipeline.ts ViewerLutMeta), applied after the display transform on the viewport only.
+/// Its strip rides as the texture key `viewer-lut`.
+struct RenderViewerLut { size: u32 = 1; is1d: bool = 2; intensity: f64 = 3; domainMin: f64 = 4; domainMax: f64 = 5; }
+
+/// D3 colour management, After Effects' model: the project's working space (compositing is always linear light —
+/// AE's "Linearize Working Space" is always on — in the working space's primaries), each footage item's input
+/// interpretation (RenderTextureRef.inputSpace), the viewer's display transform, and the output module's transform.
+/// Applied as GPU passes built from OpenColorIO. ABSENT = today's pipeline (workingSpace/displayTransform), byte for byte.
+struct RenderColorManagement {
+  workingSpace: RenderColorSpace = 1;
+  /// The viewer's display.
+  displaySpace: RenderColorSpace = 2;
+  /// Set on an export frame: the output module's space, in place of displaySpace.
+  outputSpace?: RenderColorSpace = 3;
+  /// An OCIO view on the display (e.g. an ACES output transform); absent = the plain encode into displaySpace.
+  view?: string = 4;
+  /// OCIO config (file path or ocio:// URI); absent = OCIO's built-in CG config.
+  ocioConfig?: string = 5;
+}
+
+/// The viewport a FrameScene is drawn through, and the colour pipeline state the frame was rendered with.
+struct RenderView {
+  /// CSS size and device pixel ratio (Viewport); the framebuffer is round(css × dpr).
+  cssWidth: f64 = 1;
+  cssHeight: f64 = 2;
+  devicePixelRatio: f64 = 3;
+  /// Camera2D state: world point at the viewport centre, screen px per world unit.
+  cameraCenterX: f64 = 4;
+  cameraCenterY: f64 = 5;
+  cameraZoom: f64 = 6;
+  /// overlays.background — the ClearPass colour (display-referred).
+  clearColor: Color = 7;
+  /// Surface scissor (surface px, top-left origin); absent = none.
+  frameClip?: Rect = 8;
+  /// Any grid / proportional grid / guide overlay is on (OverlayPass would draw).
+  overlaysActive: bool = 9;
+  workingSpace: RenderWorkingSpace = 10;
+  displayTransform: RenderDisplayTransform = 11;
+  /// Intermediate float depth: 16 or 32.
+  bitDepth: u32 = 12;
+  float16Textures: bool = 13;
+  float32Textures: bool = 14;
+  surfaceFormat: RenderTextureFormat = 15;
+  /// A viewer LUT is active on the final blit (viewport-only; exports leave it off).
+  viewerLutActive: bool = 16;
+  /// The GPU the producer rendered on (WebGPU adapter vendor, e.g. "amd", "nvidia"); a parity consumer renders on the same one.
+  adapterVendor?: string = 17;
+  /// What the overlay pass draws, when overlaysActive.
+  overlays?: RenderOverlays = 18;
+  /// The viewer LUT's parameters, when viewerLutActive.
+  viewerLut?: RenderViewerLut = 19;
+  /// D3 colour management; absent = today's pipeline.
+  colorManagement?: RenderColorManagement = 20;
+  /// The viewer's channel (View ▸ Show Channel, viewport-only): red / green / blue / alpha shown as
+  /// an opaque grey image on the final blit; rgbStraight shows the colour without its alpha. Absent = rgb.
+  channel?: ChannelView = 21;
+  /// The viewer's exposure in stops (viewport-only; AE's Adjust Exposure): the linear working colour is scaled by 2^exposure before
+  /// the display transform. Absent = 0. Exports leave it off.
+  exposure?: f64 = 22;
+  /// Project Settings ▸ "Blend Colors Using 1.0 Gamma" OFF (After Effects' default): layers composite
+  /// over their comp in display-encoded (sRGB) values — opacity mixes, antialiased edges, blend modes.
+  /// Absent / false = linear-light compositing, as every render file before it.
+  gammaBlending?: bool = 23;
+}
+
+/// A texture key the scene samples → the content it resolved to when the frame was rendered.
+struct RenderTextureRef {
+  key: string = 1;
+  /// RenderBlob.hash; empty = the key did not resolve (the renderer skips the draw, as the TS one does).
+  hash: string = 2;
+  /// Already working-space (float EXR, graph RTs): skips the sRGB decode on sample.
+  sampleLinear: bool = 3;
+  ready: bool = 4;
+  /// D3: how this COLOUR texture's texels are encoded (Interpret Footage ▸ Color). Under colorManagement a tagged
+  /// texture is converted once into working-space linear light; untagged textures are data (masks, LUT strips,
+  /// displacement / normal maps) and are never converted.
+  inputSpace?: RenderColorSpace = 5;
+}
+
+/// Texel content, stored once per distinct hash. Rows top-down, tightly packed.
+struct RenderBlob {
+  hash: string = 1;
+  width: u32 = 2;
+  height: u32 = 3;
+  format: RenderTextureFormat = 4;
+  pixels: bytes = 5;
+  /// The GPU texture carried a mip chain (only level 0 is stored; the consumer regenerates).
+  mipmapped: bool = 6;
+}
+
+/// WGSL for a shader the scene names that is NOT a renderer builtin — a plugin effect's host-validated source, as registered with the TS ShaderRegistry.
+struct RenderShaderSource { name: string = 1; wgsl: string = 2; }
+
+/// E3: which painter produced a text / vector raster.
+enum RenderRasterKind { text = 0; path = 1; mask = 2; }
+
+/// E3: what a text / vector raster was drawn FROM, so the C++ rasterizer (native/engine/src/raster) can draw it again
+/// and be compared with the TS texels in `blobs` — the parity harness, not a runtime path. The C++ engine will build
+/// the same description in process from its own document.
+struct RenderRasterSource {
+  /// The texture key (RenderTextureRef.key) the raster was bound to when the frame rendered.
+  key: string = 1;
+  kind: RenderRasterKind = 2;
+  /// The TS rasterizer's cache key (Canvas2DVectorRasterizer).
+  cacheKey: string = 3;
+  /// The raster canvas (= texture) size in px.
+  width: u32 = 4;
+  height: u32 = 5;
+  /// Canvas2DVectorRasterizer's inputs: raster scale (tier × supersample decided inside) and padding in layer px.
+  resolutionScale: f64 = 6;
+  padding: f64 = 7;
+  /// The drawable the painter read — a TextSpec or a RenderLayer — as JSON.
+  specJson: string = 8;
+  /// The Canvas2D calls the painter issued, recorded, as JSON (grammar: native/engine/src/raster/canvas_replay.hpp).
+  /// Empty when the harness did not record them.
+  opsJson: string = 9;
+  /// Why the recording cannot be replayed exactly ('' = it can), e.g. a CPU-baked effect chain read back pixels.
+  incomplete: string = 10;
+}
+
+/// One frame, self-contained: `premation-render --scene <file>` renders it with no other input.
+struct RenderFrameFile {
+  /// Bumped when the exporter's mapping changes meaning (not for additive fields).
+  formatVersion: u32 = 1;
+  sceneId: string = 2;
+  frame: i64 = 3;
+  view: RenderView = 4;
+  scene: RenderFrameScene = 5;
+  textures: RenderTextureRef[] = 6;
+  blobs: RenderBlob[] = 7;
+  /// Plugin effect shaders the frame uses (effect param `shader`), by name.
+  shaders: RenderShaderSource[] = 8;
+  /// E3: the source of every text / vector raster in `textures` the harness captured (empty otherwise).
+  rasters: RenderRasterSource[] = 9;
+}

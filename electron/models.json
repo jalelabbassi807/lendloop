@@ -1,0 +1,176 @@
+{
+  "$comment": "Every ML model the engine runs, in one place (electron/modelManifest.ts reads it). `id` is the folder under <userData>/models/ (the user's install) and, for a bundled model, under <resources>/models/ (scripts/fetchModels.cjs stages it, electron-builder ships it). `env` names the engine variables: PREMATION_<env>_USER_DIR (the user's install) and PREMATION_<env>_DIR (the bundled copy). `source` is `pinned` (the URLs and checksums below are the only accepted ones) or `user` (the person supplies the URL; a `url` below is a default, not a pin). A `sha256` of null means no checksum is known for that file today — none has been invented; such a file is checked only for being an ONNX protobuf of at least `minBytes`.",
+  "models": [
+    {
+      "id": "object-matte",
+      "ipc": "objectMatte",
+      "env": "SAM",
+      "name": "Object Matte (SlimSAM-77)",
+      "description": "Segment-anything model behind one-click Roto subject selection. Bundled with the app; a different SAM-class pair can be installed over it.",
+      "licence": "Apache-2.0",
+      "bundled": true,
+      "source": "user",
+      "files": [
+        {
+          "name": "vision_encoder_quantized.onnx",
+          "url": "https://huggingface.co/Xenova/slimsam-77-uniform/resolve/main/onnx/vision_encoder_quantized.onnx",
+          "sha256": null,
+          "bytes": null,
+          "minBytes": 5000000
+        },
+        {
+          "name": "prompt_encoder_mask_decoder_quantized.onnx",
+          "url": "https://huggingface.co/Xenova/slimsam-77-uniform/resolve/main/onnx/prompt_encoder_mask_decoder_quantized.onnx",
+          "sha256": null,
+          "bytes": null,
+          "minBytes": 2000000
+        }
+      ]
+    },
+    {
+      "id": "object-matte-gpu",
+      "ipc": "objectMatteGpu",
+      "env": "SAM_GPU",
+      "name": "Object Matte GPU encoder (SlimSAM-77, float)",
+      "description": "The float export of the bundled Object Matte encoder, for the GPU: the bundled int8 pair runs on the CPU only (DirectML cannot build its integer-quantized graph). With this file installed the engine runs the frame encoder on the GPU (DirectML, Core ML or CUDA) and keeps the bundled decoder; without a GPU provider it is ignored. Downloaded on demand; the user may point it at another float SAM-class encoder.",
+      "licence": "Apache-2.0",
+      "bundled": false,
+      "source": "user",
+      "files": [
+        {
+          "name": "vision_encoder.onnx",
+          "url": "https://huggingface.co/Xenova/slimsam-77-uniform/resolve/main/onnx/vision_encoder.onnx",
+          "sha256": null,
+          "bytes": null,
+          "minBytes": 20000000
+        }
+      ]
+    },
+    {
+      "id": "face-landmarks",
+      "ipc": "faceModel",
+      "env": "FACE",
+      "name": "Face landmarks (MediaPipe Face Mesh V2)",
+      "description": "478-point face mesh (with irises) for the Tracker's Face tracking: Google's Face Landmarks Detector V2 as ONNX, a 256×256 RGB crop in, landmarks in crop pixels out (native/engine/src/jobs/face_ort_ffi.cpp reads the input side from the model). Bundled with the app; pinned to an exact revision and checksum.",
+      "licence": "Apache-2.0",
+      "bundled": true,
+      "source": "pinned",
+      "files": [
+        {
+          "name": "face_landmark.onnx",
+          "url": "https://huggingface.co/fernandotonon/QtMeshEditor-facemesh-onnx/resolve/32714088ed9830a98df6ee653ad406a3b83ef014/face_landmarks.onnx",
+          "sha256": "d16e5a55e6a480284d468ee32469692464049518c311662ab3956681de31e3e9",
+          "bytes": 4920979
+        }
+      ]
+    },
+    {
+      "id": "depth-anything",
+      "ipc": "depthModel",
+      "env": "DEPTH",
+      "name": "Depth Anything V2 Small",
+      "description": "Monocular depth for Make 3D from Photo / Video. Downloaded on first use from a pinned Hugging Face revision; the checksum is verified before anything is installed.",
+      "licence": "Apache-2.0",
+      "bundled": false,
+      "source": "pinned",
+      "files": [
+        {
+          "name": "depth_anything_v2_small.onnx",
+          "url": "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model.onnx",
+          "sha256": "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c",
+          "bytes": 99060839
+        }
+      ]
+    },
+    {
+      "id": "hand-landmarks",
+      "ipc": "handModel",
+      "env": "HAND",
+      "name": "Hand tracking (MediaPipe palm + hand landmarks)",
+      "description": "Palm detector and hand landmarker for live performance input (OpenCV Zoo ONNX exports). Bundled with the app; both files are pinned to an exact revision and checksum.",
+      "licence": "Apache-2.0",
+      "bundled": true,
+      "source": "pinned",
+      "files": [
+        {
+          "name": "palm_detection.onnx",
+          "url": "https://huggingface.co/opencv/palm_detection_mediapipe/resolve/233e619dcea1759bf6de707b9b904fe30881ea55/palm_detection_mediapipe_2023feb.onnx",
+          "sha256": "78ff51c38496b7fc8b8ebdb6cc8c1abb02fa6c38427c6848254cdaba57fcce7c",
+          "bytes": 3905734
+        },
+        {
+          "name": "hand_landmark.onnx",
+          "url": "https://huggingface.co/opencv/handpose_estimation_mediapipe/resolve/4b2a0b446e5cf2f11fb6b2c7251091c035d2c1f7/handpose_estimation_mediapipe_2023feb.onnx",
+          "sha256": "db0898ae717b76b075d9bf563af315b29562e11f8df5027a1ef07b02bef6d81c",
+          "bytes": 4099621
+        }
+      ]
+    },
+    {
+      "id": "sam2-video",
+      "ipc": "sam2Model",
+      "env": "SAM2",
+      "name": "Object Matte video tracking (SAM 2.1 tiny)",
+      "description": "Segment Anything 2.1 (hiera-tiny) with its memory modules, for following a subject through a shot without drifting on occlusion (native/engine/src/jobs/sam2_track.cpp). Downloaded on demand from a pinned Hugging Face revision of the square-zero-labs ONNX export; every file's checksum is verified. Without it, Object Matte follows the subject with SlimSAM frame by frame.",
+      "licence": "Apache-2.0",
+      "bundled": false,
+      "source": "pinned",
+      "files": [
+        {
+          "name": "constants.json",
+          "url": "https://huggingface.co/square-zero-labs/sam2.1-tiny-video-onnx/resolve/3b2984dd865f6e9d2cc6aed0be6a5a5c2eb352ce/constants.json",
+          "sha256": "172edc70e892aab0aef6caedf97b8e4091fbf6c5d26dac5fd9ea69d093d927d3",
+          "bytes": 9922
+        },
+        {
+          "name": "pointer_tpos.onnx",
+          "url": "https://huggingface.co/square-zero-labs/sam2.1-tiny-video-onnx/resolve/3b2984dd865f6e9d2cc6aed0be6a5a5c2eb352ce/onnx/pointer_tpos.onnx",
+          "sha256": "7e71df1d75dba09bc18dd4ae745c2a2cceebdd14d84eadea2fe65d0205f101fc",
+          "bytes": 67289
+        },
+        {
+          "name": "memory_encoder.onnx",
+          "url": "https://huggingface.co/square-zero-labs/sam2.1-tiny-video-onnx/resolve/3b2984dd865f6e9d2cc6aed0be6a5a5c2eb352ce/onnx/memory_encoder.onnx",
+          "sha256": "580d246c109de88838f600ba7c1c0d03d1fe267f7641b06f8c88c5f0dc5834cd",
+          "bytes": 5616496
+        },
+        {
+          "name": "mask_decoder.onnx",
+          "url": "https://huggingface.co/square-zero-labs/sam2.1-tiny-video-onnx/resolve/3b2984dd865f6e9d2cc6aed0be6a5a5c2eb352ce/onnx/mask_decoder.onnx",
+          "sha256": "0461896de3db00936fe1643506f129d71cb6d5d2ae15754811756b7ea1b070c6",
+          "bytes": 17794355
+        },
+        {
+          "name": "memory_attention.onnx",
+          "url": "https://huggingface.co/square-zero-labs/sam2.1-tiny-video-onnx/resolve/3b2984dd865f6e9d2cc6aed0be6a5a5c2eb352ce/onnx/memory_attention.onnx",
+          "sha256": "791e648ce8f5ef91ad00ba06e83066ff261ae5a645f0b042b4f46a89fd054baf",
+          "bytes": 32259165
+        },
+        {
+          "name": "vision_encoder.onnx",
+          "url": "https://huggingface.co/square-zero-labs/sam2.1-tiny-video-onnx/resolve/3b2984dd865f6e9d2cc6aed0be6a5a5c2eb352ce/onnx/vision_encoder.onnx",
+          "sha256": "aa7a8542942f042e235a993a1ab0ccf5f049918500577802a7f10ec1b39bb873",
+          "bytes": 134335567
+        }
+      ]
+    },
+    {
+      "id": "vitmatte",
+      "ipc": "vitmatteModel",
+      "env": "VITMATTE",
+      "name": "Refine Edge matting (ViTMatte small)",
+      "description": "Learned alpha matting for Refine Edge: hair, fur and soft edges worked out from the picture inside the brushed band (native/engine/src/jobs/vitmatte_ort_ffi.cpp, on the CPU). Downloaded on demand from a pinned Hugging Face revision of the Xenova ONNX export (int8); the checksum is verified. Without it, Refine Edge estimates the edge from the colours either side.",
+      "licence": "MIT",
+      "bundled": false,
+      "source": "pinned",
+      "files": [
+        {
+          "name": "model_quantized.onnx",
+          "url": "https://huggingface.co/Xenova/vitmatte-small-composition-1k/resolve/6bc1297f6140f055a227b6d2cfe8c093281f35d2/onnx/model_quantized.onnx",
+          "sha256": "8216103d998864e122333e17d7d346feb1d6558d96bf08695a9838dba4f114e0",
+          "bytes": 27499369
+        }
+      ]
+    }
+  ]
+}

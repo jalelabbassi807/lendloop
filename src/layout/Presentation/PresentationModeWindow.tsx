@@ -1,0 +1,78 @@
+import { useState, useEffect } from 'react';
+import { useActiveWorkspace } from '@stores/projectStore';
+import { pauseTransport, playTransport } from '@core/timeline/timelineView';
+import { Icon } from '@components/Icon';
+import styles from './PresentationModeWindow.module.css';
+import { t } from '@core/i18n';
+
+export function PresentationModeWindow(): JSX.Element {
+  const workspace = useActiveWorkspace();
+  const playheadTimeSec = workspace?.time ?? 0;
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setFullscreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  const togglePlay = () => {
+    if (isPlaying) {
+      pauseTransport();
+      setIsPlaying(false);
+    } else {
+      playTransport();
+      setIsPlaying(true);
+    }
+  };
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
+
+  return (
+    <div className={styles.root}>
+      {/* Clean Full Viewport Frame */}
+      <div className={styles.canvasContainer}>
+        <div style={{ color: 'rgba(255, 255, 255, 0.4)', fontSize: 'var(--font-size-md)', fontFamily: 'sans-serif' }}>
+          [ Presentation Canvas — Synchronized 60 FPS Viewport ]
+        </div>
+      </div>
+
+      {/* Hover Overlay Playback Bar */}
+      <div className={styles.controlOverlay}>
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={togglePlay}
+          title={isPlaying ? t('presentation.window.pause', 'Pause') : t('presentation.window.play', 'Play')}
+        >
+          <Icon name={isPlaying ? 'pause' : 'play'} size="md" />
+        </button>
+
+        <span className={styles.timeReadout}>
+          {playheadTimeSec.toFixed(2)}s
+        </span>
+
+        <span className={styles.badge}>60 FPS</span>
+        <span className={styles.badge}>1080p</span>
+
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={toggleFullscreen}
+          title={fullscreen ? t('presentation.window.exitFullscreen', 'Exit Fullscreen') : t('presentation.window.fullscreen', 'Fullscreen')}
+        >
+          <Icon name={fullscreen ? 'minimize' : 'maximize'} size="md" />
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,104 @@
+/**
+ * ThreeDControl — the 3D switch and its Geometry Options group.
+ *
+ * Replaces what was the weakest surface in the app: seven unlabeled raw
+ * <input type="range"> elements with no value readout, twenty inline style
+ * objects, and rows borrowed from ParentControl whose border-bottom stacked
+ * into ten ruled hairlines.
+ *
+ * The slider / value / hint rules that served the Material Options block left
+ * with it, into MaterialSection.module.css — a dead rule in a stylesheet is the
+ * same kind of lie as a stale comment, and this file kept none of them.
+ */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 6px);
+}
+
+.switchRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  margin-bottom: var(--space-2);
+  padding: 0 0 var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.switchLabel {
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-uppercase);
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 6px);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 6px);
+  min-height: var(--control-height-row, 26px);
+  padding: 2px var(--space-3);
+  box-sizing: border-box;
+}
+
+.label {
+  flex: 1;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The compact select — Bevel Style is the last dropdown left in this panel,
+   and it keeps the styled shape rather than reverting to a naked OS control.
+   MaterialSection carries the same rule for the ones that moved. */
+.select {
+  min-width: 110px;
+  height: var(--control-height-sm, 24px);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-primary);
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-2, 6px);
+  font-family: inherit;
+  outline: none;
+  cursor: pointer;
+  transition: border-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.select:hover {
+  border-color: var(--color-border-strong);
+}
+
+.select:focus-visible {
+  outline: 1px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+/* A lit stopwatch tints its label, as every other keyframeable row does. */
+.labelAnimated {
+  color: var(--color-text-primary);
+}
+
+.hint {
+  margin: 0;
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+  color: var(--color-text-tertiary);
+}
+

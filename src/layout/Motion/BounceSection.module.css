@@ -1,0 +1,132 @@
+/* Bounce workspace — a generator, not a second graph stacked on Curve.
+ *
+ * The section label, chip, field and focus ring stay the panel's (`composes`
+ * from MotionEditorPanel.module.css) so this cannot drift into looking like a
+ * different tool. What is local: the thumbnail preview, parameter grids, and
+ * the pinned commit bar. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-5);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Thumbnail of the generated curve — a third of the keyframe editor's height,
+   so it cannot be mistaken for the Curve workspace. */
+.preview {
+  width: 100%;
+  height: 72px;
+  flex: none;
+  display: block;
+  background: var(--color-surface-0);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-surface);
+}
+
+.previewRest {
+  stroke: var(--color-border);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.previewCurve {
+  fill: none;
+  stroke: var(--color-selection);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.styles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+}
+
+.styleChip {
+  composes: propChip from './MotionEditorPanel.module.css';
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px var(--space-2);
+  font-family: var(--font-family-sans);
+  white-space: nowrap;
+}
+
+.styleChipOn {
+  composes: propChipOn from './MotionEditorPanel.module.css';
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.fieldInline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.fieldLabel {
+  composes: fieldLabel from './MotionEditorPanel.module.css';
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.row > h3 {
+  flex: 1;
+  min-width: 0;
+}
+
+.rowLabel {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+/* Always visible at the bottom of the Bounce workspace — these write
+   keyframes; everything above only configures what they will write. */
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  flex: none;
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-border-subtle);
+  background: var(--color-panel-header);
+}

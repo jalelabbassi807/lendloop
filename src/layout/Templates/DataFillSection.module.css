@@ -1,0 +1,117 @@
+/* Batch fill — load a table, step through its rows.
+   Sits under the template's field list, so it inherits the panel's rhythm
+   rather than introducing a second one. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.label {
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+/* A <label> wrapping a hidden input: the native file button cannot be styled
+   to match the app's buttons, and a real <input type=file> is still the only
+   control that opens a picker without a permission dance. */
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px dashed var(--color-border-subtle);
+  border-radius: 6px;
+  font-size: var(--font-size-micro);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.picker:hover {
+  border-color: var(--color-primary);
+  color: var(--color-text-primary);
+}
+
+.fileInput {
+  display: none;
+}
+
+.rowNav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rowCount {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.error {
+  padding: 6px 8px;
+  border-radius: 4px;
+  font-size: var(--font-size-micro);
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+}
+
+/* A field with no column is the one worth interrupting for — it silently keeps
+   its authored value on every row, which reads as "the fill didn't work". */
+.warn {
+  font-size: var(--font-size-micro);
+  color: var(--color-warning);
+  line-height: 1.4;
+}
+
+.hint {
+  font-size: var(--font-size-micro);
+  color: var(--color-text-tertiary);
+  line-height: 1.4;
+}
+
+/* ── Render every row ──────────────────────────────────────────────────
+   A distinct block, not another row of the stepper: stepping is reversible
+   and instant, rendering writes files and takes minutes. The rule marks that
+   change of consequence. */
+.batch {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.batchRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The pattern field takes the room; the format button stays its own width. */
+.batchRow > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.progressTrack {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-border-subtle);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background: var(--color-primary);
+  /* Rows finish seconds apart, so the bar would otherwise jump. Short enough
+     that it still reads as progress rather than as an animation. */
+  transition: width 120ms linear;
+}

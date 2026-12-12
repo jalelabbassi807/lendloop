@@ -1,0 +1,195 @@
+/**
+ * DARK THEME — Motion Studio ("premium black").
+ * Near-neutral black surfaces from the `--color-slate-*` ladder, MONOCHROME
+ * chrome: selection + primary are white-on-black. Colour is reserved for
+ * meaning only — violet for AI, coral for the playhead/temporal family,
+ * category hues, status. Elevation = surface value steps; hairlines only at
+ * region seams.
+ *
+ * Authored from PRIMITIVES, exactly as light.css is. Every value here is a
+ * `var(--color-…)` from tokens/colors.css or an alpha overlay; the raw hexes
+ * that used to live in this file have moved into the ramp (slate-925, the
+ * neutral text greys) so the two themes are built the same way and a future
+ * theme can be derived by swapping the ramp.
+ *
+ * ── The surface contract ─────────────────────────────────────────────────
+ *
+ *   --surface-0   app frame, the ground everything sits on
+ *   --surface-1   panels, cards, tables
+ *   --surface-2   controls, buttons, table headers, wells
+ *   --surface-3   popovers, menus, tooltips — the topmost opaque layer
+ *
+ * Each level is a GUARANTEED luminance step above the one below it in this
+ * theme (and below it in light.css). `tokenContrast.test.ts` measures the
+ * ramp, so a surface can no longer drift onto its neighbour. The three
+ * interaction overlays are alpha so they compose onto any level:
+ *
+ *   --surface-hover      pointer over a row / button
+ *   --surface-active     pressed
+ *   --surface-selected   the selection tint (NOT the solid selection colour)
+ *
+ * The older `--color-surface-*` / `--color-panel` / `--color-toolbar` names
+ * remain as ALIASES onto these, so nothing in src/layout has to move today.
+ */
+
+[data-theme="dark"],
+:root:not([data-theme]) {
+  color-scheme: dark;
+  /* ── Surface contract ─────────────────────────────────────────── */
+  /* One step lighter (owner 2026-10-14): at #212123 the sidebars read darker
+     than the timeline, whose layer rows sit a shade above the panel. Panels
+     now share the timeline's ground; controls and popovers step up with them. */
+  --surface-0:        var(--color-slate-900);   /* #171718 */
+  --surface-1:        var(--color-slate-800);   /* #2b2b2e */
+  --surface-2:        var(--color-slate-700);   /* #35373d */
+  --surface-3:        var(--color-neutral-700); /* #444444 */
+  --surface-hover:    var(--color-white-a04);
+  --surface-active:   var(--color-white-a08);
+  --surface-selected: var(--color-primary-subtle);
+
+  /* ── Surfaces (aliases onto the contract) ────────────────────── */
+  --color-background:        var(--surface-0);
+  --color-surface-0:         var(--surface-0);  /* app frame / canvas base */
+  --color-surface-1:         var(--surface-1);  /* panels / cards / tables */
+  --color-surface-2:         var(--surface-2);  /* controls / buttons / table headers */
+  --color-surface-3:         var(--surface-3);  /* hover step / popovers */
+  /* Menus, dialogs, popovers and tooltips: the app's ground with a structural
+     hairline edge, on the dashboard and in the editor alike (owner 2026-11-02 —
+     the dashboard's grey #444 sheets read as a different app). */
+  --color-surface-raised:    var(--surface-0);
+  --color-panel:             var(--surface-1);
+  /* The panel's own surface (2026-10-14, owner): a darker header band made the
+     sidebars read darker than the rest of the editor. Hierarchy comes from
+     hairlines and type, not from a second grey. */
+  --color-panel-header:      var(--surface-1);
+  --color-toolbar:           var(--color-neutral-900);
+  --color-statusbar:         var(--color-neutral-900);
+  --color-titlebar:          var(--color-slate-925);
+  --color-workspace:         var(--surface-0);  /* canvas void          */
+  --color-pasteboard:        var(--surface-1);  /* comp surround        */
+
+  /* ── Borders & dividers ───────────────────────────────────────── */
+  /* Major structural boundaries (seams between main app regions) */
+  --color-border-structural: var(--color-slate-1000);
+  --color-splitter:          var(--color-slate-1000);
+  --color-splitter-hover:    var(--color-selection);
+
+  /* Secondary & inner chrome (tabs, cards, sections, subheaders, controls) */
+  --color-border:            var(--color-neutral-800);
+  --color-border-strong:     var(--color-slate-700);
+  --color-border-subtle:     var(--color-neutral-900);
+  --color-divider:           var(--color-neutral-850);
+  /* Recessed-field hairline (Input/Switch/ValueField/etc. inset wells) —
+     one step lighter than border-subtle since these sit on the darkest well. */
+  --color-field-border:       var(--color-white-a08);
+  --color-field-border-hover: var(--color-white-a16);
+
+  /* ── Text ─────────────────────────────────────────────────────── */
+  /*
+   * Zero-tint off-whites from the neutral ramp. Contrast against surface-1
+   * (#212123), measured by tokenContrast.test.ts rather than by hand:
+   *
+   *   primary   #e1e1e1  12.3 : 1
+   *   secondary #a6a6a6   6.6 : 1
+   *   tertiary  #8c8c8c   4.8 : 1   ← carries real labels (units, counts,
+   *                                   hints), so it clears AA, not just 3:1
+   *
+   * Anything genuinely decorative uses --color-text-muted instead.
+   */
+  --color-text-primary:      var(--color-neutral-100);
+  --color-text-secondary:    var(--color-neutral-300);
+  --color-text-tertiary:     var(--color-neutral-400);
+  --color-text-muted:        var(--color-neutral-600);  /* decorative / icons only, never body */
+  --color-text-inverse:      var(--color-slate-900);
+  --color-text-on-accent:    var(--color-slate-0);
+  --color-text-disabled:     var(--color-neutral-700);
+
+  /* ── Interactive states ───────────────────────────────────────── */
+  --color-hover:             var(--surface-hover);
+  --color-active:            var(--surface-active);
+  --color-selected:          var(--color-selection);
+  --color-selected-hover:    var(--color-selection-hover);
+  --color-pressed:           var(--surface-active);
+  --color-drop-target:       rgba(255, 255, 255, 0.10);
+  /* An ARMED tool or ON toggle, After Effects' way: a lighter grey well with
+     the glyph in ink. Never the accent — blue is for selection and Play. */
+  --color-tool-pressed:      var(--color-white-a16);
+
+  /* ── Selection (AE Royal Blue highlight) ───────────────────────── */
+  --color-selection:         #2988ff;
+  --color-selection-hover:   #4097ff;
+  /* Canvas motion-path trail (frame dots, keyframe vertices, tangents). */
+  --color-motion-path:       #6aa8ff;
+  /* Canvas overlay chrome (snap lines, camera/light guides, HUD pills). */
+  --color-snap-line:         #ff3ba7;
+  --color-camera-guide:      var(--color-sky-400);
+  --color-light-guide:       #f59e0b;
+  /* Guides the USER drags out of the rulers. Its own token rather than the
+     camera-guide colour it was spelled as a literal beside: a ruler guide and
+     a camera frustum are different objects and must stay tellable apart. */
+  --color-ruler-bg:          #111111;
+  --color-ruler-corner:      var(--color-slate-925);
+  --color-ruler-border:      #262626;
+  --color-ruler-text:        #cccccc;
+  --color-ruler-tick:        var(--color-neutral-500);
+  --color-ruler-guide:       #2dd4eb;
+  --color-hud-bg:            rgba(20, 22, 30, 0.85);
+  --color-hud-border:        rgba(100, 130, 255, 0.5);
+  --color-hud-text:          rgba(200, 210, 255, 0.92);
+
+  /* ── Primary === selection. Blue fill, white text. ─────────────── */
+  --color-primary:           #1d78e3;
+  --color-primary-hover:     #328bf2;
+  --color-primary-active:    #1562bf;
+  --color-primary-subtle:    rgba(29, 120, 227, 0.15);  /* selection tint */
+  --color-primary-glow:      rgba(29, 120, 227, 0.35);
+  --color-primary-foreground: var(--color-slate-0);      /* white on blue */
+  /*
+   * The accent as a LABEL, not a fill.
+   *
+   * `--color-primary` is tuned to be a background with white on top; used as
+   * text on a dark surface it measures 2.8:1, so a selected row was the LEAST
+   * readable row on the screen. This is the same blue lifted until it clears
+   * AA on the selection tint. Reach for it whenever the accent is the ink.
+   */
+  --color-primary-text:      var(--color-azure-350);
+
+  --color-accent:            #1d78e3;
+  --color-accent-subtle:     rgba(29, 120, 227, 0.15);
+
+  /* ── Modified / unsaved (the ONLY chrome amber) ───────────────── */
+  --color-modified:          var(--color-amber-500);
+
+  /* ── Status (semantic only — never interactive chrome) ────────── */
+  --color-success:           var(--color-emerald-500);
+  --color-warning:           var(--color-amber-500);
+  --color-danger:            var(--color-rose-500);
+  --color-info:              #9a9a9e;
+
+  /* ── Focus / accessibility (white ring on black) ──────────────── */
+  --color-focus-ring:        rgba(255, 255, 255, 0.55);
+  /* Dock drop zones while a panel is dragged (After Effects' violet). */
+  --color-dock-zone:         rgba(116, 104, 232, 0.42);
+  --color-dock-zone-edge:    #8e83f5;
+
+  /* ── Overlays ─────────────────────────────────────────────────── */
+  --color-overlay-scrim:     rgba(4, 6, 9, 0.7);
+  --color-overlay-hover:     var(--surface-hover);
+  --color-overlay-active:    var(--surface-active);
+}
+
+/* The editor stands on the dashboard's ground (owner 2026-10-15): sidebars,
+   timeline, top bar, menus and dialogs all take --surface-0 instead of the
+   grey panel step, so leaving Home for a project is not a change of colour.
+   Set on <html> so every alias above (and domain.css) resolves through it;
+   `editor-active` is the body class AppRouter puts on while the editor is
+   mounted, so the dashboard keeps its own steps. Regions are told apart by
+   the structural hairlines, controls keep --surface-2. Menus and dialogs
+   already take the ground everywhere (--color-surface-raised above). */
+[data-theme="dark"]:has(> body.editor-active),
+:root:not([data-theme]):has(> body.editor-active) {
+  --surface-1:            var(--surface-0);
+  --color-toolbar:        var(--surface-0);
+  --color-statusbar:      var(--surface-0);
+  --color-titlebar:       var(--surface-0);
+}

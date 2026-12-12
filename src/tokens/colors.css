@@ -1,0 +1,127 @@
+/**
+ * Primitive color tokens.
+ * These are the ONLY raw color literals in the system.
+ * All other colors must be composed from these via the semantic layer in themes/.
+ */
+
+:root {
+  /* ── Slate (neutrals) ─────────────────────────────────────────── */
+  --color-slate-0:   #ffffff;
+  --color-slate-50:  #f5f6f9;
+  --color-slate-100: #ebedf2;
+  --color-slate-150: #e2e5ec;   /* light surface-3 (popover)     */
+  --color-slate-200: #d5dbe5;
+  --color-slate-300: #b3bdcd;
+  --color-slate-400: #8b98a9;
+  --color-slate-500: #647285;
+  --color-slate-600: #475364;
+  /* The bridge between the cool slate above and the neutral ladder below.
+     It was #3a3a3d — a step that dropped ALL the blue at once (chroma 29 → 3)
+     and read as a different ramp spliced in. Chroma now tapers 29 → 8 → 3 → 2
+     → 1 → 1 → 0, and `tokenContrast.test.ts` pins the ramp monotonic in both
+     luminance and chroma so it cannot break again. */
+  --color-slate-700: #35373d;
+  /* Premium neutral-black ladder — near-neutral (≤3 units of tint), decisive
+     steps. 0b → 13 → 17 → 21 → 2b: panels clearly lift off the frame. */
+  --color-slate-800: #2b2b2e;   /* dark surface-2 · controls     */
+  --color-slate-850: #212123;   /* dark surface-1 · panels       */
+  --color-slate-900: #171718;   /* dark surface-0 · app frame    */
+  --color-slate-925: #131314;   /* dark titlebar / ruler wells   */
+  --color-slate-950: #0b0b0c;   /* dark seams + recessed wells   */
+  --color-slate-1000:#000000;   /* workspace · the true-black void */
+
+  /* ── Neutral (zero-tint greys for TEXT on the dark ladder) ─────
+     Off-whites with no blue at all, so body text on a neutral-black panel
+     does not read faintly cold. AA-checked against dark surface-1 (#212123)
+     by `tokenContrast.test.ts`. */
+  --color-neutral-100: #e1e1e1;  /* dark text-primary   12.3:1 */
+  --color-neutral-300: #a6a6a6;  /* dark text-secondary  6.6:1 */
+  --color-neutral-400: #8c8c8c;  /* dark text-tertiary   4.8:1 */
+  --color-neutral-500: #707070;
+  --color-neutral-600: #5a5a5a;  /* decorative only */
+  --color-neutral-700: #444444;
+  --color-neutral-800: #282828;
+  --color-neutral-850: #222222;
+  --color-neutral-900: #1e1e1e;
+
+  /* ── Brand blue (Motion Studio selection ramp — spec-exact) ───── */
+  --color-blue-300: #93c5fd;  /* focus ring */
+  --color-blue-400: #60a5fa;  /* selection hover */
+  --color-blue-500: #3b82f6;  /* selection */
+  --color-blue-600: #2563eb;
+  --color-blue-700: #1d4ed8;
+
+  /* ── AI violet (reserved exclusively for AI) ──────────────────── */
+  --color-violet-300: #c4b5fd;  /* AI light */
+  --color-violet-400: #9d6ef8;  /* AI hover */
+  --color-violet-500: #8b5cf6;  /* AI primary */
+  --color-violet-600: #7c3aed;
+  --color-violet-700: #6d28d9;
+
+  /* ── Azure (accent v2.1 — selection + primary, spec "pro pass") ─ */
+  --color-azure-350: #80b0ff;  /* dark accent as TEXT on the lifted surfaces */
+  --color-azure-400: #6ba1ff;  /* hover */
+  --color-azure-500: #4d8dff;  /* accent */
+  --color-azure-600: #3b76e0;  /* pressed / light-theme primary */
+  --color-azure-700: #2f5fc0;  /* light-theme pressed */
+  --color-azure-800: #2a55ad;  /* light-theme accent AS TEXT — see --color-primary-text */
+
+  /* ── Coral (reserved exclusively for the playhead) ───────────── */
+  --color-coral-500: #ff6b45;
+
+  /* ── Semantic accents ─────────────────────────────────────────── */
+  --color-cyan-500:   #28c7d7;
+  --color-sky-500:    #0ea5e9;  /* info */
+  --color-amber-400:  #fbbf24;
+  --color-amber-500:  #f5b84b;
+  --color-amber-600:  #d97706;
+  --color-green-500:  #34c98e;
+  --color-red-500:    #ef5a6a;
+  --color-pink-500:   #ec4899;
+  --color-orange-500: #ff6b45;  /* timeline playhead (== coral) */
+  --color-orange-600: #f97316;
+  --color-sky-400:    #38bdf8;
+  --color-emerald-500:#10b981;
+  --color-emerald-600:#1f9e6d;
+  --color-rose-500:   #f43f5e;
+  --color-rose-600:   #d63d4e;
+  --color-indigo-500: #6366f1;
+
+  /* ── Okabe–Ito colour-blind-safe set (deuteranopia / protanopia) ──
+     Consumed ONLY by the `[data-cvd]` axis palette in domain.css. */
+  --color-cvd-vermillion: #d55e00;
+  --color-cvd-yellow:     #f0e442;
+  --color-cvd-yellow-deep:#a89600;  /* the same hue, dark enough for light grounds */
+  --color-cvd-blue:       #0072b2;
+  --color-cvd-sky:        #56b4e9;
+
+  /* ── Layer category hues (desaturated so chrome stays quiet;
+        colorblind-safe; always paired w/ icon) ──────────────────── */
+  --color-layer-text:   #4f7ea8;
+  --color-layer-shape:  #3b8276;
+  --color-layer-image:  #b47836;
+  --color-layer-video:  #a84e62;  /* rose — shifted off pure red */
+  --color-layer-audio:  #3a8b9e;
+  --color-layer-camera: #4a7bb0;
+  --color-layer-light:  #ba8e3a;
+  --color-layer-null:   #64748b;
+  --color-layer-3d:     #7965aa;  /* magenta/violet — purple stays AI-only */
+
+  /* ── Transparent overlays ─────────────────────────────────────── */
+  --color-black-a04: rgba(0, 0, 0, 0.04);
+  --color-black-a05: rgba(0, 0, 0, 0.05);
+  --color-black-a08: rgba(0, 0, 0, 0.08);
+  --color-black-a15: rgba(0, 0, 0, 0.15);
+  --color-black-a16: rgba(0, 0, 0, 0.16);
+  --color-black-a24: rgba(0, 0, 0, 0.24);
+  --color-black-a40: rgba(0, 0, 0, 0.40);
+  --color-black-a64: rgba(0, 0, 0, 0.64);
+
+  --color-white-a04: rgba(255, 255, 255, 0.04);
+  --color-white-a05: rgba(255, 255, 255, 0.05);
+  --color-white-a08: rgba(255, 255, 255, 0.08);
+  --color-white-a15: rgba(255, 255, 255, 0.15);
+  --color-white-a16: rgba(255, 255, 255, 0.16);
+  --color-white-a24: rgba(255, 255, 255, 0.24);
+  --color-white-a40: rgba(255, 255, 255, 0.40);
+}

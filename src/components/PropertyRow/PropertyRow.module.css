@@ -1,0 +1,405 @@
+/**
+ * The property row grid — the reason values line up.
+ *
+ * Columns are FIXED, not flex-with-a-min-width. The old inspector used
+ * `min-width: 76px` on the label inside a flex row, which is a floor rather
+ * than a column: any row carrying an extra control before its field (the
+ * rotation dial) pushed its value 24px right of every other row's. Measured in
+ * the running app, values sat at x=107 on nine rows and x=131 on one.
+ *
+ * Grid: [stopwatch] [navigator] [name] [value(s)] [reset]
+ * The navigator column reserves its width even when the property is not
+ * animated, so enabling animation does not shove the name and value sideways.
+ */
+
+.row {
+  display: grid;
+  grid-template-columns:
+    var(--prop-stopwatch-col, 20px)
+    var(--prop-nav-col, 56px)
+    minmax(0, 1fr)
+    var(--prop-value-col, 100px)
+    var(--prop-reset-col, 20px);
+  align-items: center;
+  column-gap: 8px;
+  min-height: var(--control-height-row);
+  width: 100%;
+  box-sizing: border-box;
+  padding: 2px var(--space-3);
+  /* AE's property list: flat full-width rows, a hairline under each where the
+     host turns it on (`--prop-row-rule`; Effect Controls and Properties do).
+     A shadow rather than a border, so the rule never changes a row's height. */
+  border-radius: 0;
+  box-shadow: inset 0 -1px 0 var(--prop-row-rule, transparent);
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-standard);
+  min-width: 0;
+}
+
+.row:hover {
+  background: var(--color-hover);
+}
+
+/* Compact variant for dense panels (effect params). */
+.compact {
+  min-height: var(--control-height-sm);
+  column-gap: 6px;
+  padding: 1px var(--space-2);
+}
+
+/* The panel `label` role (typography.css): regular, secondary. A property's
+   name is quieter than the group above it and the value beside it. */
+.name {
+  font-family: var(--panel-font-family);
+  font-size: var(--panel-font-size);
+  color: var(--color-text-secondary);
+  font-weight: var(--panel-weight-label);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nameAnimated {
+  color: var(--color-text-primary);
+}
+
+/* Values share one right-aligned cell so multi-field rows (Position X/Y) stay
+   flush with single-field rows. */
+.values {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  /* AE starts every value at one column (`flex-start`); hosts that keep the
+     old right-aligned cell leave this unset. */
+  justify-content: var(--prop-values-justify, flex-end);
+  min-width: 0;
+  width: 100%;
+}
+
+/* Every numeric field is the same width, so the NUMBERS line up — not merely
+   the cells that contain them. A row with an extra control (the rotation dial)
+   puts it left of the field inside this cell, which keeps the field's right
+   edge where every other row's is. */
+.values > [data-numeric] {
+  flex: 0 0 var(--prop-field-width, 58px);
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Non-numeric controls (a colour swatch, a dropdown) take the rest of the cell. */
+.values > *:not([data-numeric]) {
+  min-width: 0;
+}
+
+/* ── Stopwatch ──────────────────────────────────────────────────── */
+.stopwatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: var(--control-height-2xs);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: color var(--motion-duration-fast) var(--motion-ease-standard),
+              background-color var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.stopwatch:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-2);
+}
+
+.stopwatch[data-on] {
+  color: var(--color-primary);
+}
+
+.stopwatch:focus-visible {
+  outline: 1px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* ── Keyframe navigator (prev / add-remove / next) ──────────────── */
+.nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.navBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.navBtn:hover:not(:disabled) {
+  color: var(--color-text-primary);
+  background: var(--color-surface-2);
+}
+
+.navBtn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* Filled when the playhead sits exactly on a keyframe — the whole point of the
+   middle button is telling you that at a glance. */
+.navBtn[data-on] {
+  color: var(--color-primary);
+}
+
+.navBtn:focus-visible {
+  outline: 1px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* ── Reset ──────────────────────────────────────────────────────── */
+.reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: var(--control-height-2xs);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+/* Revealed on row hover/focus: a reset button on every row at all times is
+   visual noise on a panel that may show fifty of them. */
+.row:hover .reset,
+.row:focus-within .reset {
+  opacity: 1;
+}
+
+.reset:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-2);
+}
+
+/* ── Name-cell extras: pin, mixed mark, hint, trailing controls ──── */
+/* The name is a flex row so the extras sit AFTER the text and never push the
+   value column: the cell is `minmax(0, 1fr)` and the text truncates first. */
+.name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.nameText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An expression that does not evaluate: a dashed underline in the danger
+   colour, the message on hover (the cell's title). */
+.nameError {
+  text-decoration: underline dashed var(--color-danger);
+  text-underline-offset: 2px;
+  color: var(--color-danger);
+}
+
+/* A name with a description (a native plugin param's tooltip): a dotted
+   underline on hover / keyboard focus says there is more to read. */
+.nameDescribed {
+  cursor: help;
+  text-decoration: underline dotted transparent;
+  text-underline-offset: 2px;
+}
+
+.nameDescribed:hover,
+.nameDescribed:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+.pin {
+  flex: none;
+  color: var(--color-primary);
+}
+
+.mixedMark {
+  flex: none;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-2);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+}
+
+.hint {
+  flex: none;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-micro);
+  font-weight: var(--font-weight-regular);
+}
+
+/* Revealed on hover like the reset button — a `=` and a whip on fifty rows at
+   once is noise; on the row under the cursor it is the affordance. */
+.trailing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+  flex: none;
+  opacity: 0;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.row:hover .trailing,
+.row:focus-within .trailing,
+.trailing[data-active] {
+  opacity: 1;
+}
+
+/* ── The full-width strip under a row ───────────────────────────── */
+.withBelow {
+  grid-template-rows: auto auto;
+}
+
+.below {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+/* ── Inspector layout ────────────────────────────────────────────── */
+/* Grid: [label] [value(s)] [animation cell]
+
+   The label column is fixed so every row's fields start at the same x, and
+   the values cell takes the rest so a pair of fields splits it evenly instead
+   of sitting at a 58px island on the right. The animation cell is RESERVED at
+   navigator width (3 × 16px + 2 × 1px gap) even on unanimated rows: an `auto`
+   cell would make an animated row's fields narrower than its neighbours', and
+   enabling animation would visibly squeeze the fields under the cursor. */
+/* Label 64px and an `auto` animation column (was 72px + a reserved 50px).
+   Measured at the default 280px inspector: the values cell was 51px wide, so a
+   Position pair got 24px per field and every number was clipped ("X 9("). The
+   navigator cell is empty until a property is animated, so `auto` collapses it
+   to nothing; the one-time sideways move when animation starts is the cheaper
+   cost than numbers nobody can read. */
+/* THE LABEL GIVES WAY BEFORE THE NUMBERS DO. With a fixed 64px label, the
+   moment a property is animated the `auto` navigator column takes its 50px
+   straight out of the values cell — at the sidebar width a 1175px window
+   leaves, a Position pair dropped to ~40px a field and "1280.0" read "128".
+   A row may now declare the least its values need (`--prop-values-min`; the
+   pair row does); the label column then only grows toward its 64px out of
+   what is left AFTER that, so "Position" ellipsizes (its full name is the
+   cell's tooltip) while X and Y stay whole. Rows that declare nothing resolve
+   exactly as before: label 64px, values the rest. */
+.inspector {
+  grid-template-columns:
+    minmax(var(--prop-label-min, 40px), var(--prop-label-col, 44%))
+    minmax(var(--prop-values-min, 0px), 1fr)
+    var(--prop-anim-col, auto);
+  column-gap: var(--space-2);
+  /* AE's values: blue figures you scrub, not boxed wells (owner redesign
+     2026-10-14 — the wells were most of what made the panel read crowded).
+     ValueField's own hover / editing / dragging states still draw the box. */
+  --value-field-bg: transparent;
+  --value-field-border: transparent;
+  --value-field-color: var(--color-primary-text);
+  --prop-row-rule: var(--color-divider);
+}
+
+.inspector .name {
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-secondary);
+}
+
+/* The always-visible stopwatch that leads the label. Narrower than the tray's
+   18px and never shrinking, so the label gives way, not the control. */
+/* 18px, not 14 with a -2px pull: with the glyph at 16px the old box clipped
+   its left edge against the section's inset (owner 2026-10-14). */
+.leadStopwatch {
+  flex: none;
+  width: 18px;
+  margin-left: 0;
+}
+
+.inspector .values {
+  justify-content: flex-start;
+  gap: var(--space-1);
+}
+
+/* Fields share the cell evenly — a pair is two equal halves, a triple thirds. */
+.inspector .values > [data-numeric] {
+  flex: 1 1 0;
+  max-width: none;
+}
+
+/* A lone non-numeric control (a colour swatch) fills the cell; companions of a
+   field (the rotation dial, a link toggle) keep their own size. */
+.inspector .values > :only-child:not([data-numeric]) {
+  flex: 1 1 auto;
+}
+
+.inspector .values > :not([data-numeric]):not(:only-child) {
+  flex: none;
+}
+
+.anim {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+/* In the inspector the navigator keeps its OWN width. With `min-width: 0` its
+   `auto` grid column could be squeezed below the navigator's 50px — measured at
+   20px in a 228px panel — and, being right-aligned, the navigator then
+   overflowed LEFT: the keyframe diamond sat on top of the last field's digits
+   (a camera's Z read "-217◆"). The label and the fields give way instead. */
+.inspector .anim {
+  min-width: max-content;
+}
+
+/* The tray is always "on"; its CHILDREN are what hover reveals. `display`
+   rather than opacity, so a hidden control does not keep eating the label's
+   width at rest. */
+.inspector .trailing {
+  opacity: 1;
+}
+
+.inspector .trailing > * {
+  display: none;
+}
+
+.inspector:hover .trailing > *,
+.inspector:focus-within .trailing > *,
+.inspector .trailing > [data-persist] {
+  display: inline-flex;
+}
+
+/* At 72px a "mixed" pill would take half the label. The field already shows
+   `—`; the mark shrinks to a dot, keeping its name for assistive tech. */
+.inspector .mixedMark {
+  width: 5px;
+  height: 5px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--color-text-tertiary);
+  font-size: 0;
+  line-height: 0;
+}
