@@ -1,0 +1,13 @@
+[
+  {"tool":"begin_edit","args":{"label":"Centre the duck over the title"}},
+  {"tool":"update_layer","args":{"nodeId":"layer_5","x":893}},
+  {"tool":"update_layer","args":{"nodeId":"layer_7","x":973}},
+  {"tool":"update_layer","args":{"nodeId":"layer_8","x":983}},
+  {"tool":"set_keyframes","args":{"keyframes":[
+    {"nodeId":"layer_6","prop":"x","t":0.95,"value":953,"easing":"bezier","bezier":[0.34,1.56,0.64,1]},
+    {"nodeId":"layer_6","prop":"x","t":1.3,"value":1103}
+  ]}},
+  {"tool":"end_edit","args":{"commit":true}},
+  {"tool":"save_project","args":{}},
+  {"tool":"render_frame","args":{"time":3.8,"maxSize":960}}
+]
