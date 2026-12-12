@@ -63,6 +63,23 @@ Unit tests: `tsc -b` clean. jest on edition, mcp, confirmDiscard, ProjectManager
 frontDesk, mcpHost and ipcRegistration: 12 suites pass, plus new tests for the
 three behaviour changes.
 
+## BuyDirect 10-second logo reveal (follow-up request)
+
+- Project: `bridge/results/projects/BuyDirect Logo Reveal.motion`, 7 editable layers
+  under a "Camera push" null (1→1.07 over 10 s): orange circle mark (bezier pop),
+  pulse ring, "B", "BuyDirect" wordmark (slide up + fade), underline (draws on),
+  tagline. Scripts: `bridge/tests/buydirect-reveal*.json`.
+- First build put the children in the top-left: `create_layer` x/y are COMP px even
+  with `parent`, but `set_keyframes` / `update_layer` on a child are LOCAL. Fixed
+  with `update_layer` and seen in the filmstrip.
+- Video: `bridge/results/BuyDirect-logo-reveal-10s.mp4` (1920×1080, 30 fps, 300
+  frames, H.264). Made from 300 `render_frame` calls (286 s) + ffmpeg.
+- **Engine streaming export stalls here:** `render --out x.mp4` and
+  `--format png-sequence` reach 100% of frames, then never finish (system or
+  bundled ffmpeg, draft or high; no ffmpeg child alive). Single PNG stills are fine.
+  Suspect the finishing/audio step with no audio device (`ma_device_init: No
+  backend`). Check on the 1060 PC; if it works there, it is container-only.
+
 ## Known quirks (upstream, not fixed)
 
 - On a restart the app restores the last session's unsaved doc as "Untitled";

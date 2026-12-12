@@ -1,0 +1,49 @@
+[
+  {"tool":"save_project","args":{}},
+  {"tool":"create_project","args":{"name":"BuyDirect Logo Reveal","width":1920,"height":1080,"fps":30,"durationSeconds":10,"background":"#0E1116"}},
+  {"tool":"begin_edit","args":{"label":"BuyDirect 10s logo reveal"}},
+  {"tool":"create_layer","args":{"id":"push","kind":"null","name":"Camera push (slow zoom)","x":960,"y":540}},
+  {"tool":"create_layer","args":{"id":"pulse","kind":"shape","shape":"ellipse","name":"Mark pulse ring","x":0,"y":-110,"width":240,"height":240,"fill":"#FF6A00","parent":"push"}},
+  {"tool":"create_layer","args":{"id":"mark","kind":"shape","shape":"ellipse","name":"Mark circle","x":0,"y":-110,"width":240,"height":240,"fill":"#FF6A00","parent":"push"}},
+  {"tool":"create_layer","args":{"id":"letter","kind":"text","name":"Mark letter B","text":"B","fill":"#FFFFFF","x":0,"y":-110,"parent":"push"}},
+  {"tool":"create_layer","args":{"id":"word","kind":"text","name":"Wordmark BuyDirect","text":"BuyDirect","fill":"#FFFFFF","x":0,"y":110,"parent":"push"}},
+  {"tool":"create_layer","args":{"id":"rule","kind":"shape","shape":"rect","name":"Underline","x":0,"y":185,"width":160,"height":6,"fill":"#FF6A00","parent":"push"}},
+  {"tool":"create_layer","args":{"id":"tag","kind":"text","name":"Tagline","text":"SHOP SMARTER. BUY DIRECT.","fill":"#9AA4B2","x":0,"y":245,"parent":"push"}},
+  {"tool":"update_layer","args":{"nodeId":"letter","fontSize":150,"fontWeight":900,"tracking":-20}},
+  {"tool":"update_layer","args":{"nodeId":"word","fontSize":140,"fontWeight":800,"tracking":-25}},
+  {"tool":"update_layer","args":{"nodeId":"tag","fontSize":40,"fontWeight":600,"tracking":220}},
+  {"tool":"set_keyframes","args":{"keyframes":[
+    {"nodeId":"push","prop":"scale","t":0,"value":1,"easing":"linear"},
+    {"nodeId":"push","prop":"scale","t":10,"value":1.07},
+
+    {"nodeId":"mark","prop":"scale","t":0.3,"value":0,"easing":"bezier","bezier":[0.34,1.56,0.64,1]},
+    {"nodeId":"mark","prop":"scale","t":1.2,"value":1},
+
+    {"nodeId":"pulse","prop":"scale","t":0.9,"value":1,"easing":"easeOut"},
+    {"nodeId":"pulse","prop":"scale","t":2.2,"value":2.1},
+    {"nodeId":"pulse","prop":"opacity","t":0,"value":0,"easing":"hold"},
+    {"nodeId":"pulse","prop":"opacity","t":0.9,"value":55,"easing":"easeOut"},
+    {"nodeId":"pulse","prop":"opacity","t":2.2,"value":0},
+
+    {"nodeId":"letter","prop":"opacity","t":0.9,"value":0,"easing":"easeOut"},
+    {"nodeId":"letter","prop":"opacity","t":1.4,"value":100},
+    {"nodeId":"letter","prop":"scale","t":0.9,"value":0.6,"easing":"bezier","bezier":[0.34,1.56,0.64,1]},
+    {"nodeId":"letter","prop":"scale","t":1.5,"value":1},
+
+    {"nodeId":"word","prop":"opacity","t":1.8,"value":0,"easing":"easeOut"},
+    {"nodeId":"word","prop":"opacity","t":2.8,"value":100},
+    {"nodeId":"word","prop":"y","t":1.8,"value":180,"easing":"easeOut"},
+    {"nodeId":"word","prop":"y","t":2.8,"value":110},
+
+    {"nodeId":"rule","prop":"scaleX","t":2.6,"value":0,"easing":"easeInOut"},
+    {"nodeId":"rule","prop":"scaleX","t":3.4,"value":1},
+
+    {"nodeId":"tag","prop":"opacity","t":3.2,"value":0,"easing":"easeOut"},
+    {"nodeId":"tag","prop":"opacity","t":4.2,"value":100},
+    {"nodeId":"tag","prop":"y","t":3.2,"value":275,"easing":"easeOut"},
+    {"nodeId":"tag","prop":"y","t":4.2,"value":245}
+  ]}},
+  {"tool":"end_edit","args":{"commit":true}},
+  {"tool":"save_project","args":{}},
+  {"tool":"render_filmstrip","args":{"startSec":0,"endSec":9.9,"cells":12}}
+]

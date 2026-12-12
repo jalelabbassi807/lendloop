@@ -78,6 +78,7 @@ xvfb-run -a "$(node -p "require('electron')")" dist-electron/main.js --no-sandbo
 - Call `save_project` before `create_project` / `open_project`. Unsaved work is
   saved for you in any case, never thrown away.
 - `open_project` takes the `id` from `list_projects` (in the local edition, the path).
+- `create_layer` x/y are comp px even with `parent`; keyframes and `update_layer` on a child are **local**.
 - Children of a parent/null use **local** coordinates for `x`/`y` keyframes.
   Keys written in comp pixels put the layer off screen (that was T4).
 - `begin_edit` … `end_edit(commit:false)` rolls back a group. That is the undo.

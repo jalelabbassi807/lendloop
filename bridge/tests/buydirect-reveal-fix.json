@@ -1,0 +1,13 @@
+[
+  {"tool":"begin_edit","args":{"label":"Fix: children placed in comp px, should be local to Camera push"}},
+  {"tool":"update_layer","args":{"nodeId":"layer_2","x":0,"y":-110}},
+  {"tool":"update_layer","args":{"nodeId":"layer_3","x":0,"y":-110}},
+  {"tool":"update_layer","args":{"nodeId":"layer_4","x":0,"y":-110}},
+  {"tool":"update_layer","args":{"nodeId":"layer_5","x":0}},
+  {"tool":"update_layer","args":{"nodeId":"layer_6","x":0,"y":185}},
+  {"tool":"update_layer","args":{"nodeId":"layer_7","x":0}},
+  {"tool":"end_edit","args":{"commit":true}},
+  {"tool":"describe_scene","args":{}},
+  {"tool":"save_project","args":{}},
+  {"tool":"render_filmstrip","args":{"startSec":0,"endSec":9.9,"cells":12}}
+]

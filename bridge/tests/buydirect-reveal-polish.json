@@ -1,0 +1,17 @@
+[
+  {"tool":"begin_edit","args":{"label":"Polish: underline clear of descender, centre B"}},
+  {"tool":"update_layer","args":{"nodeId":"layer_6","y":205}},
+  {"tool":"update_layer","args":{"nodeId":"layer_4","y":-102}},
+  {"tool":"set_keyframes","args":{"keyframes":[
+    {"nodeId":"layer_4","prop":"y","t":0,"value":-102,"easing":"hold"},
+    {"nodeId":"layer_4","prop":"y","t":10,"value":-102},
+    {"nodeId":"layer_7","prop":"y","t":3.2,"value":295,"easing":"easeOut"},
+    {"nodeId":"layer_7","prop":"y","t":4.2,"value":265}
+  ]}},
+  {"tool":"end_edit","args":{"commit":true}},
+  {"tool":"save_project","args":{}},
+  {"tool":"render_frame","args":{"time":0.9,"maxSize":960}},
+  {"tool":"render_frame","args":{"time":1.8,"maxSize":960}},
+  {"tool":"render_frame","args":{"time":2.6,"maxSize":960}},
+  {"tool":"render_frame","args":{"time":9.9,"maxSize":960}}
+]
