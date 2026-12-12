@@ -87,6 +87,19 @@ describe('confirmDiscardChanges', () => {
     expect(await confirmDiscardChanges('Close the project')).toBe(false);
   });
 
+  it('headless for the Claude bridge: answers Save itself — never Don\'t Save', async () => {
+    const g = globalThis as { electronAPI?: unknown };
+    g.electronAPI = { isHeadlessBridge: async () => true };
+    try {
+      execute.mockImplementation(async () => setDirty(false));
+      expect(await confirmDiscardChanges('Create a new project')).toBe(true);
+      expect(customSaveChoice).not.toHaveBeenCalled();
+      expect(execute).toHaveBeenCalledWith(SAVE_COMMAND);
+    } finally {
+      delete g.electronAPI;
+    }
+  });
+
   it('asks nothing when there is nothing to lose, or the preference is off', async () => {
     setDirty(false);
     expect(await confirmDiscardChanges('Close the project')).toBe(true);

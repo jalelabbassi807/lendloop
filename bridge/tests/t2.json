@@ -1,0 +1,20 @@
+[
+  {"tool":"save_project","args":{}},
+  {"tool":"create_project","args":{"name":"BuyDirect Title","width":1920,"height":1080,"fps":30,"durationSeconds":5,"background":"#FF6A00"}},
+  {"tool":"begin_edit","args":{"label":"BuyDirect title card"}},
+  {"tool":"create_layer","args":{"id":"title","kind":"text","name":"Title BuyDirect","text":"BuyDirect","fill":"#FFFFFF","x":960,"y":540}},
+  {"tool":"update_layer","args":{"nodeId":"title","fontSize":220,"fontWeight":800,"tracking":-30}},
+  {"tool":"set_keyframes","args":{"keyframes":[
+    {"nodeId":"title","prop":"opacity","t":0,"value":0,"easing":"easeOut"},
+    {"nodeId":"title","prop":"opacity","t":1.5,"value":100},
+    {"nodeId":"title","prop":"y","t":0,"value":580,"easing":"easeOut"},
+    {"nodeId":"title","prop":"y","t":1.5,"value":540}
+  ]}},
+  {"tool":"end_edit","args":{"commit":true}},
+  {"tool":"describe_scene","args":{"includeTracks":true}},
+  {"tool":"save_project","args":{}},
+  {"tool":"render_frame","args":{"time":0,"maxSize":960}},
+  {"tool":"render_frame","args":{"time":0.5,"maxSize":960}},
+  {"tool":"render_frame","args":{"time":1.0,"maxSize":960}},
+  {"tool":"render_frame","args":{"time":2.5,"maxSize":960}}
+]

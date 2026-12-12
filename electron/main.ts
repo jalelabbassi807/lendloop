@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell, dialog, Menu, protocol, net, sharedTexture, clipboard, type Rectangle, type WebContents } from 'electron';
+import { app, BrowserWindow, session, shell, dialog, Menu, protocol, net, sharedTexture, clipboard, type Rectangle, type WebContents } from 'electron';
 import { handle, on } from './ipcGuard';
 import {
   devUiPlatformOverride,
@@ -361,6 +361,19 @@ function registerFileIpc(): void {
   });
 
   handle('project:chooseSavePath', async (_event, defaultName: string) => {
+    // Headless (Claude bridge on a machine with no one at the screen): no
+    // dialog to answer, so a first save lands in this folder under the
+    // project's own name, never over an existing file (bridge/README.md).
+    const headlessDir = process.env.PREMATION_HEADLESS_SAVE_DIR;
+    if (headlessDir) {
+      mkdirSync(headlessDir, { recursive: true });
+      const base = path.basename(String(defaultName || 'Untitled')).replace(/\.motion$/i, '') || 'Untitled';
+      let candidate = enforceProjectExtension(path.join(headlessDir, base)).path;
+      for (let n = 2; existsSync(candidate); n++) {
+        candidate = enforceProjectExtension(path.join(headlessDir, `${base} (${n})`)).path;
+      }
+      return candidate;
+    }
     const res = await dialog.showSaveDialog({ defaultPath: defaultName, filters: PROJECT_FILTERS });
     if (res.canceled || !res.filePath) return null;
     // The filters do not bind what the user TYPES — "oops.mp4" came back as
@@ -1373,6 +1386,16 @@ function registerPluginPanelProtocol(): void {
  * business holding them open. What is left is the disk (the project, its
  * assets, its blobs) and ffmpeg.
  */
+/**
+ * Chromium's spellchecker downloads its dictionaries from redirector.gvt1.com
+ * as soon as a page loads. A headless render, and the Claude bridge, must not
+ * talk to the internet at all (bridge/README.md), so it is switched off there.
+ */
+function keepSpellcheckOffline(): void {
+  session.defaultSession.setSpellCheckerEnabled(false);
+  session.defaultSession.setSpellCheckerLanguages([]);
+}
+
 function bootHeadlessRun(
   cli: Extract<CliInvocation, { kind: 'render' } | { kind: 'comps' } | { kind: 'captions' } | { kind: 'renderItem' }>,
 ): void {
@@ -1384,6 +1407,7 @@ function bootHeadlessRun(
   registerThumbIpc(app);
   registerRenderIpc();
   registerEditionReportIpc();
+  keepSpellcheckOffline();
 
   void runCliAndExit(
     cli.kind === 'render'
@@ -1409,6 +1433,8 @@ app.whenReady().then(() => {
   // A second instance already relayed its deep link and quit; this one should not
   // have reached whenReady, but guard anyway rather than open a duplicate window.
   if (!hasSingleInstanceLock) return;
+  // Claude bridge, headless: nothing may leave the machine.
+  if (process.env.PREMATION_HEADLESS_SAVE_DIR || !aiEnabled()) keepSpellcheckOffline();
   // The vaults' async encryptor initialises lazily; start it now so the sync
   // `persisted` flag (auth status) has an answer before the first sign-in check.
   void vaultEncryptionAvailable();
@@ -1608,6 +1634,10 @@ app.whenReady().then(() => {
   }
 
   registerEditionReportIpc();
+  // Claude bridge, headless (bridge/README.md): the page answers its own
+  // "Unsaved changes?" prompts with Save (into PREMATION_HEADLESS_SAVE_DIR)
+  // because no one is at the screen to click. Never Don't Save.
+  handle('bridge:headless', () => Boolean(process.env.PREMATION_HEADLESS_SAVE_DIR));
   registerMenuIpc();
   // Before the window exists: the page asks for the update status during boot,
   // which on Electron 44 is earlier than `ready-to-show` (see updater.ts).

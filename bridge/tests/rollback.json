@@ -1,0 +1,8 @@
+[
+  {"tool":"begin_edit","args":{"label":"rollback test"}},
+  {"tool":"create_layer","args":{"kind":"solid","name":"Temp"}},
+  {"tool":"describe_scene","args":{}},
+  {"tool":"end_edit","args":{"commit":false}},
+  {"tool":"describe_scene","args":{}},
+  {"tool":"save_project","args":{}}
+]

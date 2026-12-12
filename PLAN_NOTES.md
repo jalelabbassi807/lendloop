@@ -1,0 +1,76 @@
+# PLAN_NOTES: Premation + Claude Code bridge (cloud test)
+
+Source plan: "Premation + Claude Code bridge: cloud test plan" (Dec 12, 2026).
+Re-read this file instead of re-exploring. How to run it: `bridge/README.md`.
+
+## Pinned versions
+
+- Source: `isroil01/premation` @ `a9fe87c` (package `motion-editor` 1.1.1), copied
+  over the old lendloop contents on branch `claude/elegant-carson-3xigtw` (the
+  session's only push branch, used instead of the plan's `claude-bridge`).
+  `main` still holds the old lendloop app.
+- Prebuilt engine: release **v1.2.8** `Premation-Linux-x86_64.AppImage`
+  (sha256 `82ee107783acc8022070eeb8f71abeebbbe4baa3a2706aa4ae2ee14f4839f778`),
+  extracted to `/home/user/premation-dl/squashfs-root` (outside the repo).
+  Electron 44.4.5, engine `0.2.0-c2`.
+
+## Findings that changed the plan
+
+1. **No WebGL path any more.** Since 2026-09 the engine is a C++ process
+   (`premation-engine`, Dawn → Vulkan). The plan's ANGLE SwiftShader WebGL2 check
+   became **SwiftShader Vulkan** (`VK_ICD_FILENAMES=<app>/vk_swiftshader_icd.json`).
+   Engine log: `gpu_ready adapter="SwiftShader Device (Subzero) (software)" backend=Vulkan`.
+   No GPU, and the fallback was never needed.
+2. **The bridge already exists upstream** (docs/MCP_PLAN.md): a unix-socket door
+   plus a 0600 token in Electron main, and a stdio MCP server bundle. It has
+   **116 tools** in this source (the plan said 74; the v1.2.8 release has 168). So
+   phase 3 became wiring it up and making it work headless, not writing a new server.
+   The plan's extra tools map to existing ones: project_state → `describe_scene` /
+   `list_compositions` / `get_app_state`; save/open → `save_project` /
+   `open_project`; render_frames → `render_frame` / `render_filmstrip` (+ CLI);
+   undo → `begin_edit` / `end_edit(commit:false)`.
+3. The release AppImage is the **server edition** (Claude needs a sign-in), so the
+   local edition is built from source, with `PREMATION_ENGINE_PATH` pointing at the AppImage engine.
+4. Headless blockers fixed (all env-gated, see bridge/README.md): the Save dialog,
+   the "Unsaved changes?" modal, `create_project` not naming the project, and the
+   spellchecker contacting redirector.gvt1.com.
+5. Upstream `package-lock.json` is out of sync (`npm ci` refuses), so `npm install`
+   was used. The Electron download needed `NODE_USE_ENV_PROXY=1 node node_modules/electron/install.js`.
+
+## Status: all gates pass
+
+| Gate | Result | Evidence |
+|---|---|---|
+| 0 Environment | PASS: Node 22.23, npm 10.9, ffmpeg, xvfb, software Vulkan | engine log |
+| 1 Headless render | PASS: `render fixture.json --format png` → 320×180 #2266ff, 0.5 s | results/frames/gate1-cli-fixture.png |
+| 2 Tools + format | PASS: bridge/TOOLS.md (116 tools). Bundle reopened and re-saved byte-identical, also after edit + rollback | — |
+| 3 Bridge call changes project | PASS: `create_project` / `create_layer` through socket → visible in `describe_scene` | — |
+| 4 Claude Code lists tools | PASS: `claude -p --mcp-config .mcp.json` sees **116** `mcp__premation__*` and calls them. In this session `.mcp.json` shows "pending approval" until the user approves it | — |
+| 5 T1–T5 | PASS (below) | results/frames/* |
+
+| Test | Result |
+|---|---|
+| T1 single tool | PASS: comp "Test" 1920×1080, 5 s, 30 fps in `list_compositions`; frame rendered |
+| T2 title card | PASS: 4 frames (0 / 0.5 / 1 / 2.5 s) fade "BuyDirect" in, white on #FF6A00; one editable text layer, opacity + y keys, easeOut |
+| T3 logo reveal | PASS after fix: null "Zoom" 1→1.08 linear (slow zoom), circle scale 0→1 bezier overshoot, NOVA slide-up + fade easeOut |
+| T4 self-fix | PASS: happened for real, not staged. First T3 build wrote comp-px y keys on a parented layer, so NOVA was off screen in every filmstrip cell. Spotted in the frames, keys rewritten in local space, re-rendered: fixed |
+| T5 batch | PASS: CSV of 3 products → `AeroPress Go.motion`, `Nimbus Headphones.motion`, `Terra Water Bottle.motion`, each with its own text and colour |
+| One plain command | PASS: a fresh `claude -p` given only "5-second title card: BuyDirect, white on orange, fades in" built and saved "BuyDirect Card" (4 editable layers) in 37 s; 4 frames checked |
+| CLI render of a Claude-made project | PASS: T3 frames via `render --format png --range`, identical to in-app renders |
+| Local only | PASS: `bridge/net-audit.py`: 10 processes, 60 sockets, all unix, zero TCP/UDP; no proxy egress after the spellchecker fix. In-app provider IPC not registered (`aiKeys:status` → "No handler") |
+
+Unit tests: `tsc -b` clean. jest on edition, mcp, confirmDiscard, ProjectManager,
+frontDesk, mcpHost and ipcRegistration: 12 suites pass, plus new tests for the
+three behaviour changes.
+
+## Known quirks (upstream, not fixed)
+
+- On a restart the app restores the last session's unsaved doc as "Untitled";
+  the headless prompt saves it as `Untitled.motion` (kept, not discarded).
+- New projects carry an empty "Composition 1" next to the requested comp at times.
+- `save_project` when no project is open returns an error (harmless).
+
+## Next step
+
+On the PC with the GTX 1060: same build, no `VK_ICD_FILENAMES` (real Vulkan),
+then MP4 export (`export_video` or `render --out x.mp4`) and timing vs SwiftShader.

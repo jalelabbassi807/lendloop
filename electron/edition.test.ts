@@ -140,3 +140,23 @@ describe('the two edition readers cannot drift apart', () => {
     });
   });
 });
+
+describe('PREMATION_AI_PROVIDERS=off (Claude bridge: nothing leaves the machine)', () => {
+  const saved = process.env.PREMATION_AI_PROVIDERS;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.PREMATION_AI_PROVIDERS;
+    else process.env.PREMATION_AI_PROVIDERS = saved;
+  });
+
+  it('turns the provider channels off', () => {
+    process.env.PREMATION_AI_PROVIDERS = ' OFF ';
+    expect(aiEnabled()).toBe(false);
+  });
+
+  it('leaves them on otherwise', () => {
+    delete process.env.PREMATION_AI_PROVIDERS;
+    expect(aiEnabled()).toBe(true);
+    process.env.PREMATION_AI_PROVIDERS = 'on';
+    expect(aiEnabled()).toBe(true);
+  });
+});

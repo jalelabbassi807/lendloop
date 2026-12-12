@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "premation": {
+      "command": "node",
+      "args": ["bridge/mcp/index.js"],
+      "env": {
+        "PREMATION_MCP_DIR": "/home/user/.premation-bridge/userData/mcp"
+      }
+    }
+  }
+}

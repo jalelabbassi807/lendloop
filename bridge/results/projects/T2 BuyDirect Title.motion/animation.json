@@ -1,0 +1,1 @@
+{"tracks":{"layer_1":{"opacity":{"nodeId":"layer_1","prop":"opacity","keyframes":[{"t":0,"value":0,"id":"k1","easing":"easeOut"},{"t":1.5,"value":100,"id":"k2","easing":"linear"}]},"y":{"nodeId":"layer_1","prop":"y","keyframes":[{"t":0,"value":580,"id":"k3","easing":"easeOut"},{"t":1.5,"value":540,"id":"k4","easing":"linear"}]}}},"expressions":{}}

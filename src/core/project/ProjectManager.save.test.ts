@@ -107,6 +107,23 @@ describe('the project takes the name of the file that was chosen', () => {
   });
 });
 
+describe('nameUnsavedProject (create_project over MCP)', () => {
+  it('names a new project, so its first save is "<name>.motion"', () => {
+    const pm = makePm({});
+    pm.newProject();
+    pm.nameUnsavedProject('  AeroPress Go ');
+    expect(pm.getState().current?.name).toBe('AeroPress Go');
+  });
+
+  it('never renames a project that is already saved to a file', async () => {
+    const pm = makePm({ chooseSavePath: async () => '/x/Kept.motion' });
+    pm.newProject('Kept');
+    await pm.save();
+    pm.nameUnsavedProject('Other');
+    expect(pm.getState().current?.name).toBe('Kept');
+  });
+});
+
 describe('Save As forks the document', () => {
   it('takes a NEW id, so the MRU cannot mistake the copy for the original', async () => {
     // RecentProjects dedupes by id. Reusing the ref's id meant "Save As" made

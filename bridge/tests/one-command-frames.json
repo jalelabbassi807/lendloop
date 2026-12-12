@@ -1,0 +1,8 @@
+[
+  {"tool":"get_app_state","args":{}},
+  {"tool":"describe_scene","args":{}},
+  {"tool":"render_frame","args":{"time":0,"maxSize":960}},
+  {"tool":"render_frame","args":{"time":0.8,"maxSize":960}},
+  {"tool":"render_frame","args":{"time":2,"maxSize":960}},
+  {"tool":"render_frame","args":{"time":4.9,"maxSize":960}}
+]

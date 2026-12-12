@@ -98,3 +98,7 @@ public/models/
 
 # AI eval artifacts (scripts/ai-eval, src/core/ai/author/eval)
 .ai-eval/
+
+# Claude bridge scratch output (results worth keeping go in bridge/results/)
+/bridge/out/
+/bridge/projects/

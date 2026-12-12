@@ -728,6 +728,9 @@ const bridge = {
    */
   reportEdition: (edition: string) => ipcRenderer.invoke('edition:report', edition),
 
+  /** True when run headless for the Claude bridge (bridge/start-premation.sh). */
+  isHeadlessBridge: (): Promise<boolean> => ipcRenderer.invoke('bridge:headless'),
+
   /**
    * Claude for Premation (docs/MCP_PLAN.md; electron/mcp/). Settings drives the
    * setup; the editor page runs the tool calls main relays from the MCP pipe.

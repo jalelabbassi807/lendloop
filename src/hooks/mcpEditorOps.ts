@@ -207,6 +207,9 @@ export const mcpEditorProjectOps: EditorProjectOps = {
     const after = getProjectManager().getState().current;
     // The user kept their unsaved project when asked to discard it.
     if (!after || after.id === before) return { error: 'The user kept the project that was open (Premation asked before discarding unsaved changes).' };
+    // The project takes the requested name too (not only its composition), so
+    // its first save is "<name>.motion" rather than "Untitled".
+    getProjectManager().nameUnsavedProject(o.name);
     const comp = await createCompositionEdit({ ...o, transparent: false });
     if (!comp) return { error: 'The project was created but its composition was refused.' };
     return { id: after.id };

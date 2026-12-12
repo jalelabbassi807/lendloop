@@ -89,6 +89,19 @@ function lowerFirst(text: string): string {
  * `window.prompt`, its sibling, does not exist in Electron at all. Callers must
  * await; `Command.execute` already returns `void | Promise<void>`.
  */
+/**
+ * Headless for the Claude bridge (bridge/start-premation.sh): no one can answer
+ * the prompt, so the answer is Save — work is kept, never thrown away.
+ */
+async function isHeadlessBridge(): Promise<boolean> {
+  const api = (globalThis as { electronAPI?: { isHeadlessBridge?: () => Promise<boolean> } }).electronAPI;
+  try {
+    return (await api?.isHeadlessBridge?.()) === true;
+  } catch {
+    return false;
+  }
+}
+
 export async function confirmDiscardChanges(action: string): Promise<boolean> {
   if (!hasUnsavedChanges()) return true;
   if (!usePreferenceStore.getState().confirmOnClose) return true;
@@ -96,7 +109,7 @@ export async function confirmDiscardChanges(action: string): Promise<boolean> {
 
   discardPromptOpen = true;
   try {
-    const choice = await customSaveChoice(
+    const choice = (await isHeadlessBridge()) ? 'save' : await customSaveChoice(
       'Unsaved changes',
       `${projectSubject()} has unsaved changes.\n\nSave them before you ${lowerFirst(action)}?`,
     );

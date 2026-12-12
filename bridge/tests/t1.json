@@ -1,0 +1,7 @@
+[
+  {"tool":"create_project","args":{"name":"Test","width":1920,"height":1080,"fps":30,"durationSeconds":5,"background":"#202020"}},
+  {"tool":"list_compositions","args":{}},
+  {"tool":"get_app_state","args":{}},
+  {"tool":"save_project","args":{}},
+  {"tool":"render_frame","args":{"time":0,"maxSize":640}}
+]

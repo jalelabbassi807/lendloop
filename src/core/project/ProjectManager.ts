@@ -202,6 +202,19 @@ export class ProjectManager {
     return () => this.listeners.delete(listener);
   }
 
+  /**
+   * Name a project that has never been saved (create_project over MCP asks for
+   * a name; `project.new` makes "Untitled"). Only before the first save: a
+   * saved project's name is its file's, and that is never changed here.
+   */
+  nameUnsavedProject(name: string): void {
+    const current = this.state.current;
+    const trimmed = name.trim();
+    if (!current || current.path || !trimmed || current.name === trimmed) return;
+    this.state = { current: { ...current, name: trimmed } };
+    this.emit();
+  }
+
   /** Let the scene/document engine plug in its real capture/restore. */
   setDocumentIO(io: ProjectDocumentIO): void {
     this.io = io;

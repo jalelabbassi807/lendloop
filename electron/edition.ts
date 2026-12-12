@@ -117,8 +117,13 @@ export function __setEditionForTests(next: Edition | null): void {
  * `aiProxy` is the only code in this process that contacts a third-party host;
  * the assistant contacts a provider only when the user has connected a key and
  * run a prompt.
+ *
+ * `PREMATION_AI_PROVIDERS=off` turns the provider channels off entirely (not
+ * registered, so nothing in the page can reach OpenAI / Anthropic / Gemini /
+ * fal / ElevenLabs). Used when Claude Code drives the app over MCP: Claude is
+ * the brain, and nothing may leave the machine (bridge/README.md).
  */
-export const aiEnabled = (): boolean => true;
+export const aiEnabled = (): boolean => (process.env.PREMATION_AI_PROVIDERS ?? '').trim().toLowerCase() !== 'off';
 
 /**
  * Shout if the renderer's edition disagrees with this process's.

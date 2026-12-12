@@ -1,0 +1,6 @@
+[
+  {"tool":"open_project","args":{"id":"/home/user/lendloop/bridge/projects/Untitled.motion"}},
+  {"tool":"open_project","args":{"id":"/home/user/lendloop/bridge/projects/Untitled (2).motion"}},
+  {"tool":"get_app_state","args":{}},
+  {"tool":"save_project","args":{}}
+]
