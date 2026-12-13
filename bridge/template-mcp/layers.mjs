@@ -1,0 +1,248 @@
+// Read any picture as LAYERS — one model for every source, the way After Effects / Illustrator work:
+//   • PSD / PSB   → the file's real layers (ag-psd), each with its pixels, position, opacity, blend, visibility
+//   • SVG         → the file's real groups and shapes (svgson); top-level groups are layers, as AI layers are in AE
+//   • flat images → Image Trace (VTracer, stacked like Illustrator's Image Trace), then the traced paths are
+//                   grouped into layers: big shapes stay apart, near-same colours next to each other in the
+//                   stack (gradient bands) join, small specks gather per colour as "details"
+// Every layer then gets the same description (layers.json): name, z, bounds, centre, area, dominant colour,
+// fill (solid / gradient / image), opacity, blend, visibility, its own SVG (vector layers) and PNG.
+// Bounds and pixels come from resvg (the SVG renderer), so they are what is actually drawn.
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
+
+const require = createRequire(import.meta.url);
+const { vectorize, ColorMode, Hierarchical, PathSimplifyMode } = require('@neplex/vectorizer');
+const { Resvg } = require('@resvg/resvg-js');
+const { parseSync, stringify } = require('svgson');
+const agPsd = require('ag-psd');
+// ag-psd only needs image-data buffers here (useImageData): a plain factory stands in for a canvas.
+const imageData = (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) });
+agPsd.initializeCanvas((w, h) => ({ width: w, height: h, getContext: () => ({ createImageData: imageData, getImageData: () => imageData(w, h), putImageData() {}, drawImage() {} }) }), imageData);
+const { readPsd } = agPsd;
+
+// ── colour helpers ───────────────────────────────────────────────────────────
+const hex = (r, g, b) => '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('').toUpperCase();
+const rgbOf = (h) => { const s = h.replace('#', ''); const f = s.length === 3 ? s.split('').map((c) => c + c).join('') : s.slice(0, 6); return [0, 2, 4].map((o) => parseInt(f.slice(o, o + 2), 16)); };
+const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+function lab([r, g, b]) {
+  const R = lin(r), G = lin(g), B = lin(b), f = (t) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+  const x = f((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047), y = f(0.2126 * R + 0.7152 * G + 0.0722 * B), z = f((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+export const deltaE = (a, b) => { const p = lab(rgbOf(a)), q = lab(rgbOf(b)); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+export function colourName(h) {
+  const [r, g, b] = rgbOf(h), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 510, d = mx - mn, s = d === 0 ? 0 : d / (255 - Math.abs(mx + mn - 255) || 1);
+  if (l < 0.12) return 'black';
+  if (l > 0.9 && s < 0.35) return 'white';
+  if (s < 0.15) return l < 0.5 ? 'dark grey' : 'grey';
+  let hue = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hue = (hue * 60 + 360) % 360;
+  const n = [[15, 'red'], [40, 'orange'], [65, 'yellow'], [160, 'green'], [195, 'cyan'], [255, 'blue'], [290, 'purple'], [335, 'magenta'], [360, 'red']].find(([x]) => hue < x)[1];
+  return (l < 0.3 ? 'dark ' : l > 0.75 ? 'light ' : '') + n;
+}
+const where = (cx, cy, W, H) => `${cy < H / 3 ? 'top' : cy > (2 * H) / 3 ? 'bottom' : 'middle'} ${cx < W / 3 ? 'left' : cx > (2 * W) / 3 ? 'right' : 'centre'}`.replace('middle centre', 'centre');
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+// ── rendering (resvg) ────────────────────────────────────────────────────────
+const svgDoc = (W, H, body, defs = '') => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${defs ? `<defs>${defs}</defs>` : ''}${body}</svg>`;
+/** Bounds, area and mean colour of what an SVG really draws. */
+function measure(svg, W, H) {
+  const r = new Resvg(svg, { fitTo: { mode: 'original' }, font: { loadSystemFonts: false } });
+  const b = r.getBBox();
+  if (!b || !(b.width > 0) || !(b.height > 0)) return null;
+  const img = r.render(), px = img.pixels, k = img.width / W;
+  let n = 0, cr = 0, cg = 0, cb = 0;
+  for (let i = 0; i < px.length; i += 4) { const a = px[i + 3]; if (a < 128) continue; n++; cr += px[i]; cg += px[i + 1]; cb += px[i + 2]; }
+  return { bbox: { x: b.x, y: b.y, width: b.width, height: b.height }, area: n / (k * k) / (W * H), colour: n ? hex(cr / n, cg / n, cb / n) : null };
+}
+function renderPng(svg, file) {
+  // Cropped to what the layer draws (resvg's own bbox object, as cropByBBox wants it).
+  const r = new Resvg(svg, { fitTo: { mode: 'original' }, font: { loadSystemFonts: false } }), b = r.getBBox();
+  if (b && b.width > 0 && b.height > 0) r.cropByBBox(b);
+  fs.writeFileSync(file, r.render().asPng());
+}
+
+// ── SVG → layers ─────────────────────────────────────────────────────────────
+const SHAPES = new Set(['path', 'rect', 'circle', 'ellipse', 'polygon', 'polyline', 'line', 'text', 'image', 'use', 'g']);
+const sizeOf = (root) => {
+  const vb = (root.attributes.viewBox ?? '').split(/[\s,]+/).map(Number);
+  const W = parseFloat(root.attributes.width) || vb[2] || 1000, H = parseFloat(root.attributes.height) || vb[3] || 1000;
+  return { W, H, viewBox: vb.length === 4 && vb.every(Number.isFinite) ? vb : [0, 0, W, H] };
+};
+/** The SVG's own layers: top-level groups and shapes (one level deeper when everything sits in one wrapper group). */
+function svgLayerNodes(root) {
+  let top = root.children.filter((c) => SHAPES.has(c.name));
+  const wrap = [];
+  while (top.length === 1 && top[0].name === 'g' && top[0].children.some((c) => SHAPES.has(c.name))) { wrap.push(top[0]); top = top[0].children.filter((c) => SHAPES.has(c.name)); }
+  return { nodes: top, wrap };
+}
+const wrapIn = (wrap, inner) => wrap.reduceRight((acc, g) => stringify({ ...g, children: [] }).replace(/<\/g>$|\/>$/, (m) => (m === '/>' ? `>${acc}</g>` : `${acc}</g>`)), inner);
+const labelOf = (n) => n.attributes['inkscape:label'] ?? n.attributes['data-name'] ?? n.attributes.id ?? null;
+
+function fillOf(node, defsById) {
+  // A group: the fill of its first painted descendant (layers usually hold one main shape).
+  if (node.name === "g" && !node.attributes.fill) { for (const c of node.children ?? []) { const f = fillOf(c, defsById); if (f) return f; } return null; }
+  const f = node.attributes.fill ?? (node.attributes.style?.match(/fill:\s*([^;]+)/)?.[1]);
+  if (!f || f === 'none') return null;
+  const ref = f.match(/url\(#([^)]+)\)/)?.[1];
+  if (ref && defsById.get(ref)) { const g = defsById.get(ref); return { type: 'gradient', kind: g.name === 'radialGradient' ? 'radial' : 'linear', stops: g.children.filter((s) => s.name === 'stop').map((s) => ({ offset: parseFloat(s.attributes.offset) || 0, color: s.attributes['stop-color'] ?? s.attributes.style?.match(/stop-color:\s*([^;]+)/)?.[1] })) }; }
+  return { type: 'solid', color: f.startsWith('#') ? f.toUpperCase() : f };
+}
+
+/** Group traced paths (VTracer stacked output, bottom → top) into layers. */
+function groupTraced(items, W, H, { minArea = 0.004, joinDelta = 14 }) {
+  const layers = [];
+  const details = new Map();
+  for (const it of items) {
+    if (!it.m) continue;
+    const big = it.m.area >= minArea;
+    const last = layers[layers.length - 1];
+    if (big && last && !last.details && deltaE(last.colour, it.colour) < joinDelta && overlaps(last.bbox, it.m.bbox)) { // a gradient band of the shape below
+      last.items.push(it); last.bbox = union(last.bbox, it.m.bbox); last.area += it.m.area; continue;
+    }
+    if (big) { layers.push({ items: [it], colour: it.colour, bbox: it.m.bbox, area: it.m.area }); continue; }
+    const fam = colourName(it.colour);
+    let d = details.get(fam);
+    if (!d) { d = { items: [], colour: it.colour, bbox: it.m.bbox, area: 0, details: true }; details.set(fam, d); layers.push(d); }
+    d.items.push(it); d.bbox = union(d.bbox, it.m.bbox); d.area += it.m.area;
+  }
+  return layers.filter((l) => !(l.details && l.area < 0.00005));
+}
+const union = (a, b) => { const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y); return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y }; };
+const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+// ── public: read ─────────────────────────────────────────────────────────────
+export const TRACE_PRESETS = {
+  // Illustrator-style Image Trace presets, VTracer settings.
+  logo: { filterSpeckle: 4, colorPrecision: 6, layerDifference: 16, cornerThreshold: 60, lengthThreshold: 4, spliceThreshold: 45 },
+  poster: { filterSpeckle: 4, colorPrecision: 7, layerDifference: 10, cornerThreshold: 60, lengthThreshold: 4, spliceThreshold: 45 },
+  detailed: { filterSpeckle: 2, colorPrecision: 8, layerDifference: 6, cornerThreshold: 45, lengthThreshold: 3, spliceThreshold: 30 },
+  flat: { filterSpeckle: 10, colorPrecision: 5, layerDifference: 28, cornerThreshold: 90, lengthThreshold: 6, spliceThreshold: 60 },
+};
+
+/**
+ * Read a file as layers. Writes layers.json, one SVG + PNG per layer and sheet.png into outDir.
+ * @returns the layers document (also in layers.json).
+ */
+export async function readLayers(file, { outDir, ffmpeg, trace = 'logo', minArea = 0.004 } = {}) {
+  const ext = path.extname(file).toLowerCase();
+  fs.mkdirSync(outDir, { recursive: true });
+  for (const f of fs.readdirSync(outDir)) if (/^layer-|^sheet\.png$|^layers\.json$|^traced\.svg$/.test(f)) fs.rmSync(path.join(outDir, f));
+  let doc;
+  if (ext === '.psd' || ext === '.psb') doc = readPsdLayers(file, outDir, ffmpeg);
+  else {
+    let svgText, source;
+    if (ext === '.svg') { svgText = fs.readFileSync(file, 'utf8'); source = 'svg'; }
+    else {
+      const cfg = { colorMode: ColorMode.Color, hierarchical: Hierarchical.Stacked, mode: PathSimplifyMode.Spline, maxIterations: 10, pathPrecision: 2, ...(TRACE_PRESETS[trace] ?? TRACE_PRESETS.logo) };
+      svgText = await vectorize(fs.readFileSync(file), cfg);
+      fs.writeFileSync(path.join(outDir, 'traced.svg'), svgText);
+      source = 'trace';
+    }
+    doc = svgLayers(svgText, source, outDir, { minArea });
+  }
+  doc.file = file;
+  doc.sheet = path.join(outDir, 'sheet.png');
+  writeSheet(doc, file, ffmpeg);
+  fs.writeFileSync(path.join(outDir, 'layers.json'), JSON.stringify(doc, null, 1));
+  return doc;
+}
+
+function svgLayers(svgText, source, outDir, { minArea }) {
+  const root = parseSync(svgText);
+  const { W, H, viewBox } = sizeOf(root);
+  const defsNodes = [];
+  const defsById = new Map();
+  const walk = (n) => { if (n.name === 'defs') defsNodes.push(n); if (n.attributes?.id) defsById.set(n.attributes.id, n); (n.children ?? []).forEach(walk); };
+  walk(root);
+  const defs = defsNodes.map((d) => d.children.map(stringify).join('')).join('');
+  const vb = viewBox;
+  const ns = Object.entries(root.attributes).filter(([k]) => k.startsWith("xmlns:") && k !== "xmlns:xlink").map(([k, v]) => ` ${k}="${v}"`).join("");
+  const doc0 = (body) => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${ns} width="${W}" height="${H}" viewBox="${vb.join(' ')}">${defs ? `<defs>${defs}</defs>` : ''}${body}</svg>`;
+  const { nodes, wrap } = svgLayerNodes(root);
+  let groups;
+  if (source === 'trace') {
+    // Strip VTracer's translate() per path into the measurement; keep the markup as is.
+    const items = nodes.map((n) => { const markup = stringify(n); return { markup, colour: (n.attributes.fill ?? '#000000').toUpperCase(), m: measure(doc0(markup), W, H) }; });
+    groups = groupTraced(items, W, H, { minArea }).map((g) => ({ markup: g.items.map((i) => i.markup).join(''), count: g.items.length, details: !!g.details, fills: [...new Set(g.items.map((i) => i.colour))] }));
+  } else {
+    groups = nodes.map((n) => ({ markup: wrapIn(wrap, stringify(n)), count: 1, node: n, label: labelOf(n), fill: fillOf(n, defsById) }));
+  }
+  const layers = [], used = new Map();
+  groups.forEach((g, z) => {
+    const svg = doc0(g.markup), m = measure(svg, W, H);
+    if (!m) return;
+    const cx = m.bbox.x + m.bbox.width / 2, cy = m.bbox.y + m.bbox.height / 2, cname = colourName(m.colour ?? '#000000');
+    const full = m.bbox.width >= W * 0.98 && m.bbox.height >= H * 0.98;
+    let name = g.label ?? (full && z === 0 ? 'Background' : `${cname[0].toUpperCase() + cname.slice(1)} ${g.details ? 'details' : 'shape'} (${where(cx, cy, W, H)})`);
+    used.set(name, (used.get(name) ?? 0) + 1); if (used.get(name) > 1) name += ` ${used.get(name)}`;
+    const fill = g.fill ?? (g.fills ? (g.fills.length === 1 ? { type: 'solid', color: g.fills[0] } : { type: 'bands', colors: g.fills }) : { type: 'solid', color: m.colour });
+    const id = `layer-${String(layers.length + 1).padStart(2, '0')}-${slug(name)}`;
+    fs.writeFileSync(path.join(outDir, `${id}.svg`), svg);
+    renderPng(svg, path.join(outDir, `${id}.png`));
+    layers.push({ id, name, z: layers.length, type: 'vector', source, bbox: round(m.bbox), center: { x: r2(cx), y: r2(cy) }, area: r4(m.area), colour: m.colour, colourName: cname, fill, opacity: 1, blendMode: 'normal', visible: true, paths: g.count, ...(g.details ? { details: true } : {}), svg: `${id}.svg`, png: `${id}.png` });
+  });
+  return { source, width: W, height: H, layers };
+}
+
+function readPsdLayers(file, outDir, ffmpeg) {
+  const psd = readPsd(fs.readFileSync(file), { useImageData: true, skipThumbnail: true });
+  const W = psd.width, H = psd.height, layers = [];
+  const visit = (nodes, parents) => {
+    for (const l of nodes ?? []) {
+      if (l.children) { visit(l.children, [...parents, l.name]); continue; }
+      const img = l.imageData;
+      if (!img || !img.width || !img.height) continue;
+      let n = 0, cr = 0, cg = 0, cb = 0; for (let i = 0; i < img.data.length; i += 4) { if (img.data[i + 3] < 128) continue; n++; cr += img.data[i]; cg += img.data[i + 1]; cb += img.data[i + 2]; }
+      const colour = n ? hex(cr / n, cg / n, cb / n) : '#000000';
+      const bbox = { x: l.left ?? 0, y: l.top ?? 0, width: img.width, height: img.height };
+      const id = `layer-${String(layers.length + 1).padStart(2, '0')}-${slug(l.name ?? 'layer')}`;
+      const r = spawnSync(ffmpeg, ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${img.width}x${img.height}`, '-i', '-', '-frames:v', '1', path.join(outDir, `${id}.png`)], { input: Buffer.from(img.data.buffer, img.data.byteOffset, img.data.length) });
+      if (r.status !== 0) throw new Error(`png write failed: ${r.stderr}`);
+      layers.push({ id, name: l.name ?? id, group: parents.join(' / ') || undefined, z: layers.length, type: 'raster', source: 'psd', bbox, center: { x: bbox.x + bbox.width / 2, y: bbox.y + bbox.height / 2 }, area: r4(n / (W * H)), colour, colourName: colourName(colour), fill: { type: 'image' }, opacity: r2((l.opacity ?? 1) * (l.fillOpacity ?? 1)), blendMode: l.blendMode ?? 'normal', visible: !l.hidden, clipping: !!l.clipping || undefined, png: `${id}.png` });
+    }
+  };
+  visit(psd.children, []);
+  return { source: 'psd', width: W, height: H, layers };
+}
+const r2 = (v) => Math.round(v * 100) / 100, r4 = (v) => Math.round(v * 10000) / 10000;
+const round = (b) => ({ x: r2(b.x), y: r2(b.y), width: r2(b.width), height: r2(b.height) });
+
+/** Contact sheet: the original, every layer on its own (labelled with z and name), drawn by resvg. */
+function writeSheet(doc, file, ffmpeg) {
+  const dir = path.dirname(doc.sheet), T = 220, cols = 4, pad = 10, lab = 34;
+  const rows = Math.ceil((doc.layers.length + 1) / cols), SW = cols * (T + pad) + pad, SH = rows * (T + lab + pad) + pad;
+  const dataUri = (f) => { const b = fs.readFileSync(f); return `data:image/png;base64,${b.toString('base64')}`; };
+  let orig;
+  const ext = path.extname(file).toLowerCase();
+  if (ext === '.svg') orig = `data:image/svg+xml;base64,${Buffer.from(fs.readFileSync(file)).toString('base64')}`;
+  else if (ext === '.png' || ext === '.jpg' || ext === '.jpeg') orig = `data:image/${ext === '.png' ? 'png' : 'jpeg'};base64,${fs.readFileSync(file).toString('base64')}`;
+  else { const tmp = path.join(dir, 'layer-00-original.png'); spawnSync(ffmpeg, ['-v', 'error', '-y', '-i', file, '-frames:v', '1', tmp]); orig = fs.existsSync(tmp) ? dataUri(tmp) : null; }
+  const k = Math.min(T / doc.width, T / doc.height), cw = doc.width * k, ch = doc.height * k;
+  const cell = (i, inner, label) => { const x = pad + (i % cols) * (T + pad), y = pad + Math.floor(i / cols) * (T + lab + pad);
+    return `<g transform="translate(${x},${y})"><rect width="${T}" height="${T}" fill="url(#chk)"/>${inner}<text x="2" y="${T + 14}" font-family="Arial" font-size="12" fill="#EEE">${label.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text></g>`; };
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  let body = '';
+  if (orig) body += cell(0, `<image x="${(T - cw) / 2}" y="${(T - ch) / 2}" width="${cw}" height="${ch}" href="${orig}"/>`, 'original');
+  doc.layers.forEach((l, i) => {
+    const b = l.bbox, inner = `<image x="${(T - cw) / 2 + b.x * k}" y="${(T - ch) / 2 + b.y * k}" width="${Math.max(1, b.width * k)}" height="${Math.max(1, b.height * k)}" preserveAspectRatio="none" href="${dataUri(path.join(dir, l.png))}"/>` +
+      `<rect x="${(T - cw) / 2 + b.x * k}" y="${(T - ch) / 2 + b.y * k}" width="${b.width * k}" height="${b.height * k}" fill="none" stroke="#22D3EE" stroke-width="1" stroke-dasharray="3 2"/>`;
+    body += cell(i + 1, inner, `${l.z} ${esc(l.name)}`.slice(0, 34));
+  });
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SW}" height="${SH}"><defs><pattern id="chk" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#3A3A3A"/><rect width="8" height="8" fill="#4A4A4A"/><rect x="8" y="8" width="8" height="8" fill="#4A4A4A"/></pattern></defs><rect width="${SW}" height="${SH}" fill="#1E1E1E"/>${body}</svg>`;
+  fs.writeFileSync(doc.sheet, new Resvg(svg, { font: { loadSystemFonts: true, defaultFontFamily: 'Arial' } }).render().asPng());
+}
+
+// ── public: a layer as standalone markup for import_svg ─────────────────────
+/** The layer's SVG cropped to its bounds (viewBox = bbox), so it imports at its own size. */
+export function layerMarkup(doc, layer, outDir, pad = 1) {
+  const b = layer.bbox, svg = fs.readFileSync(path.join(outDir, layer.svg), 'utf8');
+  return svg.replace(/<svg([^>]*?)\swidth="[^"]*"\s+height="[^"]*"\s+viewBox="[^"]*"/, `<svg$1 width="${r2(b.width + pad * 2)}" height="${r2(b.height + pad * 2)}" viewBox="${r2(b.x - pad)} ${r2(b.y - pad)} ${r2(b.width + pad * 2)} ${r2(b.height + pad * 2)}"`);
+}
+
+/** Trace a raster layer's PNG (a PSD layer) to vector markup, so it imports without a media import. */
+export async function traceToMarkup(pngFile, bbox, trace = 'poster') {
+  const svg = await vectorize(fs.readFileSync(pngFile), { colorMode: ColorMode.Color, hierarchical: Hierarchical.Stacked, mode: PathSimplifyMode.Spline, maxIterations: 10, pathPrecision: 2, ...(TRACE_PRESETS[trace] ?? TRACE_PRESETS.poster) });
+  return svg.replace(/<\?xml[^>]*>|<!--[^>]*-->/g, '').replace(/<svg[^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" width="${bbox.width}" height="${bbox.height}" viewBox="0 0 ${bbox.width} ${bbox.height}">`);
+}

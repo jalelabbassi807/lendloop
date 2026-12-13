@@ -1,0 +1,60 @@
+[
+  {"tool":"tpl_open_pack","args":{"name":"OG Production"}},
+  {"tool":"tpl_delete_template","args":{"name":"Mascot Shades","missingOk":true}},
+  {"tool":"tpl_new","args":{"name":"Mascot Shades","duration":6,"width":1080,"height":1080,"background":"#C8102E"}},
+
+  {"tool":"tpl_background","args":{"id":"Backdrop","colors":["#FF1010","#D90F2A","#8A1C6E"],"kind":"linear","angle":60}},
+  {"tool":"tpl_particles","args":{"id":"Stars","kind":"stars","color":"#FFD6DE","amount":35,"size":3}},
+  {"tool":"tpl_path","args":{"id":"Shadow left","scale":2.7,"box":[0,120,70,240],"paths":[
+    {"d":"M0 140 L38 128 L58 190 L36 246 L64 290 L30 330 L46 360 L0 360 Z","fill":"#A0000F","opacity":0.35}]}},
+  {"tool":"tpl_path","args":{"id":"Shadow right","scale":2.7,"box":[300,60,100,340],"paths":[
+    {"d":"M400 66 C352 78 330 150 344 214 C340 256 318 296 330 330 L304 400 L400 400 Z","gradient":["#C2185B","#7B1E6E"],"angle":90,"opacity":0.7}]}},
+
+  {"tool":"tpl_path","args":{"id":"Body","scale":2.7,"box":[48,166,304,234],"paths":[
+    {"d":"M124 214 C124 186 152 170 192 170 C238 170 266 186 266 212 L266 280 C262 300 255 310 255 318 L300 340 C330 355 345 375 350 400 L50 400 C58 375 80 355 115 345 L140 335 L125 300 L112 262 L120 240 Z","fill":"#0A0A0A"},
+    {"d":"M136 198 C146 180 176 172 206 173 C236 175 254 186 262 204","fill":"none","stroke":"#FF2A2A","strokeWidth":2.5,"opacity":0.55}]}},
+
+  {"tool":"tpl_path","args":{"id":"Face","scale":2.7,"box":[108,208,78,174],"paths":[
+    {"d":"M126 212 L150 212 L150 240 L146 268 L158 280 L150 294 L166 304 L156 318 L176 328 L164 342 L182 352 L152 378 L140 372 L146 352 L138 330 L124 316 L119 298 L126 290 L120 284 L124 274 L110 266 L124 246 L122 236 Z","fill":"#FFFFFF"}]}},
+  {"tool":"tpl_path","args":{"id":"Mouth","scale":2.7,"box":[116,284,40,14],"paths":[
+    {"d":"M122 291 L146 292","stroke":"#0A0A0A","strokeWidth":3}]}},
+  {"tool":"tpl_path","args":{"id":"Smile","scale":2.7,"box":[112,272,54,34],"paths":[
+    {"d":"M117 285 Q134 308 159 280","stroke":"#0A0A0A","strokeWidth":4.6},
+    {"d":"M156 276 L161 285","stroke":"#0A0A0A","strokeWidth":3}]}},
+
+  {"tool":"tpl_path","args":{"id":"Hat","scale":2.7,"box":[62,60,244,158],"paths":[
+    {"d":"M138 66 L252 84 C258 112 262 142 272 172 L145 178 C142 140 138 100 138 66 Z","fill":"#0A0A0A"},
+    {"d":"M64 216 C108 190 180 174 250 170 C276 168 296 171 304 178 C298 190 282 196 262 198 C206 202 140 206 64 216 Z","fill":"#0A0A0A"}]}},
+
+  {"tool":"tpl_path","args":{"id":"Glasses","scale":2.7,"box":[106,224,166,42],"paths":[
+    {"d":"M262 233 L214 237","stroke":"#0A0A0A","strokeWidth":5},
+    {"d":"M262 233 L214 237","stroke":"#FF2A2A","strokeWidth":1.2,"opacity":0.8},
+    {"d":"M160 237 C165 234 168 234 172 237","stroke":"#0A0A0A","strokeWidth":4},
+    {"d":"M172 231 L216 232 L213 251 C211 259 205 261 197 261 L186 261 C178 261 173 256 172 248 Z","fill":"#0A0A0A"},
+    {"d":"M175 234 L212 235 L210 250 C208 256 204 258 197 258 L187 258 C180 258 176 254 175 247 Z","gradient":["#FF3B3B","#C2185B","#4A0E3E"],"angle":60},
+    {"d":"M110 231 L162 229 L160 252 C158 261 151 264 141 264 L124 264 C116 264 112 258 111 249 Z","fill":"#0A0A0A"},
+    {"d":"M114 234 L158 232 L156 251 C154 258 149 260 141 260 L125 260 C118 260 115 255 114 248 Z","gradient":["#FF3B3B","#C2185B","#4A0E3E"],"angle":60},
+    {"d":"M122 256 L140 236","stroke":"#FFFFFF","strokeWidth":2.2,"opacity":0.75},
+    {"d":"M131 258 L146 241","stroke":"#FFFFFF","strokeWidth":1.2,"opacity":0.5},
+    {"d":"M182 255 L197 238","stroke":"#FFFFFF","strokeWidth":1.8,"opacity":0.6},
+    {"d":"M110 231 L162 229 M172 231 L216 232","stroke":"#FF2A2A","strokeWidth":1,"opacity":0.9}]}},
+
+  {"tool":"tpl_set","args":{"id":"Mouth","end":2.3}},
+  {"tool":"tpl_set","args":{"id":"Smile","start":2.3}},
+  {"tool":"tpl_animate","args":{"id":"Smile","preset":"grow_x","at":2.3,"duration":0.3}},
+  {"tool":"tpl_keys","args":{"id":"Hat","prop":"y","keys":[{"t":0.8,"value":375.3,"easing":"easeOut"},{"t":1.15,"value":315,"easing":"easeInOut"},{"t":1.4,"value":322,"easing":"easeIn"},{"t":2.0,"value":-420}]}},
+  {"tool":"tpl_keys","args":{"id":"Hat","prop":"x","keys":[{"t":1.4,"value":496.8,"easing":"easeIn"},{"t":2.0,"value":1080}]}},
+  {"tool":"tpl_keys","args":{"id":"Hat","prop":"rotation","keys":[{"t":0.8,"value":0,"easing":"easeOut"},{"t":1.15,"value":-12,"easing":"easeInOut"},{"t":1.4,"value":-8,"easing":"easeIn"},{"t":2.0,"value":50}]}},
+  {"tool":"tpl_set","args":{"id":"Glasses","start":3.0}},
+  {"tool":"tpl_keys","args":{"id":"Glasses","prop":"y","keys":[{"t":3.0,"value":-60,"easing":"overshoot"},{"t":3.45,"value":661.5}]}},
+  {"tool":"tpl_keys","args":{"id":"Glasses","prop":"rotation","keys":[{"t":3.0,"value":-25,"easing":"overshoot"},{"t":3.45,"value":0}]}},
+  {"tool":"tpl_shine","args":{"id":"Glasses","at":3.9,"duration":0.6,"width":120,"intensity":90}},
+  {"tool":"tpl_cam","args":{"id":"Drift","move":"float","intensity":0.5}},
+  {"tool":"tpl_cam","args":{"id":"Push","move":"push_in","at":0,"duration":6,"intensity":0.5}},
+  {"tool":"tpl_cam","args":{"id":"Punch","move":"bounce_zoom","at":3.42,"duration":1.2,"intensity":0.5}},
+  {"tool":"tpl_flash","args":{"id":"Flash","at":3.42,"duration":0.18,"color":"#FFD6DE","peak":35}},
+  {"tool":"tpl_save","args":{}},
+  {"tool":"tpl_preview","args":{"at":0,"size":800}},
+  {"tool":"tpl_filmstrip","args":{"cells":12}},
+  {"tool":"tpl_export","args":{"format":"mp4","fileName":"OG Mascot Shades"}}
+]

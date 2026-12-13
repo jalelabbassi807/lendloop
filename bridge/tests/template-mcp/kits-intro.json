@@ -1,0 +1,192 @@
+[
+ {
+  "tool": "tpl_open_pack",
+  "args": {
+   "name": "Motion Templates"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit news_flash",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "news_flash",
+   "name": "Kit news_flash"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit documentary_opener",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "documentary_opener",
+   "name": "Kit documentary_opener"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit podcast_intro",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "podcast_intro",
+   "name": "Kit podcast_intro"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit ai_chat",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "ai_chat",
+   "name": "Kit ai_chat"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit hud_title",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "hud_title",
+   "name": "Kit hud_title"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit carousel_gallery",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "carousel_gallery",
+   "name": "Kit carousel_gallery"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit map_intro",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "map_intro",
+   "name": "Kit map_intro"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit name_card",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "name_card",
+   "name": "Kit name_card"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit mad_zoom_opener",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "mad_zoom_opener",
+   "name": "Kit mad_zoom_opener"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_save",
+  "args": {}
+ }
+]

@@ -1,4 +1,5 @@
 [
+  {"tool":"tpl_open_pack","args":{"name":"Ducky Templates"}},
   {"tool":"tpl_select","args":{"name":"Lower Third"}},
   {"tool":"tpl_recipe","args":{}},
   {"tool":"tpl_delete_template","args":{"name":"Lower Third Vertical","missingOk":true}},

@@ -21,7 +21,8 @@ victory, starting_soon, brb, follower_alert, quote, notification, poll, score_bu
 **timeline, comparison, testimonial, product_promo, event, sale, logo_intro, credits, checklist, agenda**, and motion-design templates **cinematic_opener,
 glitch_opener, neon_sign, typographic_promo, instagram_story (1080×1920), youtube_intro, photo_slideshow,
 text_reveal_opener, minimal_titles, transition_pack**, and real-3D **gold_title, chrome_title, logo_spin_3d,
-shapes_3d_opener, product_turntable, parallax_photo**
+shapes_3d_opener, product_turntable, parallax_photo**, and intro / broadcast **news_flash, documentary_opener,
+podcast_intro, ai_chat, hud_title, carousel_gallery, map_intro, name_card, mad_zoom_opener**
 (list kits take `items`, e.g. timeline `"2019|Founded"`, credits `"Role|Name"`; comparison `itemsLeft` / `itemsRight`). texts: title, subtitle (number / left / right where
 they apply); colors: primary, secondary, dark, light. A kit is an ordinary template with a recipe,
 so every function below refines it (`tpl_edit_step`, `tpl_retheme`, `tpl_copy_template` to 9:16…).
@@ -181,13 +182,44 @@ means a palette colour only in colour parameters.
 
 | Function | What it does |
 |---|---|
-| `tpl_title(id, text, style, subtitle?, …)` | cinematic, glitch, slam, split_reveal, rise, neon, flip, stomp, typewriter, outline |
-| `tpl_transition(id, style, at, duration?)` | zoom_blur, spin, pixelate, light_leak, blur, glitch, flash, slide, circle, bars — over everything below |
+| `tpl_title(id, text, style, subtitle?, …)` | cinematic, glitch, slam, split_reveal, rise, neon, flip, stomp, typewriter, outline, glow, liquid, gold, pop, burn |
+| `tpl_transition(id, style, at, duration?)` | zoom_blur, spin, pixelate, light_leak, blur, glitch, flash, slide, circle, bars, mad_zoom, split, camera_roll, shake_zoom, burn, liquid — over everything below |
 | `tpl_slideshow(id, count, each?, transition?)` | Full-frame media slots ("Photo n") with Ken Burns moves and transitions |
 | `tpl_ken_burns(id, from?, to?, panX?, panY?)` | Slow zoom and pan |
 | `tpl_text_media(id, text, size?)` | Video / picture seen through the letters (track matte) |
 | `tpl_kinetic(id, lines, each?, styles?)` | Kinetic typography: punch, slide, rotate, rise |
-| `tpl_overlay(id, kind, amount?)` | grain, light_leaks, dust, scanlines, vignette, halation, vhs |
+| `tpl_overlay(id, kind, amount?)` | grain, light_leaks, dust, scanlines, vignette, halation, vhs, grunge, paper (an opaque paper texture: for backgrounds), film_burn, dreamy, chrome |
+
+### Camera moves, elements and custom shapes
+
+| Function | What it does |
+|---|---|
+| `tpl_cam(id, move, at?, duration?, intensity?)` | A 2D virtual camera over everything below (no 3D setup): push_in, pull_out, punch_zoom, mad_zoom, bounce_zoom, pan_left/right, tilt_up/down, roll, dutch, handheld, float, whip_left/right, earthquake, dolly_zoom |
+| `tpl_carousel(id, count, radius?, cardWidth?, cardHeight?, speed?)` | A turning 3D ring of media slots ("Card n") |
+| `tpl_glass_card(id, title, subtitle?, x?, y?)` | Glassmorphism name card that slides in and floats |
+| `tpl_scribble(id, kind, x, y, width?, height?)` | Hand-drawn circle, underline, arrow, cross, check, box that draws itself on |
+| `tpl_hud(id, x, y, size?, label?)` | Sci-fi HUD: spinning dashed rings, ticks, crosshair, scrambled label |
+| `tpl_chat(id, messages, …)` | Chat bubbles popping in, with typing dots; text colour follows the bubble |
+| `tpl_map_pin(id, x, y, label?)` | Pin drop with bounce, pulsing rings and a label |
+| `tpl_path(id, paths, box, x?, y?, scale?)` | Custom vector parts from SVG path data (fill, gradient, stroke, opacity) — mascots and characters built as separately animatable parts that share one design space |
+
+### Reading a picture as layers
+
+| Function | What it does |
+|---|---|
+| `tpl_read_layers(file, trace?, minArea?, full?)` | Any picture → layers JSON (name, z, bounds, centre, area, colour, fill, opacity, blend, visibility) + one SVG / PNG per layer + a contact sheet, in `template-pack/layers/<file>/` |
+| `tpl_import_layers(file, prefix?, x?, y?, width?, only?, rename?, details?)` | The same layers as separate template layers, each where it sits in the picture, ready to animate by name |
+
+One model for every source, done the way After Effects / Illustrator do it, on established tools
+(dependencies in `bridge/template-mcp/package.json`, not the app's):
+PSD/PSB → the real layers (**ag-psd**); SVG → the real top-level groups and shapes (**svgson**);
+PNG/JPG → Image Trace with **VTracer** (stacked, like Illustrator's Image Trace; presets logo, poster,
+detailed, flat), its paths grouped into layers (big shapes apart, specks and edge fringes as
+"details"). Bounds, areas and colours are measured on what **resvg** actually draws.
+A flat picture only holds what it shows: parts of one colour that touch (a hat brim on a head) are one
+shape to any tracer — use the layered source (PSD / AI / SVG) when parts must move apart.
+
+Example: `bridge/tests/template-mcp/og-mascot.json` draws a mascot as parts (body, face, mouth / smile, hat, sunglasses) and animates hat off → smile → sunglasses on.
 
 ### Real 3D and finishing (needs the GPU)
 

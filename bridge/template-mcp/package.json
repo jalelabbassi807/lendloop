@@ -1,0 +1,13 @@
+{
+  "name": "premation-templates-mcp",
+  "private": true,
+  "type": "module",
+  "description": "Template MCP server: its own dependencies (layer reading), kept out of the app's package.json.",
+  "dependencies": {
+    "@neplex/vectorizer": "^0.1.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "ag-psd": "^34.2.6",
+    "svg-path-bbox": "^2.1.0",
+    "svgson": "^5.3.1"
+  }
+}

@@ -1,4 +1,5 @@
 [
+  {"tool":"tpl_open_pack","args":{"name":"Ducky Templates"}},
   {"tool":"tpl_select","args":{"name":"Lower Third Copy"}},
   {"tool":"tpl_recipe","args":{}},
   {"tool":"tpl_edit_step","args":{"step":1,"args":{"fill":"#22D3EE"}}},

@@ -1,0 +1,19 @@
+[
+  {"tool":"tpl_read_layers","args":{"file":"E:\\AI\\template-pack\\tests\\layer-sources\\badge.svg"}},
+  {"tool":"tpl_read_layers","args":{"file":"E:\\AI\\template-pack\\tests\\layer-sources\\test.psd"}},
+  {"tool":"tpl_read_layers","args":{"file":"E:\\AI\\template-pack\\brand\\og-logo.jpg"}},
+  {"tool":"tpl_open_pack","args":{"name":"OG Production"}},
+  {"tool":"tpl_delete_template","args":{"name":"Logo Layers","missingOk":true}},
+  {"tool":"tpl_new","args":{"name":"Logo Layers","duration":4,"width":1080,"height":1080,"background":"#000000"}},
+  {"tool":"tpl_import_layers","args":{"file":"E:\\AI\\template-pack\\brand\\og-logo.jpg","rename":{"Black shape (top centre)":"Hat crown","White shape (bottom centre)":"Face","Black shape (bottom centre)":"Body"}}},
+  {"tool":"tpl_keys","args":{"id":"Hat crown","prop":"y","keys":[{"t":0.5,"value":312,"easing":"easeIn"},{"t":1.5,"value":-300}]}},
+  {"tool":"tpl_save","args":{}},
+  {"tool":"tpl_preview","args":{"at":0,"size":700}},
+  {"tool":"tpl_preview","args":{"at":1.1,"size":700}},
+
+  {"tool":"tpl_delete_template","args":{"name":"PSD Layers","missingOk":true}},
+  {"tool":"tpl_new","args":{"name":"PSD Layers","duration":3,"width":1920,"height":1080}},
+  {"tool":"tpl_import_layers","args":{"file":"E:\\AI\\template-pack\\tests\\layer-sources\\test.psd","prefix":"PSD "}},
+  {"tool":"tpl_import_layers","args":{"file":"E:\\AI\\template-pack\\tests\\layer-sources\\badge.svg","prefix":"SVG ","x":1500,"y":300,"width":600}},
+  {"tool":"tpl_preview","args":{"at":0,"size":800}}
+]
