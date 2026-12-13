@@ -340,7 +340,7 @@ tools.push(
   { name: 'tpl_duplicate', description: 'Copy a shape or text layer (with its keyframes) as newId, offset by dx/dy px and shifted by dt seconds.',
     inputSchema: { type: 'object', required: ['id', 'newId'], properties: { id: ID, newId: STR, dx: { type: 'number', default: 0 }, dy: { type: 'number', default: 0 }, dt: { type: 'number', default: 0 } } } },
   { name: 'tpl_counter', description: 'A number that counts from `from` to `to` (score, views, subscribers) at x/y.',
-    inputSchema: { type: 'object', required: ['id', 'from', 'to', 'x', 'y'], properties: { id: ID, from: NUM, to: NUM, x: NUM, y: NUM, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 1.5 }, size: { type: 'number', default: 120 }, color: COLOR, decimals: { type: 'integer', default: 0 }, commas: { type: 'boolean', default: true }, font: { type: 'string', description: 'A font family: the counter is then real text in that font (one text layer per value, grouped under id).' }, weight: NUM, ...TIMING } } },
+    inputSchema: { type: 'object', required: ['id', 'from', 'to', 'x', 'y'], properties: { id: ID, from: NUM, to: NUM, x: NUM, y: NUM, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 1.5 }, size: { type: 'number', default: 120 }, color: COLOR, decimals: { type: 'integer', default: 0 }, commas: { type: 'boolean', default: true }, font: { type: 'string', description: 'A font family: the counter is then real text in that font (one text layer driven by an expression).' }, ease: { type: 'string', enum: ['out', 'linear'], description: 'Font counters: out (fast then settling, default) or linear (a countdown).' }, weight: NUM, ...TIMING } } },
 );
 
 // ── saved library: palette colours and text styles ──────────────────────────
@@ -1355,7 +1355,7 @@ H.tpl_counter = async (a) => {
     const widest = (() => { const v = Math.max(Math.abs(a.from), Math.abs(a.to)) * (Math.min(a.from, a.to) < 0 ? -1 : 1), [i, f] = Number(v).toFixed(dec).split('.'); return ((a.commas ?? true) ? i.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : i) + (f ? '.' + f : ''); })();
     await H.tpl_text({ id: a.id, text: widest, x: a.x, y: a.y, size: a.size ?? 120, font: a.font, weight: a.weight ?? 400, color: a.color ?? '#FFFFFF', start: a.start, end: a.end });
     const commas = (a.commas ?? true) ? `var q = s.split('.'), n = q[0], o = ''; while (n.length > 3) { o = ',' + n.slice(n.length - 3) + o; n = n.slice(0, n.length - 3); } s = n + o + (q.length > 1 ? '.' + q[1] : '');` : '';
-    const expr = `var p = Math.min(1, Math.max(0, (time - ${at}) / ${d})); var v = ${a.from} + (${a.to} - ${a.from}) * (1 - Math.pow(1 - p, 3)); var s = v.toFixed(${dec}); ${commas} s`;
+    const expr = `var p = Math.min(1, Math.max(0, (time - ${at}) / ${d})); var v = ${a.from} + (${a.to} - ${a.from}) * ${a.ease === 'linear' ? 'p' : '(1 - Math.pow(1 - p, 3))'}; var s = v.toFixed(${dec}); ${commas} s`;
     await call('set_expression', { nodeId: (await layer(a.id)).id, prop: 'sourceText', expression: expr });
     return ok(`Counter "${a.id}" in ${a.font}: ${a.from} → ${a.to} from ${at}s over ${d}s (one text layer, an expression).`);
   }
@@ -4096,26 +4096,27 @@ H.tpl_collage = async (a) => {
   for (let i = 0; i < n; i++) {
     const c = i % cols, r = Math.floor(i / cols), x = bx + c * (cw + g) + cw / 2, y = by + r * (ch + g) + ch / 2;
     rigs.push(await roundedSlot({ id: `${a.id} ${i + 1}`, media: a.media[i], in: a.ins?.[i], x, y, width: Math.round(cw), height: Math.round(ch), radius: a.radius ?? 20, start: a.start, end: a.end }));
-    await H.tpl_animate({ id: rigs[i], preset: 'pop_in', at: +((a.at ?? 0) + i * (a.step ?? 0.25)).toFixed(3), duration: 0.35 });
+    await H.tpl_animate({ id: rigs[i], preset: 'settle_in', from: 1.08, curve: 'expo', at: +((a.at ?? 0) + i * (a.step ?? 0.25)).toFixed(3), duration: 0.7 });
   }
   if (a.promote) {
     const k = Math.min(n - 1, a.promote.index ?? 0), t = a.promote.at ?? (a.at ?? 0) + n * (a.step ?? 0.25) + 1, d = a.promote.duration ?? 0.6;
     const c = k % cols, r = Math.floor(k / cols), x = bx + c * (cw + g) + cw / 2, y = by + r * (ch + g) + ch / 2, s = Math.max(W / cw, Hh / ch) * 1.02;
-    await H.tpl_keys({ id: rigs[k], prop: 'x', keys: [{ t, value: x, easing: 'easeInOut' }, { t: t + d, value: W / 2 }] });
-    await H.tpl_keys({ id: rigs[k], prop: 'y', keys: [{ t, value: y, easing: 'easeInOut' }, { t: t + d, value: Hh / 2 }] });
-    await H.tpl_keys({ id: rigs[k], prop: 'scale', keys: [{ t, value: 1, easing: 'easeInOut' }, { t: t + d, value: +s.toFixed(3) }] });
+    await H.tpl_keys({ id: rigs[k], prop: 'x', keys: [{ t, value: x, easing: 'expoInOut' }, { t: t + d, value: W / 2 }] });
+    await H.tpl_keys({ id: rigs[k], prop: 'y', keys: [{ t, value: y, easing: 'expoInOut' }, { t: t + d, value: Hh / 2 }] });
+    await H.tpl_keys({ id: rigs[k], prop: 'scale', keys: [{ t, value: 1, easing: 'expoInOut' }, { t: t + d, value: +s.toFixed(3) }] });
     // (the other cells pop out as it grows, so its place in the stack does not matter)
-    for (const [i, rg] of rigs.entries()) if (i !== k) await H.tpl_animate({ id: rg, preset: 'pop_out', at: t + i * 0.03, duration: 0.3 });
+    for (const [i, rg] of rigs.entries()) if (i !== k) await H.tpl_animate({ id: rg, preset: 'fade_out', curve: 'expo', at: t + i * 0.03, duration: 0.35 });
   }
   return ok(`Collage "${a.id}": ${n} cells (${cols}×${rows}, ${Math.round(cw)}×${Math.round(ch)})${a.promote ? `, cell ${(a.promote.index ?? 0) + 1} promoted to full frame` : ''}.`);
 };
 tools.push({ name: 'tpl_matte_reveal', description: 'Reveal one layer (a clip, a picture, a scene) THROUGH a growing shape — circle, rect or a word — from x/y, between at and at+duration: the transition between two assets that grows out of the picture (e.g. from the subject).',
-  inputSchema: { type: 'object', required: ['id', 'at'], properties: { id: ID, shape: { type: 'string', enum: ['circle', 'rect', 'text'], default: 'circle' }, text: STR, font: STR, x: NUM, y: NUM, at: NUM, duration: { type: 'number', default: 0.8 }, feather: { type: 'number', default: 0 } } } });
+  inputSchema: { type: 'object', required: ['id', 'at'], properties: { id: ID, shape: { type: 'string', enum: ['circle', 'rect', 'text'], default: 'circle' }, text: STR, font: STR, x: NUM, y: NUM, at: NUM, duration: { type: 'number', default: 0.8 }, feather: { type: 'number', default: 0 }, ...TIMING } } });
 H.tpl_matte_reveal = async (a) => {
   const comp = await activeComp(), W = comp.width, Hh = comp.height, x = a.x ?? W / 2, y = a.y ?? Hh / 2, m = `${a.id} reveal`, t = a.at, d = a.duration ?? 0.8;
   const target = await layer(a.id);
-  if (a.shape === 'text') await H.tpl_text({ id: m, text: a.text ?? 'REVEAL', x, y, size: Math.round(Hh * 0.3), font: a.font ?? 'Anton', weight: 400, color: '#FFFFFF' });
-  else await H.tpl_shape({ id: m, shape: a.shape === 'rect' ? 'rect' : 'ellipse', x, y, width: 100, height: 100, fill: '#FFFFFF' });
+  // the matte lives exactly as long as what it reveals: a leftover matte shape would draw itself once its layer ends
+  if (a.shape === 'text') await H.tpl_text({ id: m, text: a.text ?? 'REVEAL', x, y, size: Math.round(Hh * 0.3), font: a.font ?? 'Anton', weight: 400, color: '#FFFFFF', start: a.start ?? t, end: a.end });
+  else await H.tpl_shape({ id: m, shape: a.shape === 'rect' ? 'rect' : 'ellipse', x, y, width: 100, height: 100, fill: '#FFFFFF', start: a.start ?? t, end: a.end });
   // big enough to cover the frame from (x, y) at the end
   const reach = 2 * Math.hypot(Math.max(x, W - x), Math.max(y, Hh - y)), endScale = a.shape === 'text' ? 30 : reach / 100 * 1.05;
   await H.tpl_keys({ id: m, prop: 'scale', keys: [{ t, value: a.shape === 'text' ? 0.6 : 0.01, easing: 'easeIn' }, { t: t + d, value: +endScale.toFixed(3) }] });
