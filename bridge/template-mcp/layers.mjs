@@ -250,6 +250,19 @@ async function samDoc(file, outDir, ffmpeg, sam, trace) {
     used.set(name, (used.get(name) ?? 0) + 1); if (used.get(name) > 1) name += ` ${used.get(name)}`;
     const id = `layer-${String(layers.length + 1).padStart(2, '0')}-${slug(name)}`;
     sam.writePng(path.join(outDir, `${id}.png`), bw, bh, crop, ffmpeg);
+    if (L.background) {
+      // The background as a smooth gradient: colour = a + b·x + c·y fitted (least squares) to 16×16 cell means.
+      const G = 16, cells = [];
+      for (let gy = 0; gy < G; gy++) for (let gx = 0; gx < G; gx++) { let r0 = 0, g0 = 0, b0 = 0, c = 0; for (let y = Math.floor(gy * img.h / G); y < Math.floor((gy + 1) * img.h / G); y++) for (let x = Math.floor(gx * img.w / G); x < Math.floor((gx + 1) * img.w / G); x++) { const i = (y * img.w + x) * 4; r0 += L.rgba[i]; g0 += L.rgba[i + 1]; b0 += L.rgba[i + 2]; c++; } if (c) cells.push([(gx + 0.5) / G, (gy + 0.5) / G, r0 / c, g0 / c, b0 / c]); }
+      const fit = [2, 3, 4].map((ch) => { let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, sv = 0, sxv = 0, syv = 0; const N = cells.length; for (const c of cells) { sx += c[0]; sy += c[1]; sxx += c[0] * c[0]; syy += c[1] * c[1]; sxy += c[0] * c[1]; sv += c[ch]; sxv += c[0] * c[ch]; syv += c[1] * c[ch]; } const mx = sx / N, my = sy / N, cxx = sxx / N - mx * mx, cyy = syy / N - my * my, cxy = sxy / N - mx * my, vx = sxv / N - mx * sv / N, vy = syv / N - my * sv / N, det = cxx * cyy - cxy * cxy || 1e-9; const bx = (vx * cyy - vy * cxy) / det, by = (vy * cxx - vx * cxy) / det; return { a: sv / N - bx * mx - by * my, bx, by }; });
+      let dx = fit.reduce((s0, f) => s0 + f.bx * Math.sign(f.bx + f.by || 1) * Math.abs(f.bx), 0), dy = fit.reduce((s0, f) => s0 + f.by * Math.sign(f.bx + f.by || 1) * Math.abs(f.by), 0); const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+      const ts = [0, 0.5, 1].map((t) => [0.5 + (t - 0.5) * dx * 1.2, 0.5 + (t - 0.5) * dy * 1.2]);
+      const stops = ts.map(([u, v]) => hex(...fit.map((f) => f.a + f.bx * u + f.by * v)));
+      const svgBg = svgDoc(W, H, `<rect width="${W}" height="${H}" fill="url(#bg)"/>`, `<linearGradient id="bg" x1="${r2(ts[0][0])}" y1="${r2(ts[0][1])}" x2="${r2(ts[2][0])}" y2="${r2(ts[2][1])}">${stops.map((c, k) => `<stop offset="${k / 2}" stop-color="${c}"/>`).join('')}</linearGradient>`);
+      fs.writeFileSync(path.join(outDir, `${id}.svg`), svgBg);
+      layers.push({ id, name, z: layers.length, type: 'vector', source: 'sam', bbox: round(L.bbox), center: { x: r2(cx), y: r2(cy) }, area: 1, visibleShare: r2(L.visible), colour: L.colour, colourName: cname, fill: { type: 'gradient', kind: 'linear', stops: stops.map((c, k) => ({ offset: k / 2, color: c })) }, opacity: 1, blendMode: 'normal', visible: true, ...(L.depth != null ? { depth: r4(L.depth) } : {}), svg: `${id}.svg`, png: `${id}.png` });
+      continue;
+    }
     const traced = await vectorize(fs.readFileSync(path.join(outDir, `${id}.png`)), { colorMode: ColorMode.Color, hierarchical: Hierarchical.Stacked, mode: PathSimplifyMode.Spline, maxIterations: 10, pathPrecision: 2, ...(TRACE_PRESETS[trace] ?? TRACE_PRESETS.logo) });
     const paths = traced.replace(/<\?xml[^>]*>|<!--[^>]*-->/g, '').replace(/<\/?svg[^>]*>/g, '');
     const svg = svgDoc(W, H, `<g transform="translate(${L.bbox.x},${L.bbox.y}) scale(${1 / img.k})">${paths}</g>`);
@@ -274,4 +287,54 @@ export function layerMarkup(doc, layer, outDir, pad = 1) {
 export async function traceToMarkup(pngFile, bbox, trace = 'poster') {
   const svg = await vectorize(fs.readFileSync(pngFile), { colorMode: ColorMode.Color, hierarchical: Hierarchical.Stacked, mode: PathSimplifyMode.Spline, maxIterations: 10, pathPrecision: 2, ...(TRACE_PRESETS[trace] ?? TRACE_PRESETS.poster) });
   return svg.replace(/<\?xml[^>]*>|<!--[^>]*-->/g, '').replace(/<svg[^>]*>/, `<svg xmlns="http://www.w3.org/2000/svg" width="${bbox.width}" height="${bbox.height}" viewBox="0 0 ${bbox.width} ${bbox.height}">`);
+}
+
+// ── public: split a layer along a polygon (After Effects' duplicate + mask, done on the layer's file) ─
+/** Point in polygon (even-odd). */
+const inPoly = (x, y, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi || 1e-9) + xi) c = !c; } return c; };
+async function tracePng(pngFile, bbox, k, W, H, trace) {
+  const traced = await vectorize(fs.readFileSync(pngFile), { colorMode: ColorMode.Color, hierarchical: Hierarchical.Stacked, mode: PathSimplifyMode.Spline, maxIterations: 10, pathPrecision: 2, ...(TRACE_PRESETS[trace] ?? TRACE_PRESETS.logo) });
+  const paths = traced.replace(/<\?xml[^>]*>|<!--[^>]*-->/g, '').replace(/<\/?svg[^>]*>/g, '');
+  return svgDoc(W, H, `<g transform="translate(${bbox.x},${bbox.y}) scale(${1 / k})">${paths}</g>`);
+}
+/**
+ * Cut layer `name` of a read picture (outDir holds its layers.json) along `polygon` (picture px): what lies inside
+ * becomes a new layer `newName` right above it, the rest stays. Both are re-traced; layers.json is updated.
+ */
+export async function splitLayer(outDir, name, polygon, newName, { ffmpeg, trace = 'logo' }) {
+  const file = path.join(outDir, 'layers.json'), doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const L = doc.layers.find((l) => l.name === name);
+  if (!L) throw new Error(`No layer "${name}". Layers: ${doc.layers.map((l) => l.name).join(', ')}`);
+  if (doc.layers.some((l) => l.name === newName)) throw new Error(`A layer "${newName}" exists already.`);
+  const { decodeRgba, writePng } = await import('./sam-layers.mjs');
+  const img = decodeRgba(path.join(outDir, L.png), ffmpeg, 100000), k = img.w / L.bbox.width;
+  const a = new Uint8Array(img.rgba), b = new Uint8Array(img.rgba.length);
+  let nIn = 0, nOut = 0;
+  const boxIn = [Infinity, Infinity, -Infinity, -Infinity], boxOut = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) {
+    const i = (y * img.w + x) * 4; if (img.rgba[i + 3] < 128) continue;
+    const px = L.bbox.x + (x + 0.5) / k, py = L.bbox.y + (y + 0.5) / k;
+    if (inPoly(px, py, polygon)) { for (let c = 0; c < 4; c++) b[i + c] = img.rgba[i + c]; a[i + 3] = 0; nIn++; boxIn[0] = Math.min(boxIn[0], x); boxIn[1] = Math.min(boxIn[1], y); boxIn[2] = Math.max(boxIn[2], x); boxIn[3] = Math.max(boxIn[3], y); }
+    else { nOut++; boxOut[0] = Math.min(boxOut[0], x); boxOut[1] = Math.min(boxOut[1], y); boxOut[2] = Math.max(boxOut[2], x); boxOut[3] = Math.max(boxOut[3], y); }
+  }
+  if (!nIn) throw new Error(`The polygon holds none of "${name}" (its bounds: ${JSON.stringify(L.bbox)}).`);
+  // Write each half cropped to what it holds.
+  const save = async (rgbaFull, box, id) => {
+    const cw = box[2] - box[0] + 1, ch = box[3] - box[1] + 1, crop = new Uint8Array(cw * ch * 4);
+    for (let y = 0; y < ch; y++) crop.set(rgbaFull.subarray(((box[1] + y) * img.w + box[0]) * 4, ((box[1] + y) * img.w + box[2] + 1) * 4), y * cw * 4);
+    writePng(path.join(outDir, `${id}.png`), cw, ch, crop, ffmpeg);
+    const bbox = { x: r2(L.bbox.x + box[0] / k), y: r2(L.bbox.y + box[1] / k), width: r2(cw / k), height: r2(ch / k) };
+    fs.writeFileSync(path.join(outDir, `${id}.svg`), await tracePng(path.join(outDir, `${id}.png`), bbox, k, doc.width, doc.height, trace));
+    return bbox;
+  };
+  const newId = `${L.id}-${slug(newName)}`;
+  const nb = await save(b, boxIn, newId);
+  const total = nIn + nOut;
+  const part = { ...L, id: newId, name: newName, bbox: nb, center: { x: r2(nb.x + nb.width / 2), y: r2(nb.y + nb.height / 2) }, area: r4((L.area * nIn) / total), type: 'vector', svg: `${newId}.svg`, png: `${newId}.png`, splitFrom: L.name, polygon };
+  if (nOut) { const ob = await save(a, boxOut, L.id); Object.assign(L, { bbox: ob, center: { x: r2(ob.x + ob.width / 2), y: r2(ob.y + ob.height / 2) }, area: r4((L.area * nOut) / total), type: 'vector', svg: `${L.id}.svg`, png: `${L.id}.png` }); }
+  const at = doc.layers.indexOf(L);
+  if (nOut) doc.layers.splice(at + 1, 0, part); else doc.layers[at] = part;
+  doc.layers.forEach((l, z) => { l.z = z; });
+  fs.writeFileSync(file, JSON.stringify(doc, null, 1));
+  return { doc, part, kept: nOut ? L : null };
 }

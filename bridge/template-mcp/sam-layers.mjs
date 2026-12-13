@@ -47,86 +47,102 @@ export function writePng(file, w, h, rgba, ffmpeg) {
 }
 
 // ── SAM ──────────────────────────────────────────────────────────────────────
-/** sam_pipeline.hpp preprocess: letterbox into 1024² (area-filtered when larger, nearest when smaller), ImageNet-normalised, 0 padding after. */
-function samInput(img) {
-  const { w, h, rgba } = img, scale = IN / Math.max(w, h), rw = Math.round(w * scale), rh = Math.round(h * scale);
-  const px = new Float32Array(3 * IN * IN);
-  for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) {
-    let sx0 = x / scale, sx1 = (x + 1) / scale, sy0 = y / scale, sy1 = (y + 1) / scale;
-    if (scale >= 1) { sx0 = sx1 = Math.min(w - 1, Math.floor((x + 0.5) / scale)); sy0 = sy1 = Math.min(h - 1, Math.floor((y + 0.5) / scale)); }
-    let s = [0, 0, 0], n = 0;
-    for (let yy = Math.floor(sy0); yy <= Math.min(h - 1, Math.ceil(sy1) - (scale >= 1 ? 0 : 1)); yy++) for (let xx = Math.floor(sx0); xx <= Math.min(w - 1, Math.ceil(sx1) - (scale >= 1 ? 0 : 1)); xx++) { const i = (yy * w + xx) * 4; s[0] += rgba[i]; s[1] += rgba[i + 1]; s[2] += rgba[i + 2]; n++; }
-    for (let c = 0; c < 3; c++) px[c * IN * IN + y * IN + x] = (s[c] / Math.max(1, n) / 255 - MEAN[c]) / STD[c];
-  }
-  return { px, scale };
+// Two models behind one session: SAM 2.1 tiny (sam2-video, Premation's tracking model — preferred: 1024² masks)
+// and SlimSAM-77 (object-matte, bundled). Each decode answers candidates {iou, plane (R×R logits)}; `at`
+// maps a picture pixel into a plane (SlimSAM letterboxes into 1024², SAM 2 squashes the frame to 1024²).
+export function sam2ModelDir() {
+  for (const d of [process.env.PREMATION_SAM2_USER_DIR, path.join(os.homedir(), '.premation-bridge', 'userData', 'models', 'sam2-video'), process.env.APPDATA && path.join(process.env.APPDATA, 'Premation', 'models', 'sam2-video')].filter(Boolean))
+    if (fs.existsSync(path.join(d, 'vision_encoder.onnx')) && fs.existsSync(path.join(d, 'mask_decoder.onnx'))) return d;
+  return null;
 }
-/** Bilinear in logit space from the 256² plane to frame pixels (sam_pipeline upsample), > 0 = in. */
-function upsample(plane, w, h, scale) {
-  const out = new Uint8Array(w * h), f = scale / 4;
-  for (let y = 0; y < h; y++) {
-    const gy = Math.min(MASK - 1, Math.max(0, (y + 0.5) * f - 0.5)), y0 = Math.floor(gy), y1 = Math.min(MASK - 1, y0 + 1), ty = gy - y0;
-    for (let x = 0; x < w; x++) {
-      const gx = Math.min(MASK - 1, Math.max(0, (x + 0.5) * f - 0.5)), x0 = Math.floor(gx), x1 = Math.min(MASK - 1, x0 + 1), tx = gx - x0;
-      const v = (plane[y0 * MASK + x0] * (1 - tx) + plane[y0 * MASK + x1] * tx) * (1 - ty) + (plane[y1 * MASK + x0] * (1 - tx) + plane[y1 * MASK + x1] * tx) * ty;
-      if (v > 0) out[y * w + x] = 1;
+function normalised(img, size, letterbox) {
+  const { w, h, rgba } = img, px = new Float32Array(3 * size * size);
+  const sx = letterbox ? size / Math.max(w, h) : size / w, sy = letterbox ? size / Math.max(w, h) : size / h;
+  const rw = Math.round(w * sx), rh = Math.round(h * sy);
+  for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) {
+    const fx = Math.min(w - 1, Math.max(0, (x + 0.5) / sx - 0.5)), fy = Math.min(h - 1, Math.max(0, (y + 0.5) / sy - 0.5));
+    const x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), tx = fx - x0, ty = fy - y0;
+    for (let c = 0; c < 3; c++) {
+      const g = (X, Y) => rgba[(Y * w + X) * 4 + c];
+      const v = (g(x0, y0) * (1 - tx) + g(x1, y0) * tx) * (1 - ty) + (g(x0, y1) * (1 - tx) + g(x1, y1) * tx) * ty;
+      px[c * size * size + y * size + x] = (v / 255 - MEAN[c]) / STD[c];
     }
   }
+  return { px, sx, sy };
+}
+const sample = (plane, R, gx, gy) => {
+  gx = Math.min(R - 1, Math.max(0, gx)); gy = Math.min(R - 1, Math.max(0, gy));
+  const x0 = Math.floor(gx), y0 = Math.floor(gy), x1 = Math.min(R - 1, x0 + 1), y1 = Math.min(R - 1, y0 + 1), tx = gx - x0, ty = gy - y0;
+  return (plane[y0 * R + x0] * (1 - tx) + plane[y0 * R + x1] * tx) * (1 - ty) + (plane[y1 * R + x0] * (1 - tx) + plane[y1 * R + x1] * tx) * ty;
+};
+
+export async function samSession(img, which = 'auto') {
+  const s2 = which === 'slim' ? null : sam2ModelDir(), t0 = Date.now();
+  if (which === 'sam2' && !s2) return null;
+  if (s2) {
+    const enc = await ort.InferenceSession.create(path.join(s2, 'vision_encoder.onnx')), dec = await ort.InferenceSession.create(path.join(s2, 'mask_decoder.onnx'));
+    const { px, sx, sy } = normalised(img, IN, false);
+    const e = await enc.run({ pixel_values: new ort.Tensor('float32', px, [1, 3, IN, IN]) });
+    const decode = async (points) => {
+      const o = await dec.run({ feats0: e.feats0, feats1: e.feats1, feats2_cond: e.feats2_no_mem,
+        input_points: new ort.Tensor('float32', Float32Array.from(points.flatMap((p) => [p[0] * sx, p[1] * sy])), [1, 1, points.length, 2]),
+        input_labels: new ort.Tensor('int32', Int32Array.from(points.map((p) => p[2] ?? 1)), [1, 1, points.length]) });
+      return [{ iou: o.iou.data[0], low: o.low_res_mask.data, high: o.high_res_mask.data }];
+    };
+    return { model: 'SAM 2.1 tiny', encMs: Date.now() - t0, decode,
+      lowAt: (x, y) => [((x + 0.5) * sx) / 4 - 0.5, ((y + 0.5) * sy) / 4 - 0.5], highAt: (x, y) => [(x + 0.5) * sx - 0.5, (y + 0.5) * sy - 0.5], highR: IN };
+  }
+  const dir = samModelDir();
+  const enc = await ort.InferenceSession.create(path.join(dir, 'vision_encoder_quantized.onnx')), dec = await ort.InferenceSession.create(path.join(dir, 'prompt_encoder_mask_decoder_quantized.onnx'));
+  const { px, sx } = normalised(img, IN, true);
+  const e = await enc.run({ pixel_values: new ort.Tensor('float32', px, [1, 3, IN, IN]) });
+  const decode = async (points) => {
+    const o = await dec.run({ input_points: new ort.Tensor('float32', Float32Array.from(points.flatMap((p) => [p[0] * sx, p[1] * sx])), [1, 1, points.length, 2]),
+      input_labels: new ort.Tensor('int64', BigInt64Array.from(points.map((p) => BigInt(p[2] ?? 1))), [1, 1, points.length]), image_embeddings: e.image_embeddings, image_positional_embeddings: e.image_positional_embeddings });
+    return [0, 1, 2].map((k) => { const pl = o.pred_masks.data.subarray(k * MASK * MASK, (k + 1) * MASK * MASK); return { iou: o.iou_scores.data[k], low: pl, high: pl }; });
+  };
+  const at = (x, y) => [((x + 0.5) * sx) / 4 - 0.5, ((y + 0.5) * sx) / 4 - 0.5];
+  return { model: 'SlimSAM-77', encMs: Date.now() - t0, decode, lowAt: at, highAt: at, highR: MASK };
+}
+/** A candidate's mask in picture pixels (bilinear in logit space, > 0). */
+export function maskOf(S, cand, w, h) {
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const [gx, gy] = S.highAt(x, y); if (sample(cand.high, S.highR, gx, gy) > 0) out[y * w + x] = 1; }
   return out;
 }
 
-export async function samSession(img) {
-  const dir = samModelDir();
-  const enc = await ort.InferenceSession.create(path.join(dir, 'vision_encoder_quantized.onnx'));
-  const dec = await ort.InferenceSession.create(path.join(dir, 'prompt_encoder_mask_decoder_quantized.onnx'));
-  const { px, scale } = samInput(img);
-  const t0 = Date.now();
-  const e = await enc.run({ pixel_values: new ort.Tensor('float32', px, [1, 3, IN, IN]) });
-  const encMs = Date.now() - t0;
-  /** points: [[x, y, label?]] in picture px (label 1 = on it, 0 = not it) → SAM's three answers. */
-  const decode = async (points) => {
-    const out = await dec.run({ input_points: new ort.Tensor('float32', Float32Array.from(points.flatMap((p) => [p[0] * scale, p[1] * scale])), [1, 1, points.length, 2]),
-      input_labels: new ort.Tensor('int64', BigInt64Array.from(points.map((p) => BigInt(p[2] ?? 1))), [1, 1, points.length]), image_embeddings: e.image_embeddings, image_positional_embeddings: e.image_positional_embeddings });
-    return { iou: out.iou_scores.data, logits: out.pred_masks.data };
-  };
-  return { decode, scale, encMs, mask: (logits, k) => upsample(logits.subarray(k * MASK * MASK, (k + 1) * MASK * MASK), img.w, img.h, scale) };
-}
-
-export async function samProposals(img, { grid = 24, minIou = 0.8, minStability = 0.85, dedupe = 0.75, session } = {}) {
-  const S = session ?? await samSession(img), scale = S.scale, encMs = S.encMs;
+export async function samProposals(img, { grid = 24, minIou = 0.8, minStability = 0.85, dedupe = 0.75, session, wholeOverParts = true } = {}) {
+  const S = session ?? await samSession(img);
   const { w, h } = img;
   // subject_edit.cpp proposal_grid: about `grid` along the long side, half a step in from the edges.
   const step = Math.max(w, h) / grid, nx = Math.max(1, Math.round(w / step)), ny = Math.max(1, Math.round(h / step));
-  const fw = Math.min(MASK, Math.max(1, Math.round((w * scale) / 4))), fh = Math.min(MASK, Math.max(1, Math.round((h * scale) / 4)));
-  const plane = MASK * MASK, found = [];
+  const f = Math.min(1, 160 / Math.max(w, h)), fw = Math.max(1, Math.round(w * f)), fh = Math.max(1, Math.round(h * f));
+  const found = [];
   for (let gy = 0; gy < ny; gy++) for (let gx = 0; gx < nx; gx++) {
     const p = [(gx + 0.5) * w / nx, (gy + 0.5) * h / ny];
-    const out = await S.decode([p]);
-    const iou = out.iou, lg = out.logits;
-    for (let k = 0; k < 3; k++) {
-      if (iou[k] < minIou) continue;
+    for (const c of await S.decode([p])) {
+      if (c.iou < minIou) continue;
       // Stability (SAM's automatic mask generator): the mask barely changes between logit thresholds −1 and +1.
       let hi = 0, lo = 0, cnt = 0; const on = new Uint8Array(fw * fh);
-      for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) { const v = lg[k * plane + y * MASK + x]; if (v > 1) hi++; if (v > -1) lo++; if (v > 0) { on[y * fw + x] = 1; cnt++; } }
+      for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) { const [ux, uy] = S.lowAt((x + 0.5) / f - 0.5, (y + 0.5) / f - 0.5), v = sample(c.low, MASK, ux, uy); if (v > 1) hi++; if (v > -1) lo++; if (v > 0) { on[y * fw + x] = 1; cnt++; } }
       if (!cnt || hi / Math.max(1, lo) < minStability) continue;
-      // The clicked point must be inside its own mask.
-      const cx = Math.min(fw - 1, Math.floor((p[0] * scale) / 4)), cy = Math.min(fh - 1, Math.floor((p[1] * scale) / 4));
-      if (!on[cy * fw + cx]) continue;
-      found.push({ point: p, k, iou: iou[k], stab: hi / lo, on, count: cnt, plane: Float32Array.from(lg.subarray(k * plane, (k + 1) * plane)) });
+      if (!on[Math.min(fh - 1, Math.floor(p[1] * f)) * fw + Math.min(fw - 1, Math.floor(p[0] * f))]) continue; // the click is inside its own mask
+      found.push({ point: p, iou: c.iou, stab: hi / lo, on, count: cnt, cand: c });
     }
   }
-  // Best first (score), then duplicates (IoU ≥ dedupe) dropped.
   found.sort((a, b) => b.iou * b.stab - a.iou * a.stab || b.count - a.count);
   const kept = [];
-  for (const f of found) {
+  for (const fd of found) {
     let dup = false;
     for (const [ki, k] of kept.entries()) {
-      let inter = 0; for (let i = 0; i < f.on.length; i++) inter += f.on[i] & k.on[i];
-      if (inter / (f.count + k.count - inter) >= dedupe) { dup = true; break; }
-      if (inter / Math.min(f.count, k.count) >= 0.85) { if (f.count > k.count) kept[ki] = f; dup = true; break; } // subject_edit.cpp select_proposals
+      let inter = 0; for (let i = 0; i < fd.on.length; i++) inter += fd.on[i] & k.on[i];
+      if (inter / (fd.count + k.count - inter) >= dedupe) { dup = true; break; }
+      if (wholeOverParts && inter / Math.min(fd.count, k.count) >= 0.85) { if (fd.count > k.count) kept[ki] = fd; dup = true; break; } // subject_edit.cpp select_proposals
     }
-    if (!dup) kept.push(f);
+    if (!dup) kept.push(fd);
   }
-  return { masks: kept.map((f) => ({ point: f.point, iou: f.iou, stability: f.stab, mask: upsample(f.plane, w, h, scale) })), encMs, clicks: nx * ny, scale };
+  const uniq = [...new Set(kept)];
+  return { masks: uniq.map((k) => ({ point: k.point, iou: k.iou, stability: k.stab, mask: maskOf(S, k.cand, w, h) })), encMs: S.encMs, clicks: nx * ny, model: S.model };
 }
 
 // ── depth ────────────────────────────────────────────────────────────────────
@@ -239,10 +255,10 @@ async function partsOf(L, S, w, h) {
   const results = [];
   for (const set of tries) {
     const P = set.map((i) => pointsOf(comps[i]));
-    const out = await S.decode([...P.flatMap((p) => p.pts), [core % w, Math.floor(core / w), 0]]);
-    for (let k = 0; k < 3; k++) {
-      if (out.iou[k] < 0.7) continue;
-      const m = S.mask(out.logits, k);
+    const cands = await S.decode([...P.flatMap((p) => p.pts), [core % w, Math.floor(core / w), 0]]);
+    for (const cand of cands) {
+      if (cand.iou < 0.7) continue;
+      const m = maskOf(S, cand, w, h);
       let a = 0, inside = 0; for (let i = 0; i < n; i++) if (m[i]) { a++; if (L.mask[i]) inside++; }
       if (!a || inside / a < 0.75 || a > 0.35 * total) continue;
       // A part is THIN next to its parent (a brim, an arm, a strap): its own thickness under 45 % of the parent's.
@@ -250,7 +266,7 @@ async function partsOf(L, S, w, h) {
       if (pmx > 0.45 * mx) continue;
       const cover = set.map((i) => comps[i].filter((p) => m[p]).length / comps[i].length);
       if (Math.min(...cover) < 0.6) continue;
-      results.push({ set, k, iou: out.iou[k], score: out.iou[k] * set.reduce((s2, i, t) => s2 + comps[i].length * cover[t], 0), mask: m.map((v, i) => (v && L.mask[i] ? 1 : 0)), point: P[0].centre });
+      results.push({ set, iou: cand.iou, score: cand.iou * set.reduce((s2, i, t) => s2 + comps[i].length * cover[t], 0), mask: m.map((v, i) => (v && L.mask[i] ? 1 : 0)), point: P[0].centre });
     }
   }
   // Greedy: best first, each protrusion used once.
@@ -263,27 +279,110 @@ async function partsOf(L, S, w, h) {
   return parts;
 }
 
+// ── SAM 2.1 redraws a proposal ───────────────────────────────────────────────
+/** Points inside a mask (its deepest spots, spread out) and just outside it (a ring 4–14 px out, spread out). */
+function promptsFor(mask, w, h) {
+  const inD = distanceInside(mask, w, h), outD = distanceInside(mask.map((v) => (v ? 0 : 1)), w, h), n = w * h;
+  const spread = (cands, k, minGap) => { const out = []; for (const c of cands) { if (out.length >= k) break; const x = c % w, y = (c - x) / w; if (out.every(([ox, oy]) => (ox - x) ** 2 + (oy - y) ** 2 >= minGap * minGap)) out.push([x, y]); } return out; };
+  const ins = [...Array(n).keys()].filter((i) => inD[i] > 1.5).sort((a, b) => inD[b] - inD[a]);
+  const size = Math.sqrt(mask.reduce((s2, v) => s2 + v, 0));
+  const pos = spread(ins, 3, Math.max(6, size * 0.35)).map(([x, y]) => [x, y, 1]);
+  const ring = [...Array(n).keys()].filter((i) => !mask[i] && outD[i] >= 4 && outD[i] <= 14);
+  // farthest-point sampling round the ring
+  const neg = []; if (ring.length) { neg.push(ring[0]); while (neg.length < 4) { let best = -1, bd = -1; for (let t = 0; t < ring.length; t += 3) { const i = ring[t], x = i % w, y = (i - x) / w; const d = Math.min(...neg.map((j) => ((j % w) - x) ** 2 + (Math.floor(j / w) - y) ** 2)); if (d > bd) { bd = d; best = i; } } if (best < 0 || bd < 64) break; neg.push(best); } }
+  return [...pos, ...neg.map((i) => [i % w, Math.floor(i / w), 0])];
+}
+async function redraw(S2, mask, w, h) {
+  const pts = promptsFor(mask, w, h);
+  if (!pts.some((p) => p[2] === 1)) return null;
+  const [c] = await S2.decode(pts), m = maskOf(S2, c, w, h);
+  let inter = 0, a = 0, b = 0; for (let i = 0; i < m.length; i++) { a += m[i]; b += mask[i]; inter += m[i] & mask[i]; }
+  return a && inter / (a + b - inter) >= 0.6 ? { mask: m, iou: c.iou } : null;
+}
+
 // ── layers ───────────────────────────────────────────────────────────────────
-export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, parts = true }) {
+export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, parts = true, crops = false }) {
   const img = decodeRgba(file, ffmpeg);
   const { w, h, rgba } = img, n = w * h;
-  const S = await samSession(img);
-  const sam = await samProposals(img, { grid, session: S });
+  const S = await samSession(img, 'slim');
+  const S2 = await samSession(img, 'sam2');
+  const sam = await samProposals(img, { grid, session: S, wholeOverParts: false });
   const dm = depthModelFile();
   const depth = dm ? await depthMap(img, dm) : null;
-  // Objects, largest first (a later, smaller mask lies on top of an earlier, larger one).
-  let objs = sam.masks.map((m) => ({ ...m, area: m.mask.reduce((s, v) => s + v, 0) / n })).filter((m) => m.area < 0.98 && m.area >= minVisible).sort((a, b) => b.area - a.area);
+  // Objects, largest first (a later, smaller mask lies on top of an earlier, larger one). A mask spanning
+  // three frame edges and a third of the frame is the background itself, not an object on it.
+  const edgesOf = (m) => { let t = 0, b = 0, l = 0, r = 0; for (let x = 0; x < w; x++) { t += m[x]; b += m[(h - 1) * w + x]; } for (let y = 0; y < h; y++) { l += m[y * w]; r += m[y * w + w - 1]; } return [t / w, b / w, l / h, r / h].filter((v) => v > 0.5).length; };
+  let objs = sam.masks.map((m) => ({ ...m, area: m.mask.reduce((s, v) => s + v, 0) / n })).filter((m) => m.area < 0.98 && m.area >= minVisible && !(m.area > 0.3 && edgesOf(m.mask) >= 2)).sort((a, b) => b.area - a.area);
+  // Texture is not a layer: a proposal whose colour hardly differs from the ring just outside it (ΔE < 10).
+  const labOf = (r0, g0, b0) => { const L = [r0, g0, b0].map((c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); const fl = (t) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116); const X = fl((0.4124 * L[0] + 0.3576 * L[1] + 0.1805 * L[2]) / 0.95047), Y = fl(0.2126 * L[0] + 0.7152 * L[1] + 0.0722 * L[2]), Z = fl((0.0193 * L[0] + 0.1192 * L[1] + 0.9505 * L[2]) / 1.08883); return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
+  const meanLab = (sel) => { let r0 = 0, g0 = 0, b0 = 0, c = 0; for (let p = 0; p < n; p++) if (sel(p)) { r0 += rgba[p * 4]; g0 += rgba[p * 4 + 1]; b0 += rgba[p * 4 + 2]; c++; } return c ? labOf(r0 / c, g0 / c, b0 / c) : null; };
+  objs = objs.filter((o) => {
+    const outD = distanceInside(o.mask.map((v) => (v ? 0 : 1)), w, h);
+    const a = meanLab((p) => o.mask[p]), b = meanLab((p) => !o.mask[p] && outD[p] >= 3 && outD[p] <= 8);
+    return !a || !b || Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) >= 10;
+  });
+  // Wholes and their pieces, as a layer stack: a piece (≥ 85 % inside a larger mask) lies on it; tiny sub-bits
+  // (under 5 % of the whole) go; a whole its pieces cover (under 15 % of it left showing) goes.
+  const inside = (a, b) => { let i = 0, c = 0; for (let p = 0; p < n; p++) if (a.mask[p]) { c++; if (b.mask[p]) i++; } return c ? i / c : 0; };
+  objs = objs.filter((o, i) => !objs.some((W, j) => j < i && W.area > o.area && inside(o, W) >= 0.85 && o.area < 0.05 * W.area));
+  objs = objs.filter((W, j) => {
+    const pieces = objs.filter((o, i) => i > j && inside(o, W) >= 0.85);
+    if (!pieces.length) return true;
+    let showing = 0, tot = 0; for (let p = 0; p < n; p++) if (W.mask[p]) { tot++; if (!pieces.some((o) => o.mask[p])) showing++; }
+    return showing / tot >= 0.15;
+  });
+  // Crop layers (SAM's automatic mask generator, crop_n_layers): each big object again, zoomed to its box,
+  // so SAM sees its pieces (a hat, a face, a collar); a piece is kept inside its object.
+  let cropParts = 0;
+  if (crops) {
+    const children = [];
+    for (const [oi, o] of objs.entries()) {
+      if (o.area < 0.05) continue;
+      let x0 = w, y0 = h, x1 = 0, y1 = 0; for (let p = 0; p < n; p++) if (o.mask[p]) { const x = p % w, y = (p - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const pad = Math.round(0.06 * Math.max(x1 - x0, y1 - y0)); x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+      const cw = x1 - x0 + 1, ch = y1 - y0 + 1, crgba = new Uint8Array(cw * ch * 4);
+      for (let y = 0; y < ch; y++) crgba.set(rgba.subarray(((y0 + y) * w + x0) * 4, ((y0 + y) * w + x1 + 1) * 4), y * cw * 4);
+      const cimg = { w: cw, h: ch, rgba: crgba, k: 1 };
+      const cp = await samProposals(cimg, { grid: 16, minIou: 0.75, minStability: 0.8 });
+      if (process.env.SAM_DEBUG) console.error("crop", cw, ch, "masks", cp.masks.length);
+      const total = o.mask.reduce((s2, v) => s2 + v, 0);
+      for (const m of cp.masks) {
+        const full = new Uint8Array(n); let a = 0, inside = 0;
+        for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) if (m.mask[y * cw + x]) { const p = (y0 + y) * w + x0 + x; a++; if (o.mask[p]) { inside++; full[p] = 1; } }
+        if (process.env.SAM_DEBUG) console.error("crop mask", a, (inside / Math.max(1, a)).toFixed(2), (inside / total).toFixed(2), m.iou.toFixed(2));
+        if (!a || inside / a < 0.85 || inside > 0.75 * total || inside < 0.01 * total || inside / n < minVisible) continue;
+        children.push({ mask: full, iou: m.iou, point: [m.point[0] + x0, m.point[1] + y0], parent: oi, part: true, area: inside / n });
+      }
+    }
+    // Children of one object: the larger under the smaller (a face on a head), duplicates dropped.
+    children.sort((a, b) => b.area - a.area);
+    const kept = [];
+    for (const c of children) {
+      let dup = false;
+      for (const k of kept) { if (k.parent !== c.parent) continue; let inter = 0; for (let p = 0; p < n; p++) inter += c.mask[p] & k.mask[p]; if (inter / (c.area * n + k.area * n - inter) > 0.7) { dup = true; break; } }
+      if (!dup) kept.push(c);
+    }
+    objs = [...objs, ...kept]; cropParts = kept.length;
+  }
   // Part pass on the big objects: their parts become layers above them, cut out of them.
   let partCount = 0;
   if (parts) {
     const extra = [];
     for (const [oi, o] of objs.entries()) {
-      if (o.area < 0.04) continue;
+      if (o.area < 0.04 || o.part) continue;
       for (const p of await partsOf(o, S, w, h)) { extra.push({ ...p, parent: oi, area: p.mask.reduce((s, v) => s + v, 0) / n, part: true }); partCount++; }
     }
     for (const p of extra) { const par = objs[p.parent]; par.mask = par.mask.map((v, i) => (v && !p.mask[i] ? 1 : 0)); }
     objs = [...objs, ...extra];
   }
+  // SAM 2.1 redraws every proposal it can (its 1024² masks follow the picture's edges far better).
+  let redrawn = 0;
+  if (S2) for (const o of objs) {
+    const r = await redraw(S2, o.mask, w, h);
+    if (r) { o.mask = o.parent != null && objs[o.parent] ? r.mask.map((v, i) => (v && (objs[o.parent].mask[i] || o.mask[i]) ? 1 : 0)) : r.mask; o.iou = Math.max(o.iou ?? 0, r.iou); redrawn++; }
+  }
+  // A part's pixels belong to the part, not to its parent.
+  for (const o of objs) if (o.part && o.parent != null && objs[o.parent]) { const par = objs[o.parent]; par.mask = par.mask.map((v, i) => (v && !o.mask[i] ? 1 : 0)); }
   for (const o of objs) if (!o.part) o.mask = dropIslands(o.mask, w, h, 0.05);
   const owner = new Int32Array(n).fill(-1);
   objs.forEach((m, i) => { for (let p = 0; p < n; p++) if (m.mask[p]) owner[p] = i; });
@@ -300,12 +399,17 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
       tot++;
       const x = p % w, y = (p - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       if (!L.visibleOf(p)) continue;
-      vis++; known[p] = 1; rgb[p * 3] = rgba[p * 4]; rgb[p * 3 + 1] = rgba[p * 4 + 1]; rgb[p * 3 + 2] = rgba[p * 4 + 2];
+      vis++; rgb[p * 3] = rgba[p * 4]; rgb[p * 3 + 1] = rgba[p * 4 + 1]; rgb[p * 3 + 2] = rgba[p * 4 + 2];
       cr += rgba[p * 4]; cg += rgba[p * 4 + 1]; cb += rgba[p * 4 + 2];
       if (depth && p % 3 === 0) ds.push(depth[p]);
     }
     if (!L.background && vis / n < minVisible * 0.5) continue;
-    const filled = vis < tot ? pushPull(rgb, known, w, h) : rgb;
+    // Known pixels for the fill: visible ones close to the layer's median colour (edge fringes are not the layer's colour).
+    { const vs = []; for (let p = 0; p < n; p++) if (L.mask[p] && L.visibleOf(p)) vs.push(p);
+      const med = [0, 1, 2].map((c) => { const a = vs.map((p) => rgba[p * 4 + c]).sort((x, y) => x - y); return a[a.length >> 1] ?? 0; });
+      const tol = L.background ? 90 : 40;
+      for (const p of vs) if (Math.abs(rgba[p * 4] - med[0]) + Math.abs(rgba[p * 4 + 1] - med[1]) + Math.abs(rgba[p * 4 + 2] - med[2]) < tol) known[p] = 1; }
+    const filled = pushPull(rgb, known, w, h);
     const out = new Uint8Array(n * 4);
     for (let p = 0; p < n; p++) if (L.mask[p]) { out[p * 4] = filled[p * 3]; out[p * 4 + 1] = filled[p * 3 + 1]; out[p * 4 + 2] = filled[p * 3 + 2]; out[p * 4 + 3] = 255; }
     ds.sort((a, b) => a - b);
@@ -315,6 +419,13 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
   }
   // Stack: with depth, far → near (a part never below its parent); without, background, larger → smaller, parts last.
   if (depth) layers.sort((a, b) => (a.background ? -1 : b.background ? 1 : a.depth - b.depth));
+  // Containment beats depth: a piece lies above the shape that holds it (a face on a head), whatever the depth says.
+  const held = (a, b) => { if (b.background || a === b) return false; let i = 0, c = 0; for (let p = 0; p < n; p += 2) if (a.rgba[p * 4 + 3]) { c++; if (b.rgba[p * 4 + 3]) i++; } return c > 0 && i / c >= 0.85 && b.area > a.area; };
+  for (let pass = 0; pass < layers.length; pass++) {
+    let moved = false;
+    for (let i = 0; i < layers.length && !moved; i++) for (let j = i + 1; j < layers.length; j++) if (held(layers[i], layers[j])) { const [a] = layers.splice(i, 1); layers.splice(j, 0, a); moved = true; break; }
+    if (!moved) break;
+  }
   layers.forEach((l, z) => { l.z = z; });
-  return { img, layers, depthUsed: !!depth, sam: { clicks: sam.clicks, objects: sam.masks.length, parts: partCount, encoderMs: S.encMs } };
+  return { img, layers, depthUsed: !!depth, sam: { model: S2 ? 'SlimSAM-77 proposals, SAM 2.1 tiny masks' : S.model, redrawn, clicks: sam.clicks, objects: sam.masks.length, cropParts, parts: partCount, encoderMs: S.encMs } };
 }

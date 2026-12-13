@@ -210,14 +210,25 @@ means a palette colour only in colour parameters.
 | `tpl_read_layers(file, trace?, minArea?, full?)` | Any picture → layers JSON (name, z, bounds, centre, area, colour, fill, opacity, blend, visibility) + one SVG / PNG per layer + a contact sheet, in `template-pack/layers/<file>/` |
 | `tpl_import_layers(file, prefix?, x?, y?, width?, only?, rename?, details?)` | The same layers as separate template layers, each where it sits in the picture, ready to animate by name |
 
-One model for every source, done the way After Effects / Illustrator do it, on established tools
-(dependencies in `bridge/template-mcp/package.json`, not the app's):
-PSD/PSB → the real layers (**ag-psd**); SVG → the real top-level groups and shapes (**svgson**);
-PNG/JPG → Image Trace with **VTracer** (stacked, like Illustrator's Image Trace; presets logo, poster,
-detailed, flat), its paths grouped into layers (big shapes apart, specks and edge fringes as
-"details"). Bounds, areas and colours are measured on what **resvg** actually draws.
-A flat picture only holds what it shows: parts of one colour that touch (a hat brim on a head) are one
-shape to any tracer — use the layered source (PSD / AI / SVG) when parts must move apart.
+| `tpl_split_layer(file, layer, polygon, name)` | Cut a read layer in two along a polygon (picture px) — for parts no model can see apart (a black brim on a black head); After Effects' duplicate + mask |
+
+One model for every source, on established tools and the models Premation itself ships or pins
+(electron/models.json):
+
+- **PSD/PSB**: the real layers (**ag-psd**). **SVG**: the real top-level groups and shapes (**svgson**).
+- **PNG/JPG**: **Segment Anything** — SlimSAM-77 (Premation's bundled Object Matte model) proposes objects
+  and parts the way the engine's Find Objects does (grid clicks, SAM's three masks, score + stability,
+  duplicates out); thin parts (a brim, an arm) are prompted with points on them and a "not" point on the
+  body; **SAM 2.1 tiny** (Premation's tracking model) redraws every proposal with its 1024² masks;
+  texture (no colour step to the surround) is not a layer; a whole its pieces cover goes. Each layer's
+  hidden part is filled (push-pull) from its own colour, the background becomes a fitted gradient, and
+  every layer is traced to vector (**VTracer**).
+- **Depth**: **Depth Anything V2 Small** (Premation's Make 3D model): each layer's median depth (1 = near)
+  orders the stack, a piece always above the shape that holds it.
+- Bounds, areas and colours are measured on what **resvg** draws. `method: "trace"` = Image Trace only.
+
+Models are found in `~/.premation-bridge/userData/models/<id>/` (or the app's userData); without SAM 2.1
+or depth the reader still works with SlimSAM and stacking order.
 
 Example: `bridge/tests/template-mcp/og-mascot.json` draws a mascot as parts (body, face, mouth / smile, hat, sunglasses) and animates hat off → smile → sunglasses on.
 

@@ -1327,7 +1327,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
 // in another pack — all without code.
 const NOT_RECORDED = new Set(['tpl_open_pack', 'tpl_new', 'tpl_select', 'tpl_delete_template', 'tpl_list', 'tpl_preview', 'tpl_filmstrip',
   'tpl_save', 'tpl_export', 'tpl_batch', 'tpl_fill', 'tpl_reset', 'tpl_fields', 'tpl_info', 'tpl_timeline', 'tpl_library', 'tpl_sounds',
-  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_read_layers', 'tpl_techniques', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
+  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_read_layers', 'tpl_split_layer', 'tpl_techniques', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
 const RECIPE_DIR = path.join(OUT_DIR, 'recipes');
 const recipeFile = (key) => path.join(RECIPE_DIR, 'packs', `${key.replace(/[\\/:*?"<>|]+/g, '_')}.json`);
 function readRecipe(key) { try { return JSON.parse(fs.readFileSync(recipeFile(key), 'utf8')); } catch { return null; } }
@@ -3498,10 +3498,20 @@ tools.push(
       'Names are prefix + the layer names tpl_read_layers gives, so every part can be animated on its own (tpl_keys, tpl_animate, …). Raster PSD layers are traced to vector on the way in.',
     inputSchema: { type: 'object', required: ['file'], properties: { file: STR, prefix: { type: 'string', default: '' }, x: { type: 'number', description: 'Picture centre X in the comp (default: comp centre).' }, y: NUM, width: { type: 'number', description: 'Picture width in the comp (default: fit the comp).' },
       only: { type: 'array', items: STR, description: 'Layer names to bring in (default: all but details).' }, details: { type: 'boolean', default: false }, rename: { type: 'object', additionalProperties: STR, description: 'Picture layer name → template layer id, e.g. {"Black shape (top centre)": "Hat crown"}.' },
-      trace: { type: 'string', enum: TRACE, default: 'logo' }, ...TIMING } } },
+      trace: { type: 'string', enum: TRACE, default: 'logo' }, reread: { type: 'boolean', default: false, description: 'Read the picture again instead of using the layers read (and split) before.' }, ...TIMING } } },
+  { name: 'tpl_split_layer', description: 'Cut one layer of a read picture in two along a polygon (picture px, from tpl_read_layers bounds): what lies inside becomes a new layer right above, the rest stays. ' +
+      'For parts no model can see apart — same colour touching (a black brim on a black head). After Effects does this with a duplicate + mask.',
+    inputSchema: { type: 'object', required: ['file', 'layer', 'polygon', 'name'], properties: { file: STR, layer: { type: 'string', description: 'Layer name from tpl_read_layers.' }, polygon: { type: 'array', minItems: 3, items: { type: 'array', items: NUM, minItems: 2, maxItems: 2 } }, name: { type: 'string', description: 'Name of the new layer.' }, trace: { type: 'string', enum: TRACE, default: 'logo' } } } },
 );
 const layerSummary = (doc) => ({ file: doc.file, source: doc.source, width: doc.width, height: doc.height, json: path.join(path.dirname(doc.sheet), 'layers.json'),
   layers: doc.layers.map((l) => ({ z: l.z, name: l.name, type: l.type, bbox: l.bbox, center: l.center, area: l.area, colour: l.colour, ...(l.fill?.type === 'gradient' ? { gradient: l.fill.stops } : {}), ...(l.details ? { details: true } : {}), ...(l.opacity !== 1 ? { opacity: l.opacity } : {}), ...(l.blendMode !== 'normal' ? { blend: l.blendMode } : {}), ...(l.visible === false ? { hidden: true } : {}), ...(l.group ? { group: l.group } : {}), ...(l.depth != null ? { depth: l.depth } : {}), ...(l.part ? { part: true, parent: l.parent } : {}), ...(l.visibleShare != null && l.visibleShare < 1 ? { visibleShare: l.visibleShare } : {}) })), ...(doc.depth ? { depth: doc.depth, segmentation: doc.segmentation } : {}) });
+H.tpl_split_layer = async ({ file, layer: name, polygon, name: newName, trace = 'logo' }) => {
+  const { splitLayer } = await layerReader();
+  const dir = layersDir(file);
+  if (!fs.existsSync(path.join(dir, 'layers.json'))) throw new Error('Read the picture first (tpl_read_layers).');
+  const { part, kept } = await splitLayer(dir, name, polygon, newName, { ffmpeg: FFMPEG(), trace });
+  return ok(`${newName} cut from ${name}: bounds ${JSON.stringify(part.bbox)}${kept ? `; ${name} keeps ${JSON.stringify(kept.bbox)}` : ' (nothing left of it)'}. tpl_import_layers uses the split layers.`);
+};
 H.tpl_read_layers = async ({ file, trace = 'logo', minArea = 0.004, full = false, method = 'auto' }) => {
   if (!fs.existsSync(file)) throw new Error(`Not found: ${file}`);
   const { readLayers } = await layerReader();
@@ -3512,8 +3522,9 @@ H.tpl_read_layers = async ({ file, trace = 'logo', minArea = 0.004, full = false
 H.tpl_import_layers = async (a) => {
   if (!fs.existsSync(a.file)) throw new Error(`Not found: ${a.file}`);
   const { readLayers, layerMarkup, traceToMarkup } = await layerReader();
-  const dir = layersDir(a.file);
-  const doc = await readLayers(a.file, { outDir: dir, ffmpeg: FFMPEG(), trace: a.trace ?? 'logo' });
+  const dir = layersDir(a.file), saved = path.join(dir, 'layers.json');
+  // The layers already read (and maybe split) are used as they are; reread: true reads the picture again.
+  const doc = !a.reread && fs.existsSync(saved) && JSON.parse(fs.readFileSync(saved, 'utf8')).file === a.file ? JSON.parse(fs.readFileSync(saved, 'utf8')) : await readLayers(a.file, { outDir: dir, ffmpeg: FFMPEG(), trace: a.trace ?? 'logo' });
   const comp = await activeComp();
   const s = a.width ? a.width / doc.width : Math.min(comp.width / doc.width, comp.height / doc.height);
   const ox = (a.x ?? comp.width / 2) - (doc.width * s) / 2, oy = (a.y ?? comp.height / 2) - (doc.height * s) / 2;
