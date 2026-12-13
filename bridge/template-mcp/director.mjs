@@ -313,22 +313,26 @@ export function checkPlan({ shots = [], trans = [], texts = [], W, H, floorPx = 
  * Premation (resources/fonts, SIL OFL). [font, weight, tracking px per 100 px of size].
  */
 export const STYLES = {
-  sport: { display: [['Anton', 400, 1], ['Barlow Condensed', 800, 1], ['Big Shoulders Display', 900, 1], ['Bebas Neue', 400, 2], ['Archivo', 900, 0]], text: [['Barlow Condensed', 600], ['Inter', 600], ['Archivo', 500]], upper: true,
-    palettes: [{ primary: '#FF4D1F', secondary: '#FFD23F', dark: '#0C0C0C', light: '#FFFFFF' }, { primary: '#C6FF3D', secondary: '#FFFFFF', dark: '#0B1210', light: '#F4FFE0' }, { primary: '#00D1FF', secondary: '#FF2E63', dark: '#0A0F1C', light: '#FFFFFF' }] },
-  tech: { display: [['Space Grotesk', 700, 0], ['Orbitron', 800, 3], ['Rajdhani', 700, 2], ['Unbounded', 700, 0]], text: [['Inter', 500], ['Space Grotesk', 500], ['JetBrains Mono', 500]], upper: false,
-    palettes: [{ primary: '#22E1FF', secondary: '#7C5CFF', dark: '#05070D', light: '#EAF2FF' }, { primary: '#5EF38C', secondary: '#22E1FF', dark: '#06110B', light: '#E9FFF1' }, { primary: '#FF6B35', secondary: '#FFD166', dark: '#0B0D12', light: '#F3F4F6' }] },
-  luxury: { display: [['Bodoni Moda', 600, 2], ['Cormorant', 600, 3], ['Playfair Display', 700, 1], ['Cinzel', 600, 6]], text: [['Montserrat', 400], ['DM Sans', 400], ['Raleway', 500]], upper: false,
-    palettes: [{ primary: '#C9A96E', secondary: '#8A6F3E', dark: '#0B0B0A', light: '#F5F1EA' }, { primary: '#E8D5B7', secondary: '#B08D57', dark: '#10140F', light: '#FBF8F2' }, { primary: '#D9B8A0', secondary: '#7A4E3A', dark: '#120E0D', light: '#F7EFEA' }] },
-  editorial: { display: [['Instrument Serif', 400, 0], ['Fraunces', 700, 0], ['Playfair Display', 800, 0], ['Bricolage Grotesque', 700, 0]], text: [['Inter', 500], ['DM Sans', 500]], upper: false,
-    palettes: [{ primary: '#E4572E', secondary: '#17BEBB', dark: '#111111', light: '#F7F3EA' }, { primary: '#2D5BFF', secondary: '#FFB800', dark: '#0E0E12', light: '#F4F1EC' }, { primary: '#1F7A5C', secondary: '#F2C14E', dark: '#101411', light: '#F6F4EE' }] },
-  playful: { display: [['Fredoka', 600, 0], ['Poppins', 800, 0], ['Bricolage Grotesque', 800, 0], ['Outfit', 800, 0]], text: [['Poppins', 500], ['Outfit', 500], ['Fredoka', 500]], upper: false,
-    palettes: [{ primary: '#FF5D8F', secondary: '#FFD166', dark: '#2B2D42', light: '#FFFFFF' }, { primary: '#7B61FF', secondary: '#3DDC97', dark: '#1B1A2E', light: '#FFFDF7' }, { primary: '#FF8A00', secondary: '#00C2FF', dark: '#22223B', light: '#FFF8F0' }] },
-  cinematic: { display: [['Cinzel', 700, 8], ['Bebas Neue', 400, 6], ['Oswald', 600, 5], ['Cormorant', 600, 6]], text: [['Montserrat', 500], ['Raleway', 500]], upper: true,
-    palettes: [{ primary: '#D4AF37', secondary: '#8C1C13', dark: '#050505', light: '#EDE6DA' }, { primary: '#9FB8C8', secondary: '#E0A458', dark: '#070A0D', light: '#E9EEF2' }, { primary: '#E26D5C', secondary: '#F2CC8F', dark: '#0A0808', light: '#F4EDE4' }] },
-  minimal: { display: [['Inter', 700, -1], ['Outfit', 600, 0], ['DM Sans', 700, -1], ['Syne', 700, 0]], text: [['Inter', 400], ['DM Sans', 400]], upper: false,
-    palettes: [{ primary: '#3B82F6', secondary: '#111827', dark: '#0F1115', light: '#FAFAFA' }, { primary: '#111111', secondary: '#6B7280', dark: '#111111', light: '#F5F5F4' }, { primary: '#10B981', secondary: '#0F172A', dark: '#0B0F14', light: '#F8FAFC' }] },
-  retro: { display: [['Syne', 800, 0], ['Unbounded', 800, 0], ['Big Shoulders Display', 800, 1], ['Fraunces', 900, 0]], text: [['Space Grotesk', 500], ['DM Sans', 500]], upper: false,
-    palettes: [{ primary: '#F2542D', secondary: '#F5DFBB', dark: '#0E3B43', light: '#FFF6E5' }, { primary: '#FFB703', secondary: '#FB8500', dark: '#023047', light: '#FFF8E7' }, { primary: '#E76F51', secondary: '#2A9D8F', dark: '#264653', light: '#FDF6EC' }] },
+  // 2026: near-black or off-white grounds, ONE vivid accent, grotesk display type, monospace labels
+  modern: { display: [['Space Grotesk', 700, -2], ['Unbounded', 600, -2], ['Syne', 700, -1], ['Bricolage Grotesque', 700, -2], ['Archivo', 800, -2]], text: [['Inter', 500], ['JetBrains Mono', 500], ['DM Sans', 500]], upper: false,
+    palettes: [{ primary: '#D4FF3A', secondary: '#F2F0EB', dark: '#0B0B0C', light: '#F2F0EB' }, { primary: '#FF5A1F', secondary: '#F4F1EA', dark: '#0E0D0C', light: '#F4F1EA' }, { primary: '#3D5AFE', secondary: '#EDEFF5', dark: '#0A0B10', light: '#EDEFF5' },
+      { primary: '#8B5CF6', secondary: '#F1EEF8', dark: '#0C0A12', light: '#F1EEF8' }, { primary: '#3DFFB0', secondary: '#EEF5F1', dark: '#08100D', light: '#EEF5F1' }, { primary: '#0B0B0C', secondary: '#FF5A1F', dark: '#F2F0EB', light: '#0B0B0C' }] },
+  sport: { display: [['Archivo', 900, -2], ['Barlow Condensed', 800, 0], ['Big Shoulders Display', 900, 0], ['Anton', 400, 0]], text: [['Barlow Condensed', 600], ['Inter', 600]], upper: true,
+    palettes: [{ primary: '#FF4D1F', secondary: '#F4F1EA', dark: '#0C0C0C', light: '#FFFFFF' }, { primary: '#C6FF3D', secondary: '#F2F5EE', dark: '#0B1210', light: '#F4FFE0' }, { primary: '#00C2FF', secondary: '#EEF6FA', dark: '#0A0F1C', light: '#FFFFFF' }] },
+  tech: { display: [['Space Grotesk', 700, -2], ['Unbounded', 600, -2], ['Rajdhani', 700, 0]], text: [['Inter', 500], ['JetBrains Mono', 500]], upper: false,
+    palettes: [{ primary: '#22E1FF', secondary: '#EAF2FF', dark: '#05070D', light: '#EAF2FF' }, { primary: '#5EF38C', secondary: '#E9FFF1', dark: '#06110B', light: '#E9FFF1' }, { primary: '#FF6B35', secondary: '#F3F4F6', dark: '#0B0D12', light: '#F3F4F6' }] },
+  luxury: { display: [['Instrument Serif', 400, -1], ['Bodoni Moda', 500, 0], ['Cormorant', 500, 0]], text: [['Inter', 400], ['DM Sans', 400]], upper: false,
+    palettes: [{ primary: '#C9A96E', secondary: '#E8E2D6', dark: '#0B0B0A', light: '#F5F1EA' }, { primary: '#E8D5B7', secondary: '#EDE6DA', dark: '#10140F', light: '#FBF8F2' }, { primary: '#1B1B1B', secondary: '#7A6A55', dark: '#F3EFE7', light: '#1B1B1B' }] },
+  editorial: { display: [['Instrument Serif', 400, -1], ['Fraunces', 600, -1], ['Bricolage Grotesque', 700, -2]], text: [['Inter', 500], ['DM Sans', 500]], upper: false,
+    palettes: [{ primary: '#E4572E', secondary: '#2B2B2B', dark: '#F7F3EA', light: '#111111' }, { primary: '#2D5BFF', secondary: '#1A1A1A', dark: '#F4F1EC', light: '#0E0E12' }, { primary: '#E4572E', secondary: '#F7F3EA', dark: '#111111', light: '#F7F3EA' }] },
+  playful: { display: [['Bricolage Grotesque', 800, -2], ['Syne', 800, -1], ['Unbounded', 700, -2]], text: [['DM Sans', 500], ['Inter', 500]], upper: false,
+    palettes: [{ primary: '#FF5D8F', secondary: '#FFF8F0', dark: '#1B1A2E', light: '#FFF8F0' }, { primary: '#7B61FF', secondary: '#FFFDF7', dark: '#141320', light: '#FFFDF7' }, { primary: '#FFB800', secondary: '#141414', dark: '#FFF6E0', light: '#141414' }] },
+  cinematic: { display: [['Instrument Serif', 400, 0], ['Space Grotesk', 500, 6], ['Cormorant', 500, 4]], text: [['Inter', 400], ['JetBrains Mono', 400]], upper: true,
+    palettes: [{ primary: '#E0A458', secondary: '#D9D4CB', dark: '#050505', light: '#EDE6DA' }, { primary: '#9FB8C8', secondary: '#D8DEE3', dark: '#070A0D', light: '#E9EEF2' }, { primary: '#E26D5C', secondary: '#E6DED3', dark: '#0A0808', light: '#F4EDE4' }] },
+  minimal: { display: [['Inter', 700, -3], ['DM Sans', 700, -2], ['Space Grotesk', 600, -2]], text: [['Inter', 400], ['DM Sans', 400]], upper: false,
+    palettes: [{ primary: '#3D5AFE', secondary: '#111111', dark: '#F5F5F4', light: '#111111' }, { primary: '#111111', secondary: '#6B7280', dark: '#FAFAFA', light: '#111111' }, { primary: '#10B981', secondary: '#E5E7EB', dark: '#0B0F14', light: '#F8FAFC' }] },
+  retro: { display: [['Syne', 800, -1], ['Unbounded', 800, -2], ['Fraunces', 900, -1]], text: [['Space Grotesk', 500], ['DM Sans', 500]], upper: false,
+    palettes: [{ primary: '#F2542D', secondary: '#F5DFBB', dark: '#0E3B43', light: '#FFF6E5' }, { primary: '#FFB703', secondary: '#FFF8E7', dark: '#023047', light: '#FFF8E7' }] },
 };
 
 /**
@@ -337,7 +341,7 @@ export const STYLES = {
  * always gets the same.
  */
 export function typeFor(style, R) {
-  const name = STYLES[style] ? style : R.pick(Object.keys(STYLES)), s = STYLES[name];
+  const name = STYLES[style] ? style : 'modern', s = STYLES[name]; // no style named: the current, modern one
   const [df, dw, dt] = R.pick(s.display), textPool = s.text.filter(([f]) => f !== df), [tf, tw] = R.pick(textPool.length ? textPool : s.text);
   return { style: name, display: { font: df, weight: dw, tracking: dt }, text: { font: tf, weight: tw, bold: Math.min(900, tw + 200) }, upper: s.upper, palette: R.pick(s.palettes) };
 }

@@ -117,7 +117,9 @@ function keysFor(preset, l, a) {
   const dx = { left: -dist, right: dist, up: 0, down: 0 }[dir] ?? 0;
   const dy = { up: -dist, down: dist, left: 0, right: 0 }[dir] ?? 0;
   const op = l.opacity ?? 100;
-  const K = (prop, pts) => pts.map(([tt, v, ease, bez]) => ({ nodeId: l.id, prop, t: Math.max(0, tt), value: v, ...(bez ? { easing: 'bezier', bezier: bez } : { easing: ease ?? 'easeInOut' }) }));
+  // curve 'expo': the named easings become expo curves (fast out, long settle), overshoots become a plain expo settle
+  const ex = a.curve === 'expo' ? { easeOut: BEZ.expoOut, easeIn: BEZ.expoIn, easeInOut: BEZ.expoInOut } : null;
+  const K = (prop, pts) => pts.map(([tt, v, ease, bez]) => { const b = ex ? (bez === OVERSHOOT ? BEZ.expoOut : bez ?? ex[ease ?? 'easeInOut']) : bez; return { nodeId: l.id, prop, t: Math.max(0, tt), value: v, ...(b ? { easing: 'bezier', bezier: b } : { easing: ease ?? 'easeInOut' }) }; });
   switch (preset) {
     case 'fade_in': return K('opacity', [[t, 0, e ?? 'easeOut'], [t + d, op]]);
     case 'fade_out': return K('opacity', [[t, op, e ?? 'easeIn'], [t + d, 0]]);
@@ -129,6 +131,9 @@ function keysFor(preset, l, a) {
       ...(dx ? K('x', [[t, l.x, e ?? 'easeIn'], [t + d, l.x + dx]]) : []),
       ...(dy ? K('y', [[t, l.y, e ?? 'easeIn'], [t + d, l.y + dy]]) : []),
       ...K('opacity', [[t + d - Math.min(d, 0.25), op, 'easeIn'], [t + d, 0]])];
+    // modern entrances: a short rise or a settle from slightly large, on expo
+    case 'rise_in': { const h = a.distance ?? Math.max(24, (l.height ?? 100) * 0.4); return [...K('y', [[t, l.y + h, null, BEZ.expoOut], [t + d, l.y]]), ...K('opacity', [[t, 0, 'easeOut'], [t + Math.min(d, 0.2), op]])]; }
+    case 'settle_in': return [...K('scale', [[t, a.from ?? 1.06, null, BEZ.expoOut], [t + d, 1]]), ...K('opacity', [[t, 0, 'easeOut'], [t + Math.min(d, 0.25), op]])];
     case 'pop_in': return [...K('scale', [[t, 0, null, OVERSHOOT], [t + d, 1]]), ...K('opacity', [[t, 0, 'easeOut'], [t + Math.min(d, 0.15), op]])];
     case 'pop_out': return [...K('scale', [[t, 1, 'easeIn'], [t + d, 0]]), ...K('opacity', [[t + d * 0.6, op, 'easeIn'], [t + d, 0]])];
     case 'zoom_in': return [...K('scale', [[t, a.from ?? 1.4, e ?? 'easeOut'], [t + d, 1]]), ...K('opacity', [[t, 0, 'easeOut'], [t + Math.min(d, 0.15), op]])];
@@ -197,10 +202,10 @@ const tools = [
       'pop_in, pop_out, zoom_in (from scale), grow_x, grow_y, shrink_x, shrink_y, pulse (amount scale), bounce (distance), shake (distance), wiggle_rotate (amount °), spin (amount °), ' +
       'letters_in (text: letters rise in one by one), typewriter (text: letters appear one by one). Animations start from the layer\'s current position/size.',
     inputSchema: { type: 'object', required: ['id', 'preset', 'at'], properties: {
-      id: ID, preset: { type: 'string', enum: ['fade_in', 'fade_out', 'slide_in', 'slide_out', 'pop_in', 'pop_out', 'zoom_in', 'grow_x', 'grow_y', 'shrink_x', 'shrink_y', 'pulse', 'bounce', 'shake', 'wiggle_rotate', 'spin', 'letters_in', 'typewriter'] },
+      id: ID, preset: { type: 'string', enum: ['rise_in', 'settle_in', 'fade_in', 'fade_out', 'slide_in', 'slide_out', 'pop_in', 'pop_out', 'zoom_in', 'grow_x', 'grow_y', 'shrink_x', 'shrink_y', 'pulse', 'bounce', 'shake', 'wiggle_rotate', 'spin', 'letters_in', 'typewriter'] },
       at: { type: 'number', description: 'Start time, seconds.' }, duration: { type: 'number', default: 0.5 },
       direction: { type: 'string', enum: ['left', 'right', 'up', 'down'] }, distance: NUM, amount: NUM, from: NUM,
-      easing: { type: 'string', enum: ['linear', 'easeIn', 'easeOut', 'easeInOut'] } } } },
+      easing: { type: 'string', enum: ['linear', 'easeIn', 'easeOut', 'easeInOut'] }, curve: { type: 'string', enum: ['expo'], description: 'expo: fast out, long settle (current motion design); overshoots become a plain settle.' } } } },
   { name: 'tpl_keys', description: 'Set keyframes on one property of a layer: x, y, scale, scaleX, scaleY, rotation, opacity.',
     inputSchema: { type: 'object', required: ['id', 'prop', 'keys'], properties: { id: ID, prop: STR, keys: { type: 'array', items: { type: 'object', required: ['t', 'value'], properties: { t: NUM, value: NUM, easing: { type: 'string', enum: ['linear', 'easeIn', 'easeOut', 'easeInOut', 'hold', 'overshoot', 'expoOut', 'expoIn', 'expoInOut', 'quartOut', 'quartInOut', 'smooth'] } } } } } } },
   { name: 'tpl_expose', description:
@@ -1693,7 +1698,72 @@ const KITS = ['lower_third', 'subscribe', 'title_card', 'chapter', 'end_screen',
   'gold_title', 'chrome_title', 'logo_spin_3d', 'shapes_3d_opener', 'product_turntable', 'parallax_photo',
   'news_flash', 'documentary_opener', 'podcast_intro', 'ai_chat', 'hud_title', 'carousel_gallery', 'map_intro', 'name_card', 'mad_zoom_opener'];
 /** A kit's recipe for a W×H frame. Texts and colours come from the call; layout uses tpl_place so it fits any size. */
-const STYLE_NAMES = ['sport', 'tech', 'luxury', 'editorial', 'playful', 'cinematic', 'minimal', 'retro'];
+/**
+ * The modern pass every kit goes through: the devices that date a template (starbursts, ribbons and shields, scrolling
+ * tickers, rainbow / radial gradients, drop shadows, outline strokes on filled boxes, bouncy pops, pulses and wiggles,
+ * scanlines, light leaks, confetti) become their current equivalents — flat accent blocks, monospace label rows,
+ * tone-on-tone grounds, expo rises and settles, light grain. Ids stay the same, so every later step still applies.
+ */
+function modernise(calls, c, type, W, Hh) {
+  const u = Math.min(W, Hh), out = [], text = type?.text?.font ?? 'Inter', mono = 'JetBrains Mono', drop = new Set(), badges = new Set(); let lightGround = false;
+  const mix = (p, q, t) => { const rgb = (h) => { const v = parseInt(String(h).replace('#', '').slice(0, 6), 16); return [v >> 16, (v >> 8) & 255, v & 255]; }; const a = rgb(p), b = rgb(q); return '#' + a.map((v, k) => Math.round(v + (b[k] - v) * t).toString(16).padStart(2, '0')).join(''); };
+  const lum = (h) => { const v = parseInt(String(h ?? '#000').replace('#', '').slice(0, 6), 16); return (0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255; };
+  // a kit designed on a light ground keeps a light ground (its text is dark): paper, not ink
+  const groundFor = (orig) => (lum(orig?.[0]) > 0.5 ? [c.light && lum(c.light) > 0.5 ? c.light : '#F2F0EB', mix(lum(c.light) > 0.5 ? c.light : '#F2F0EB', '#000000', 0.04)] : [lum(c.dark) < 0.5 ? c.dark : '#0B0B0C', mix(lum(c.dark) < 0.5 ? c.dark : '#0B0B0C', '#FFFFFF', 0.05)]);
+  for (const call of calls) {
+    const a = { ...(call.args ?? {}) }, tool = call.tool;
+    if (drop.has(a.id)) continue;
+    if (tool === 'tpl_background') { const g = groundFor(a.colors); lightGround = lum(g[0]) > 0.5; out.push({ tool, args: { id: a.id, colors: g, kind: 'linear', angle: 90 } }); continue; }
+    if (tool === 'tpl_animated_bg') { out.push({ tool, args: { ...a, colors: [c.dark, mix(c.dark, c.primary, 0.3), mix(c.dark, c.light, 0.1), mix(c.dark, c.primary, 0.18)], speed: Math.min(a.speed ?? 0.2, 0.35) } }); continue; }
+    if (tool === 'tpl_pattern_bg') { out.push({ tool, args: { ...a, colors: [c.dark, mix(c.dark, c.light, 0.5)], opacity: Math.min(a.opacity ?? 20, 8) } }); continue; }
+    if (tool === 'tpl_badge' && !['speech_bubble', 'arrow'].includes(a.kind)) {
+      badges.add(a.id); badges.add(`${a.id} text`);
+      // a flat accent block with its label centred on its caps
+      const h = Math.round(Math.min(a.height, Math.max(u * 0.07, a.height * 0.42))), size = a.size ?? Math.round(h * 0.42);
+      const w = Math.round(Math.max(a.kind === 'circle' || a.kind === 'starburst' ? a.width : 0, (String(a.text ?? '').length * size * 0.62) + h * 0.9, h * 2.2));
+      out.push({ tool: 'tpl_shape', args: { id: a.id, shape: 'rect', x: a.x, y: a.y, width: w, height: h, cornerRadius: Math.round(h * 0.18), fill: a.color ?? c.primary, start: a.start, end: a.end } });
+      if (a.text) out.push({ tool: 'tpl_text', args: { id: `${a.id} text`, text: String(a.text).toUpperCase(), x: a.x, y: a.y, valign: 'caps', size, font: text, weight: 700, color: a.textColor ?? c.dark, tracking: Math.round(size * 0.08), start: a.start, end: a.end } });
+      continue;
+    }
+    if (tool === 'tpl_ticker') {
+      // a quiet row of monospace labels over a hairline, not a scrolling news bar
+      const y = Math.min(a.y ?? Hh - u * 0.06, Hh * 0.95 - u * 0.012); /* inside the bottom safe line */
+      out.push({ tool: 'tpl_shape', args: { id: `${a.id} bar`, shape: 'rect', x: W / 2, y: y - u * 0.03, width: W * 0.9, height: 1, fill: mix(c.dark, c.light, 0.3) } });
+      out.push({ tool: 'tpl_text', args: { id: a.id, text: (a.items ?? []).join('   /   ').toUpperCase(), x: W / 2, y, valign: 'caps', size: Math.round(u * 0.02), font: mono, weight: 500, color: mix(c.dark, c.light, 0.6), tracking: 3 } });
+      out.push({ tool: 'tpl_text_fx', args: { id: a.id, effect: 'scramble', at: 0.6, duration: 0.8 } });
+      continue;
+    }
+    if (tool === 'tpl_style' && a.style === 'shadow') continue;
+    if (tool === 'tpl_shape' && a.fill && a.fill !== 'none' && a.strokeWidth) { delete a.stroke; delete a.strokeWidth; }
+    if (tool === 'tpl_text' && a.strokeWidth) { delete a.stroke; delete a.strokeWidth; } // outlined type is a 2000s sticker look
+    // white / paper type on a ground that went light becomes ink (only the plain light colours: accents on blocks stay)
+    { const isLight = (v) => [String(c.light).toLowerCase(), '#ffffff', '#fafaf7'].includes(String(v).toLowerCase()), ink = lum(c.dark) < 0.5 ? c.dark : '#0B0B0C';
+      if (tool === 'tpl_kinetic' && lightGround && a.colors) a.colors = a.colors.map((v) => (isLight(v) ? ink : v));
+      if (tool === 'tpl_title' && lightGround && isLight(a.color)) a.color = ink; }
+    if (tool === 'tpl_text' && lightGround && a.color && [String(c.light).toLowerCase(), '#ffffff', '#fafaf7'].includes(String(a.color).toLowerCase())) a.color = lum(c.dark) < 0.5 ? c.dark : '#0B0B0C';
+    if (tool === 'tpl_overlay') { if (['scanlines', 'dust', 'light_leaks', 'halation', 'vhs', 'grunge', 'film_burn', 'chrome', 'dreamy'].includes(a.kind)) continue;
+      if (a.kind === 'grain') a.amount = Math.min(a.amount ?? 10, 7); if (a.kind === 'vignette') a.amount = Math.min(a.amount ?? 30, 18); }
+    if (tool === 'tpl_particles' && ['confetti', 'bubbles', 'sparkles', 'snow'].includes(a.kind)) continue;
+    if (tool === 'tpl_loop' && (['pulse', 'wiggle', 'blink', 'sway'].includes(a.motion) || (a.motion === 'spin' && badges.has(a.id)))) continue;
+    if (tool === 'tpl_animate') {
+      if (['pulse', 'wiggle_rotate', 'shake', 'bounce'].includes(a.preset)) continue;
+      if (a.preset === 'pop_in') { a.preset = 'settle_in'; a.from = 1.06; a.duration = Math.max(a.duration ?? 0.5, 0.55); }
+      else if (a.preset === 'zoom_in') { a.from = Math.min(a.from ?? 1.4, 1.12); a.duration = Math.max(a.duration ?? 0.5, 0.6); }
+      else if (a.preset === 'pop_out') a.preset = 'fade_out';
+      else if (a.preset === 'slide_in') { a.distance = Math.min(a.distance ?? 200, u * 0.08); a.duration = Math.max(a.duration ?? 0.5, 0.6); }
+      a.curve = 'expo';
+    }
+    if (tool === 'tpl_stagger') { if (['pulse', 'wiggle_rotate', 'shake', 'bounce'].includes(a.preset)) continue; if (a.preset === 'pop_in') a.preset = 'settle_in'; }
+    if (tool === 'tpl_title' && !['rise', 'split_reveal', 'typewriter', 'cinematic'].includes(a.style)) a.style = ['slam', 'stomp', 'pop', 'flip'].includes(a.style) ? 'rise' : 'split_reveal';
+    if (tool === 'tpl_text_fx' && ['wave', 'rotate_letters', 'scale_letters', 'color_sweep'].includes(a.effect)) a.effect = 'blur_in';
+    if (tool === 'tpl_screen_shake') a.amount = Math.min(a.amount ?? 30, u * 0.008);
+    if (tool === 'tpl_transition' && ['pixelate', 'glitch', 'burn', 'liquid', 'camera_roll'].includes(a.style)) a.style = { pixelate: 'zoom_in', glitch: 'whip_left', burn: 'blur', liquid: 'blur', camera_roll: 'spin_cw' }[a.style];
+    out.push({ tool, args: a });
+  }
+  return out;
+}
+
+const STYLE_NAMES = ['modern', 'sport', 'tech', 'luxury', 'editorial', 'playful', 'cinematic', 'minimal', 'retro'];
 function kitRecipe(kind, o) {
   const W = o.width, Hh = o.height, u = Math.min(W, Hh) / 1080;          // u: 1 at 1080p
   // colours: the style's palette (o.type, resolved by tpl_kit), overridden by any colour passed in
@@ -2077,7 +2147,7 @@ function kitRecipe(kind, o) {
       add('tpl_media_slot', { id: 'Product', x: W * 0.3, y: Hh / 2, width: R(640), height: R(640), fit: 'contain', label: 'Product image', placeholder: c.g20 });
       add('tpl_text', { id: 'Kicker', text: t.subtitle ?? 'NEW', x: W * 0.56, y: R(260), size: R(36), weight: 900, color: c.secondary, align: 'left', tracking: 10 });
       add('tpl_text', { id: 'Name', text: t.title ?? 'Product Name', x: W * 0.56, y: R(350), size: R(100), weight: 900, color: c.dark, align: 'left' });
-      add('tpl_fit_text', { id: 'Name', maxWidth: W * 0.4, minSize: R(40) });
+      add('tpl_fit_text', { id: 'Name', maxWidth: W * 0.95 - W * 0.56 - R(10), minSize: R(40) }); /* to the safe zone's right edge */
       add('tpl_bullets', { id: 'Features', items: o.items?.length ? o.items : ['All-day battery', 'Water resistant', 'Free shipping'], x: W * 0.56, y: R(440), size: R(40), bullet: 'check', bulletColor: c.secondary, color: c.dark, at: 0.8, step: 0.15 });
       add('tpl_badge', { id: 'Price', kind: 'starburst', x: W * 0.46, y: R(220), width: R(230), height: R(230), color: c.primary, text: t.right ?? '$49', textColor: c.dark, rotation: -10 });
       add('tpl_shape', { id: 'Button', shape: 'rect', x: W * 0.56 + R(170), y: Hh - R(230), width: R(340), height: R(96), cornerRadius: R(48), fill: c.dark });
@@ -2326,10 +2396,12 @@ function kitRecipe(kind, o) {
       break;
     }
     case 'transition_pack': {
-      // Transparent template of transitions, one per second, to drop over footage.
-      const styles = ['zoom_blur', 'spin', 'pixelate', 'light_leak', 'blur', 'glitch', 'circle', 'bars'];
-      // the preview moves under the transitions (flat placeholders would hide what each one does)
-      add('tpl_animated_bg', { id: 'Preview', style: 'blobs', colors: [c.dark, c.primary, c.secondary, c.tint], speed: 0.35 });
+      // The current transitions, one per second, each shown on a big numbered card so its motion reads (drop footage under it to use it).
+      const styles = ['zoom_in', 'whip_left', 'spin_cw', 'zoom_out', 'whip_up', 'spin_ccw', 'whip_right', 'blur'];
+      add('tpl_background', { id: 'Backdrop', colors: [c.dark] });
+      styles.forEach((st, i) => { const t0 = i, t1 = i === styles.length - 1 ? D : i + 1; /* card i shows between the middles of transitions i-1 and i */
+        add('tpl_text', { id: `Card ${i + 1}`, text: `0${i + 1}`, x: W / 2, y: Hh / 2 + R(60), size: R(420), weight: 800, color: i % 2 ? c.primary : c.light, tracking: -R(12), start: t0, end: t1 });
+        add('tpl_text', { id: `Card ${i + 1} name`, text: st.replace('_', ' ').toUpperCase(), x: W / 2, y: Hh / 2 + R(220), size: R(30), weight: 500, color: c.g40, tracking: 6, start: t0, end: t1 }); });
       styles.forEach((st, i) => add('tpl_transition', { id: `T ${st}`, style: st, at: i + 0.6, duration: 0.8, colors: [c.secondary, c.primary, c.light] }));
       break;
     }
@@ -2535,7 +2607,7 @@ tools.push({ name: 'tpl_kit', description:
     'colors: primary, secondary, dark, light. The result is an ordinary template (recipe included), so every other function can refine it.',
   inputSchema: { type: 'object', required: ['kind', 'name'], properties: {
     kind: { type: 'string', enum: KITS }, name: STR, duration: NUM, width: { type: 'integer', default: 1920 }, height: { type: 'integer', default: 1080 }, fps: { type: 'number', default: 30 },
-    style: { type: 'string', enum: STYLE_NAMES, description: 'Type and palette: the headline and text faces and the colours (picked per template when omitted; colors override the palette).' }, life: { type: 'boolean', default: true, description: 'false: no hold motion and no camera breath after the build.' }, sound: { type: 'boolean', default: true, description: 'false: no sound effects on its moments.' }, platform: { type: 'string', enum: ['generic', 'youtube', 'reels', 'tiktok', 'shorts'] },
+    style: { type: 'string', enum: STYLE_NAMES, description: 'Type and palette: the headline and text faces and the colours (picked per template when omitted; colors override the palette).' }, life: { type: 'boolean', default: true, description: 'false: no hold motion and no camera breath after the build.' }, classic: { type: 'boolean', description: 'Keep the kit\'s original (older) devices instead of the modern pass.' }, sound: { type: 'boolean', default: true, description: 'false: no sound effects on its moments.' }, platform: { type: 'string', enum: ['generic', 'youtube', 'reels', 'tiktok', 'shorts'] },
     texts: { type: 'object', properties: { title: STR, subtitle: STR, number: STR, left: STR, right: STR } },
     colors: { type: 'object', properties: { primary: COLOR, secondary: COLOR, dark: COLOR, light: COLOR } },
     icon: { type: 'string', enum: Object.keys(ICONS) }, style: { type: 'string', enum: ['bars', 'slide', 'circle'] }, direction: { type: 'string', enum: ['left', 'right', 'up', 'down'] },
@@ -2554,10 +2626,13 @@ H.tpl_kit = async (a) => {
   const width = a.width ?? (vertical ? 1080 : 1920), height = a.height ?? (vertical ? 1920 : 1080), duration = a.duration ?? KIT_LENGTH[a.kind];
   // the style (given, or picked per template name) decides the faces and the palette: no kit is Inter-on-navy by default
   const D = await import('./director.mjs'), type = D.typeFor(a.style, D.rng(`${a.name}|${a.kind}`));
-  const calls = kitRecipe(a.kind, { ...a, width, height, duration, type });
+  // the kit's own build, through the modern pass (classic: true keeps the original devices)
+  const built = kitRecipe(a.kind, { ...a, width, height, duration, type });
+  const pal = { ...(type.palette ?? {}), ...(a.colors ?? {}) };
+  const calls = a.classic ? built : modernise(built, pal, type, width, height);
   calls.unshift({ tool: 'tpl_type_style', args: { style: type.style, display: type.display, text: type.text, upper: type.upper, big: Math.round(Math.min(width, height) * 0.055) } });
   // nothing stands still: after the build, every element keeps a quiet motion of its own to the last frame
-  if (a.life !== false) calls.push({ tool: 'tpl_life', args: { hold: 'auto', at: 0.8, together: true } });
+  if (a.life !== false) calls.push({ tool: 'tpl_life', args: { hold: 'auto', at: 0.3, together: true } });
   // a slow camera breath over the whole piece (unless the kit drives a camera of its own), and sound on its own moments
   if (a.life !== false && !calls.some((c) => ['tpl_cam', 'tpl_camera', 'tpl_3d_setup', 'tpl_carousel'].includes(c.tool))) calls.push({ tool: 'tpl_cam', args: { id: 'Breath', move: D.rng(a.name).pick(['push_in', 'float', 'push_in']), at: 0, duration, intensity: 0.25 } });
   if (a.sound !== false) for (const sx of D.soundsForRecipe(calls, duration, D.rng(`${a.name}|sound`))) calls.push({ tool: 'tpl_sfx', args: sx });
@@ -4105,7 +4180,7 @@ H.tpl_check = async (a = {}) => {
 };
 
 tools.push({ name: 'tpl_type_style', description: 'Set the template\'s type style: from now on any text whose call names no font takes the style\'s headline face (headline-sized text) or text face — in every tool that draws text. style: sport, tech, luxury, editorial, playful, cinematic, minimal, retro (the faces are picked per template, so two templates in one style differ); or give display / text faces yourself.',
-  inputSchema: { type: 'object', properties: { style: { type: 'string', enum: ['sport', 'tech', 'luxury', 'editorial', 'playful', 'cinematic', 'minimal', 'retro'] }, seed: STR,
+  inputSchema: { type: 'object', properties: { style: { type: 'string', enum: STYLE_NAMES }, seed: STR,
     display: { type: 'object', properties: { font: STR, weight: NUM, tracking: NUM } }, text: { type: 'object', properties: { font: STR, weight: NUM, bold: NUM } }, big: { type: 'number', description: 'Size in px from which text counts as a headline.' } } } });
 tools.push({ name: 'tpl_clip', description: 'Clip a layer to a fixed rectangle on screen (a track matte that does NOT move with the layer): the layer is only seen inside the box — animate the layer into / out of it for masked reveals (a line of type rising from behind an edge).',
   inputSchema: { type: 'object', required: ['id', 'x', 'y', 'width', 'height'], properties: { id: ID, x: NUM, y: NUM, width: NUM, height: NUM, ...TIMING } } });
