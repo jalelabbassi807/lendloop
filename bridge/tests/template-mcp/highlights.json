@@ -1,0 +1,19 @@
+[
+  {"tool":"tpl_open_pack","args":{"name":"Ducky Templates"}},
+  {"tool":"tpl_delete_template","args":{"name":"Highlights","missingOk":true}},
+  {"tool":"tpl_new","args":{"name":"Highlights","duration":5,"background":"#14213D"}},
+  {"tool":"tpl_split_screen","args":{"id":"Split","labels":["Gameplay","Facecam"],"divider":"$yellow"}},
+  {"tool":"tpl_highlight","args":{"id":"Ring","x":480,"y":540,"width":300,"height":300,"shape":"circle","color":"$yellow","at":0.6,"duration":0.5}},
+  {"tool":"tpl_callout","args":{"id":"Enemy","x":480,"y":540,"text":"ENEMY HERE!","side":"top_right","distance":220,"at":0.9}},
+  {"tool":"tpl_cursor_click","args":{"id":"Pointer","x":1440,"y":700,"at":1.6,"duration":0.7}},
+  {"tool":"tpl_ticker","args":{"id":"Ticker","items":["NEW VIDEO EVERY FRIDAY","SUBSCRIBE TO DUCKYTHEGAMER","iPHONE 18 PRO TESTED"],"y":1040,"height":64,"bar":"$orange","color":"#FAFAF7"}},
+  {"tool":"tpl_spotlight","args":{"id":"Focus","x":480,"y":540,"radius":260,"at":2.4,"duration":0.4,"start":2.4,"end":3.6}},
+  {"tool":"tpl_flash","args":{"id":"Hit","at":3.6,"duration":0.25}},
+  {"tool":"tpl_screen_shake","args":{"id":"Shake","at":3.6,"duration":0.6,"amount":35}},
+  {"tool":"tpl_glitch","args":{"id":"Glitch","at":4.3,"duration":0.35,"amount":70}},
+  {"tool":"tpl_grade","args":{"id":"Look","look":"punchy","amount":70}},
+  {"tool":"tpl_save","args":{}},
+  {"tool":"tpl_filmstrip","args":{"cells":8}},
+  {"tool":"tpl_preview","args":{"at":1.5,"size":1280}},
+  {"tool":"tpl_recipe","args":{}}
+]

@@ -1,0 +1,212 @@
+[
+ {
+  "tool": "tpl_open_pack",
+  "args": {
+   "name": "Ducky Kits"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit facecam_frame",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "facecam_frame",
+   "name": "Kit facecam_frame"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit kill_feed",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "kill_feed",
+   "name": "Kit kill_feed"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit victory",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "victory",
+   "name": "Kit victory"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit starting_soon",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "starting_soon",
+   "name": "Kit starting_soon"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit brb",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "brb",
+   "name": "Kit brb"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit follower_alert",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "follower_alert",
+   "name": "Kit follower_alert"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit quote",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "quote",
+   "name": "Kit quote"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit notification",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "notification",
+   "name": "Kit notification"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit poll",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "poll",
+   "name": "Kit poll"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit score_bug",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "score_bug",
+   "name": "Kit score_bug"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_save",
+  "args": {}
+ }
+]

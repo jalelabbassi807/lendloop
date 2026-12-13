@@ -1435,11 +1435,14 @@ H.tpl_edit_step = async ({ step, args }) => {
   return ok(`Step ${step} (${before}) now ${JSON.stringify(args)}; template rebuilt.${skipped(failed)}`);
 };
 /** Layer ids a call creates (so later calls that use them go with it). */
-const CREATES = new Set(['tpl_background', 'tpl_shape', 'tpl_text', 'tpl_icon', 'tpl_media_slot', 'tpl_line', 'tpl_group', 'tpl_particles', 'tpl_burst', 'tpl_badge', 'tpl_counter', 'tpl_progress_bar', 'tpl_duplicate']);
+const CREATES = new Set(['tpl_background', 'tpl_shape', 'tpl_text', 'tpl_icon', 'tpl_media_slot', 'tpl_line', 'tpl_group', 'tpl_particles', 'tpl_burst', 'tpl_badge', 'tpl_counter', 'tpl_progress_bar', 'tpl_duplicate',
+  'tpl_flash', 'tpl_glitch', 'tpl_screen_shake', 'tpl_grade', 'tpl_ticker', 'tpl_callout', 'tpl_highlight', 'tpl_spotlight', 'tpl_split_screen', 'tpl_cursor_click']);
 function createdIds(c) {
   const id = c.tool === 'tpl_duplicate' ? c.args.newId : c.args.id;
   if (!id || !CREATES.has(c.tool)) return [];
-  return { tpl_media_slot: [id, `${id} frame`], tpl_badge: [id, `${id} text`], tpl_progress_bar: [id, `${id} track`] }[c.tool] ?? [id];
+  return { tpl_media_slot: [id, `${id} frame`], tpl_badge: [id, `${id} text`], tpl_progress_bar: [id, `${id} track`], tpl_ticker: [id, `${id} bar`],
+    tpl_callout: [id, `${id} dot`, `${id} line`, `${id} pill`], tpl_cursor_click: [id, `${id} ripple`],
+    tpl_split_screen: [`${id} A`, `${id} B`, `${id} A frame`, `${id} B frame`, `${id} divider`] }[c.tool] ?? [id];
 }
 /** Remove a set of layer ids from later calls: drop calls about them, trim them out of lists. */
 function withoutLayers(calls, gone) {
@@ -1476,7 +1479,8 @@ H.tpl_retime = async ({ factor }) => {
 };
 
 // ── starter kits: a whole template in one call ───────────────────────────────
-const KITS = ['lower_third', 'subscribe', 'title_card', 'chapter', 'end_screen', 'stinger', 'social_handle', 'countdown'];
+const KITS = ['lower_third', 'subscribe', 'title_card', 'chapter', 'end_screen', 'stinger', 'social_handle', 'countdown',
+  'facecam_frame', 'kill_feed', 'victory', 'starting_soon', 'brb', 'follower_alert', 'quote', 'notification', 'poll', 'score_bug'];
 /** A kit's recipe for a W×H frame. Texts and colours come from the call; layout uses tpl_place so it fits any size. */
 function kitRecipe(kind, o) {
   const W = o.width, Hh = o.height, u = Math.min(W, Hh) / 1080;          // u: 1 at 1080p
@@ -1625,6 +1629,164 @@ function kitRecipe(kind, o) {
       add('tpl_expose', { id: 'Go', label: 'Final word', kind: 'text' });
       break;
     }
+    case 'facecam_frame': {
+      const fw = R(480), fh = R(270), fx = W - fw / 2 - R(40), fy = Hh - fh / 2 - R(40);
+      add('tpl_shape', { id: 'Frame', shape: 'rect', x: fx, y: fy, width: fw + R(16), height: fh + R(16), cornerRadius: R(20), fill: c.primary });
+      add('tpl_media_slot', { id: 'Facecam', x: fx, y: fy, width: fw, height: fh, fit: 'cover', label: 'Facecam', placeholder: '#0B1328' });
+      add('tpl_shape', { id: 'Name tag', shape: 'rect', x: fx, y: fy + fh / 2 + R(8), width: R(260), height: R(50), cornerRadius: R(25), fill: c.dark, stroke: c.primary, strokeWidth: R(4) });
+      add('tpl_text', { id: 'Name', text: t.title ?? 'YOURNAME', x: fx, y: fy + fh / 2 + R(10), size: R(28), weight: 900, color: c.light, tracking: 2 });
+      add('tpl_fit_box', { box: 'Name tag', text: 'Name', padX: R(28), minWidth: R(160) });
+      add('tpl_animate', { id: 'Frame', preset: 'pop_in', at: 0, duration: 0.45 });
+      add('tpl_animate', { id: 'Facecam frame', preset: 'pop_in', at: 0.05, duration: 0.45 });
+      add('tpl_animate', { id: 'Facecam', preset: 'pop_in', at: 0.05, duration: 0.45 });
+      add('tpl_animate', { id: 'Name tag', preset: 'slide_in', at: 0.4, duration: 0.35, direction: 'down', distance: R(40) });
+      add('tpl_animate', { id: 'Name', preset: 'fade_in', at: 0.5, duration: 0.25 });
+      add('tpl_expose', { id: 'Name', label: 'Name', kind: 'text' });
+      add('tpl_expose', { id: 'Frame', label: 'Frame colour', kind: 'color' });
+      break;
+    }
+    case 'kill_feed': {
+      const y0 = R(150), x = W - R(330);
+      add('tpl_shape', { id: 'Row', shape: 'rect', x, y: y0, width: R(560), height: R(64), cornerRadius: R(12), fill: '#0B1328', stroke: c.secondary, strokeWidth: R(3) });
+      add('tpl_text', { id: 'Player', text: t.title ?? 'DUCKYTHEGAMER', x: x - R(260), y: y0 + R(2), size: R(28), weight: 900, color: c.primary, align: 'left' });
+      add('tpl_icon', { id: 'Weapon', icon: 'star', x: x + R(40), y: y0, size: R(32), color: c.light });
+      add('tpl_text', { id: 'Victim', text: t.subtitle ?? 'PLAYER261', x: x + R(260), y: y0 + R(2), size: R(28), weight: 800, color: c.light, align: 'right' });
+      add('tpl_fit_text', { id: 'Player', maxWidth: R(250), minSize: R(16) });
+      add('tpl_fit_text', { id: 'Victim', maxWidth: R(190), minSize: R(16) });
+      add('tpl_group', { id: 'Feed', children: ['Row', 'Player', 'Weapon', 'Victim'] });
+      add('tpl_animate', { id: 'Feed', preset: 'slide_in', at: 0, duration: 0.35, direction: 'right', distance: R(600) });
+      add('tpl_animate', { id: 'Row', preset: 'pulse', at: 0.4, duration: 0.25, amount: 1.05 });
+      add('tpl_animate', { id: 'Feed', preset: 'slide_out', at: D - 0.45, duration: 0.35, direction: 'right', distance: R(600) });
+      add('tpl_expose', { id: 'Player', label: 'Player', kind: 'text' });
+      add('tpl_expose', { id: 'Victim', label: 'Eliminated', kind: 'text' });
+      add('tpl_expose', { id: 'Row', label: 'Accent', kind: 'color', prop: 'stroke' });
+      break;
+    }
+    case 'victory': {
+      add('tpl_particles', { id: 'Confetti', kind: 'confetti', x: W / 2, y: Hh / 2 - R(60), amount: 70 });
+      add('tpl_badge', { id: 'Banner', kind: 'ribbon', x: W / 2, y: Hh / 2, width: R(1000), height: R(170), color: c.secondary, stroke: c.dark, strokeWidth: R(8), text: t.title ?? 'VICTORY ROYALE', textColor: c.light });
+      add('tpl_icon', { id: 'Trophy', icon: 'trophy', x: W / 2, y: Hh / 2 - R(190), size: R(150), color: c.primary });
+      add('tpl_text', { id: 'Sub', text: t.subtitle ?? '#1 OUT OF 100', x: W / 2, y: Hh / 2 + R(150), size: R(44), weight: 900, color: c.primary, tracking: 6 });
+      add('tpl_flash', { id: 'Flash', at: 0.05, duration: 0.3 });
+      add('tpl_animate', { id: 'Banner', preset: 'grow_x', at: 0.1, duration: 0.45 });
+      add('tpl_text_fx', { id: 'Banner text', effect: 'scale_letters', at: 0.35, duration: 0.5 });
+      add('tpl_animate', { id: 'Trophy', preset: 'pop_in', at: 0.5, duration: 0.45 });
+      add('tpl_loop', { id: 'Trophy', motion: 'float', speed: 0.6, amount: R(8) });
+      add('tpl_text_fx', { id: 'Sub', effect: 'tracking_in', at: 0.8, duration: 0.5 });
+      add('tpl_screen_shake', { id: 'Impact', at: 0.1, duration: 0.45, amount: R(25) });
+      add('tpl_expose', { id: 'Banner text', label: 'Banner', kind: 'text' });
+      add('tpl_expose', { id: 'Sub', label: 'Subtitle', kind: 'text' });
+      break;
+    }
+    case 'starting_soon':
+    case 'brb': {
+      const soon = kind === 'starting_soon';
+      add('tpl_background', { id: 'Backdrop', colors: [c.dark, '#0B1328'], kind: 'radial' });
+      add('tpl_particles', { id: 'Bubbles', kind: 'bubbles', amount: 20, color: c.primary });
+      add('tpl_text', { id: 'Heading', text: t.title ?? (soon ? 'STARTING SOON' : 'BE RIGHT BACK'), x: W / 2, y: Hh / 2 - R(40), size: R(140), weight: 900, color: c.primary, stroke: c.dark, strokeWidth: R(10) });
+      add('tpl_fit_text', { id: 'Heading', maxWidth: W * 0.86, minSize: R(48) });
+      add('tpl_text', { id: 'Sub', text: t.subtitle ?? (soon ? 'GRAB A SNACK — WE GO LIVE IN A MOMENT' : 'DON\'T GO ANYWHERE'), x: W / 2, y: Hh / 2 + R(90), size: R(40), weight: 800, color: c.light, tracking: 4 });
+      add('tpl_fit_text', { id: 'Sub', maxWidth: W * 0.8, minSize: R(20) });
+      add('tpl_progress_bar', { id: 'Loader', x: W / 2, y: Hh / 2 + R(180), width: R(700), height: R(22), track: '#0B1328', fill: c.secondary, from: 0, to: 100, at: 0, duration: D });
+      add('tpl_ticker', { id: 'Ticker', items: [t.left ?? 'FOLLOW FOR MORE', t.right ?? 'NEW VIDEOS EVERY WEEK'], y: Hh - R(45), height: R(70), bar: c.secondary, color: c.light });
+      add('tpl_text_fx', { id: 'Heading', effect: 'words_in', at: 0, duration: 0.6 });
+      add('tpl_loop', { id: 'Heading', motion: 'pulse', speed: 0.5, amount: 0.03 });
+      add('tpl_text_fx', { id: 'Heading', effect: 'wave', at: 2, duration: 1.2, amount: R(18) });
+      add('tpl_animate', { id: 'Sub', preset: 'fade_in', at: 0.5, duration: 0.4 });
+      add('tpl_expose', { id: 'Heading', label: 'Heading', kind: 'text' });
+      add('tpl_expose', { id: 'Sub', label: 'Message', kind: 'text' });
+      add('tpl_expose', { id: 'Heading', label: 'Accent', kind: 'color' });
+      break;
+    }
+    case 'follower_alert': {
+      add('tpl_badge', { id: 'Card', kind: 'pill', x: W / 2, y: R(180), width: R(760), height: R(140), color: c.dark, stroke: c.primary, strokeWidth: R(6) });
+      add('tpl_shape', { id: 'Icon bg', shape: 'ellipse', x: W / 2 - R(290), y: R(180), width: R(104), height: R(104), fill: c.primary });
+      add('tpl_icon', { id: 'Icon', icon: 'heart', x: W / 2 - R(290), y: R(182), size: R(56), color: c.secondary });
+      add('tpl_text', { id: 'Kicker', text: t.subtitle ?? 'NEW FOLLOWER', x: W / 2 - R(210), y: R(148), size: R(30), weight: 800, color: c.primary, align: 'left', tracking: 6 });
+      add('tpl_text', { id: 'Name', text: t.title ?? 'QUACKSBLOX', x: W / 2 - R(210), y: R(200), size: R(54), weight: 900, color: c.light, align: 'left' });
+      add('tpl_fit_text', { id: 'Name', maxWidth: R(560), minSize: R(24) });
+      add('tpl_group', { id: 'Alert', children: ['Card', 'Icon bg', 'Icon', 'Kicker', 'Name'] });
+      add('tpl_animate', { id: 'Alert', preset: 'slide_in', at: 0, duration: 0.5, direction: 'up', distance: R(300) });
+      add('tpl_animate', { id: 'Icon', preset: 'pulse', at: 0.6, duration: 0.4, amount: 1.25 });
+      add('tpl_text_fx', { id: 'Name', effect: 'scramble', at: 0.4, duration: 0.6 });
+      add('tpl_particles', { id: 'Hearts', kind: 'sparkles', amount: 40, start: 0.5, end: 2 });
+      add('tpl_animate', { id: 'Alert', preset: 'slide_out', at: D - 0.5, duration: 0.45, direction: 'up', distance: R(300) });
+      add('tpl_sfx', { sound: 'sfx-click', at: 0.4 });
+      add('tpl_expose', { id: 'Name', label: 'Name', kind: 'text' });
+      add('tpl_expose', { id: 'Kicker', label: 'Kicker', kind: 'text' });
+      break;
+    }
+    case 'quote': {
+      add('tpl_background', { id: 'Backdrop', colors: [c.dark, '#0B1328'], kind: 'linear', angle: 90 });
+      add('tpl_text', { id: 'Mark', text: '“', x: W / 2 - R(620), y: Hh / 2 - R(170), size: R(300), weight: 900, color: c.secondary });
+      add('tpl_text', { id: 'Quote', text: t.title ?? 'THIS PHONE RUNS FORTNITE AT 120 FPS.', x: W / 2, y: Hh / 2 - R(20), size: R(76), weight: 900, color: c.light });
+      add('tpl_fit_text', { id: 'Quote', maxWidth: W * 0.8, minSize: R(32) });
+      add('tpl_line', { id: 'Rule', x1: W / 2 - R(80), y1: Hh / 2 + R(90), x2: W / 2 + R(80), y2: Hh / 2 + R(90), color: c.primary, width: R(6), drawAt: 1.2, drawDuration: 0.4 });
+      add('tpl_text', { id: 'Author', text: t.subtitle ?? 'DUCKYTHEGAMER', x: W / 2, y: Hh / 2 + R(150), size: R(36), weight: 800, color: c.primary, tracking: 8 });
+      add('tpl_animate', { id: 'Mark', preset: 'pop_in', at: 0, duration: 0.4 });
+      add('tpl_text_fx', { id: 'Quote', effect: 'words_in', at: 0.2, duration: 1 });
+      add('tpl_text_fx', { id: 'Author', effect: 'tracking_in', at: 1.4, duration: 0.5 });
+      add('tpl_stagger', { ids: ['Author', 'Rule', 'Quote', 'Mark'], preset: 'fade_out', at: outAt, step: 0.05, duration: 0.3 });
+      add('tpl_expose', { id: 'Quote', label: 'Quote', kind: 'text' });
+      add('tpl_expose', { id: 'Author', label: 'Author', kind: 'text' });
+      break;
+    }
+    case 'notification': {
+      const nx = W - R(380), ny = R(130);
+      add('tpl_shape', { id: 'Toast', shape: 'rect', x: nx, y: ny, width: R(660), height: R(150), cornerRadius: R(28), fill: c.light });
+      add('tpl_style', { id: 'Toast', style: 'shadow', color: '#000000', size: R(30), opacity: 0.35, distance: R(10), angle: 90 });
+      add('tpl_shape', { id: 'App icon', shape: 'rect', x: nx - R(250), y: ny, width: R(96), height: R(96), cornerRadius: R(22), fill: c.secondary });
+      add('tpl_icon', { id: 'Glyph', icon: o.icon ?? 'bell', x: nx - R(250), y: ny, size: R(52), color: c.light });
+      add('tpl_text', { id: 'App', text: t.subtitle ?? 'YOUTUBE', x: nx - R(180), y: ny - R(36), size: R(24), weight: 800, color: '#6B7280', align: 'left', tracking: 3 });
+      add('tpl_text', { id: 'Message', text: t.title ?? 'DUCKYTHEGAMER uploaded a new video', x: nx - R(180), y: ny + R(14), size: R(32), weight: 800, color: c.dark, align: 'left' });
+      add('tpl_fit_text', { id: 'Message', maxWidth: R(470), minSize: R(18) });
+      add('tpl_group', { id: 'Notification', children: ['Toast', 'App icon', 'Glyph', 'App', 'Message'] });
+      add('tpl_animate', { id: 'Notification', preset: 'slide_in', at: 0, duration: 0.45, direction: 'up', distance: R(260) });
+      add('tpl_animate', { id: 'Glyph', preset: 'wiggle_rotate', at: 0.5, duration: 0.6, amount: 16 });
+      add('tpl_animate', { id: 'Notification', preset: 'slide_out', at: D - 0.5, duration: 0.4, direction: 'up', distance: R(260) });
+      add('tpl_expose', { id: 'Message', label: 'Message', kind: 'text' });
+      add('tpl_expose', { id: 'App', label: 'App name', kind: 'text' });
+      add('tpl_expose', { id: 'App icon', label: 'Icon colour', kind: 'color' });
+      break;
+    }
+    case 'poll': {
+      add('tpl_background', { id: 'Backdrop', colors: [c.dark, '#0B1328'], kind: 'radial' });
+      add('tpl_text', { id: 'Question', text: t.title ?? 'WHICH PHONE WINS?', x: W / 2, y: R(200), size: R(90), weight: 900, color: c.primary });
+      add('tpl_fit_text', { id: 'Question', maxWidth: W * 0.86, minSize: R(36) });
+      const opts = [t.left ?? 'iPHONE 18 PRO', t.right ?? 'GALAXY S27'];
+      const pct = [o.from ?? 64, 100 - (o.from ?? 64)];
+      for (const [i, label] of opts.entries()) {
+        const y = R(470) + i * R(220);
+        add('tpl_text', { id: `Option ${i + 1}`, text: label, x: W / 2 - R(520), y: y - R(60), size: R(44), weight: 900, color: c.light, align: 'left' });
+        add('tpl_progress_bar', { id: `Bar ${i + 1}`, x: W / 2, y: y + R(10), width: R(1040), height: R(56), track: '#0B1328', fill: i ? c.secondary : c.primary, from: 0, to: pct[i], at: 0.6 + i * 0.15, duration: 1.4 });
+        add('tpl_counter', { id: `Pct ${i + 1}`, from: 0, to: pct[i], x: W / 2 + R(600), y: y + R(10), size: R(56), color: c.light, at: 0.6 + i * 0.15, duration: 1.4 });
+        add('tpl_animate', { id: `Option ${i + 1}`, preset: 'slide_in', at: 0.3 + i * 0.12, duration: 0.4, direction: 'left', distance: R(80) });
+        add('tpl_expose', { id: `Option ${i + 1}`, label: `Option ${i + 1}`, kind: 'text' });
+      }
+      add('tpl_text_fx', { id: 'Question', effect: 'words_in', at: 0, duration: 0.5 });
+      add('tpl_expose', { id: 'Question', label: 'Question', kind: 'text' });
+      break;
+    }
+    case 'score_bug': {
+      const y = R(70);
+      add('tpl_shape', { id: 'Bug', shape: 'rect', x: W / 2, y, width: R(620), height: R(84), cornerRadius: R(16), fill: c.dark, stroke: c.primary, strokeWidth: R(4) });
+      add('tpl_shape', { id: 'Home tab', shape: 'rect', x: W / 2 - R(195), y, width: R(210), height: R(64), cornerRadius: R(10), fill: c.primary });
+      add('tpl_shape', { id: 'Away tab', shape: 'rect', x: W / 2 + R(195), y, width: R(210), height: R(64), cornerRadius: R(10), fill: c.secondary });
+      add('tpl_text', { id: 'Home', text: t.left ?? 'DUCKY', x: W / 2 - R(195), y: y + R(2), size: R(34), weight: 900, color: c.dark });
+      add('tpl_text', { id: 'Away', text: t.right ?? 'RIVAL', x: W / 2 + R(195), y: y + R(2), size: R(34), weight: 900, color: c.dark });
+      add('tpl_fit_text', { id: 'Home', maxWidth: R(190), minSize: R(16) });
+      add('tpl_fit_text', { id: 'Away', maxWidth: R(190), minSize: R(16) });
+      add('tpl_text', { id: 'Score', text: t.title ?? '3 - 1', x: W / 2, y: y + R(2), size: R(42), weight: 900, color: c.light });
+      add('tpl_group', { id: 'Scoreboard', children: ['Bug', 'Home tab', 'Away tab', 'Home', 'Away', 'Score'] });
+      add('tpl_animate', { id: 'Scoreboard', preset: 'slide_in', at: 0, duration: 0.5, direction: 'up', distance: R(160) });
+      add('tpl_animate', { id: 'Score', preset: 'pulse', at: 0.7, duration: 0.3, amount: 1.2 });
+      add('tpl_expose', { id: 'Home', label: 'Home', kind: 'text' });
+      add('tpl_expose', { id: 'Away', label: 'Away', kind: 'text' });
+      add('tpl_expose', { id: 'Score', label: 'Score', kind: 'text' });
+      add('tpl_expose', { id: 'Home tab', label: 'Home colour', kind: 'color' });
+      add('tpl_expose', { id: 'Away tab', label: 'Away colour', kind: 'color' });
+      break;
+    }
     default: throw new Error(`Unknown kit "${kind}". Kits: ${KITS.join(', ')}`);
   }
   return calls;
@@ -1639,7 +1801,8 @@ tools.push({ name: 'tpl_kit', description:
     icon: { type: 'string', enum: Object.keys(ICONS) }, style: { type: 'string', enum: ['bars', 'slide', 'circle'] }, direction: { type: 'string', enum: ['left', 'right', 'up', 'down'] },
     from: { type: 'integer', minimum: 1, maximum: 10, description: 'countdown: start number.' }, background: COLOR } } });
 NOT_RECORDED.add('tpl_kit');
-const KIT_LENGTH = { lower_third: 5, subscribe: 4, title_card: 4, chapter: 3.5, end_screen: 10, stinger: 1.2, social_handle: 4, countdown: 4 };
+const KIT_LENGTH = { lower_third: 5, subscribe: 4, title_card: 4, chapter: 3.5, end_screen: 10, stinger: 1.2, social_handle: 4, countdown: 4,
+  facecam_frame: 10, kill_feed: 3, victory: 4, starting_soon: 10, brb: 10, follower_alert: 4, quote: 6, notification: 4, poll: 6, score_bug: 10 };
 H.tpl_kit = async (a) => {
   const width = a.width ?? 1920, height = a.height ?? 1080, duration = a.duration ?? KIT_LENGTH[a.kind];
   const calls = kitRecipe(a.kind, { ...a, width, height, duration });
@@ -1648,6 +1811,173 @@ H.tpl_kit = async (a) => {
   writeRecipe(await keyOf(a.name), recipe);
   await call('save_project').catch(() => {});
   return ok(`Kit "${a.kind}" built as "${a.name}" (${width}×${height}, ${duration}s, ${calls.length} steps).${skipped(failed)}`);
+};
+
+// ── annotations and screen effects ───────────────────────────────────────────
+ICONS.cursor = '<path d="M22 6V84L40 67L53 94L66 88L53 61H78Z" stroke="#14213D" stroke-width="4" stroke-linejoin="round"/>';
+const LOOKS = ['warm', 'cool', 'punchy', 'vintage', 'noir', 'dreamy', 'teal_orange', 'vhs', 'old_film', 'duotone'];
+tools.push(
+  { name: 'tpl_flash', description: 'A full-frame flash at a time (a hit, a cut, a reveal).',
+    inputSchema: { type: 'object', required: ['id', 'at'], properties: { id: ID, at: NUM, duration: { type: 'number', default: 0.25 }, color: COLOR, peak: { type: 'number', default: 90 } } } },
+  { name: 'tpl_glitch', description: 'A digital glitch over everything below, between at and at+duration.',
+    inputSchema: { type: 'object', required: ['id', 'at'], properties: { id: ID, at: NUM, duration: { type: 'number', default: 0.4 }, amount: { type: 'number', default: 60 } } } },
+  { name: 'tpl_screen_shake', description: 'Shake everything below (an impact), easing back to still over the duration.',
+    inputSchema: { type: 'object', required: ['id', 'at'], properties: { id: ID, at: NUM, duration: { type: 'number', default: 0.5 }, amount: { type: 'number', default: 30, description: 'px' } } } },
+  { name: 'tpl_grade', description: `A colour look over everything below: ${LOOKS.join(', ')}. amount 0–100.`,
+    inputSchema: { type: 'object', required: ['id', 'look'], properties: { id: ID, look: { type: 'string', enum: LOOKS }, amount: { type: 'number', default: 70 }, shadows: COLOR, highlights: COLOR, ...TIMING } } },
+  { name: 'tpl_ticker', description: 'A news-style ticker: a bar across the frame at y with text scrolling forever (items joined by a separator).',
+    inputSchema: { type: 'object', required: ['id', 'items', 'y'], properties: { id: ID, items: { type: 'array', items: STR, minItems: 1 }, y: NUM, height: { type: 'number', default: 70 }, speed: { type: 'number', default: 160, description: 'px per second' }, bar: COLOR, color: COLOR, size: NUM, separator: { type: 'string', default: '  •  ' }, ...TIMING } } },
+  { name: 'tpl_callout', description: 'Point at something: a dot at the target x/y, a line that draws out to a label pill with text. side = where the label sits.',
+    inputSchema: { type: 'object', required: ['id', 'x', 'y', 'text'], properties: { id: ID, x: NUM, y: NUM, text: STR, side: { type: 'string', enum: ['left', 'right', 'top', 'bottom', 'top_left', 'top_right', 'bottom_left', 'bottom_right'], default: 'top_right' }, distance: { type: 'number', default: 180 }, color: COLOR, textColor: COLOR, size: { type: 'number', default: 36 }, at: { type: 'number', default: 0 } } } },
+  { name: 'tpl_highlight', description: 'Draw a circle or box around a spot (it draws itself on).',
+    inputSchema: { type: 'object', required: ['id', 'x', 'y', 'width', 'height'], properties: { id: ID, x: NUM, y: NUM, width: NUM, height: NUM, shape: { type: 'string', enum: ['circle', 'box'], default: 'circle' }, color: COLOR, strokeWidth: { type: 'number', default: 8 }, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 0.5 } } } },
+  { name: 'tpl_spotlight', description: 'Darken everything except a round area around x/y (draw the eye to it).',
+    inputSchema: { type: 'object', required: ['id', 'x', 'y', 'radius'], properties: { id: ID, x: NUM, y: NUM, radius: NUM, darkness: { type: 'number', default: 70 }, feather: { type: 'number', default: 60 }, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 0.4 }, ...TIMING } } },
+  { name: 'tpl_split_screen', description: 'Two media slots side by side (or stacked), with a divider and optional labels — each slot an editable field.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: ID, direction: { type: 'string', enum: ['horizontal', 'vertical'], default: 'horizontal' }, gap: { type: 'number', default: 12 }, divider: COLOR, labels: { type: 'array', items: STR, maxItems: 2 }, fit: { type: 'string', enum: ['cover', 'contain'], default: 'cover' }, placeholder: COLOR } } },
+  { name: 'tpl_cursor_click', description: 'A mouse cursor that glides from (fromX,fromY) to (x,y) and clicks, with a ripple.',
+    inputSchema: { type: 'object', required: ['id', 'x', 'y'], properties: { id: ID, x: NUM, y: NUM, fromX: NUM, fromY: NUM, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 0.8 }, color: COLOR, size: { type: 'number', default: 70 } } } },
+);
+
+/** A full-frame adjustment layer (effects on it apply to everything below). */
+async function adjustment(id, start, end) {
+  await ensureUnique(id);
+  const comp = await activeComp();
+  await call('create_layer', { kind: 'adjustment', name: id, x: comp.width / 2, y: comp.height / 2, width: comp.width, height: comp.height });
+  const l = await layer(id);
+  await setTiming(l.id, start, end);
+  return l;
+}
+async function addFx(nodeId, type, params) {
+  const r = await call('add_effect', { nodeId, type, ...(params ? { params } : {}) });
+  return r.match(/effectId '([^']+)'/)?.[1] ?? r.match(/effectId[":\s]+([\w:-]+)/)?.[1];
+}
+/** Trim-path draw-on for a shape layer, 0 → 100 between at and at+duration. */
+async function drawOn(l, at, duration) {
+  const r = await call('set_trim_path', { nodeId: l.id, start: 0, end: 0 });
+  const opId = r.match(/opId[":\s]+([\w-]+)/)?.[1] ?? r.match(/\b(op_[\w-]+)\b/)?.[1];
+  if (!opId) throw new Error(`Could not read the trim id from: ${r.slice(0, 160)}`);
+  await call('set_keyframes', { keyframes: [
+    { nodeId: l.id, prop: `pathop.${opId}.end`, t: at, value: 0, easing: 'easeInOut' },
+    { nodeId: l.id, prop: `pathop.${opId}.end`, t: at + duration, value: 100, easing: 'easeInOut' }] });
+}
+
+H.tpl_flash = async ({ id, at, duration = 0.25, color = '#FFFFFF', peak = 90 }) => {
+  const comp = await activeComp();
+  await H.tpl_shape({ id, shape: 'rect', x: comp.width / 2, y: comp.height / 2, width: comp.width, height: comp.height, fill: color, start: at, end: at + duration });
+  await H.tpl_keys({ id, prop: 'opacity', keys: [{ t: at, value: peak, easing: 'easeOut' }, { t: at + duration, value: 0 }] });
+  return ok(`Flash "${id}" at ${at}s (${duration}s).`);
+};
+H.tpl_glitch = async ({ id, at, duration = 0.4, amount = 60 }) => {
+  const l = await adjustment(id, at, at + duration);
+  await addFx(l.id, 'digital-glitch', { amount, rgbSplit: Math.round(amount / 3), scanlines: 30, corruption: Math.round(amount / 2), speed: 18, followCompTime: true });
+  await addFx(l.id, 'chromatic-aberration', { amount: Math.round(amount / 6) });
+  return ok(`Glitch "${id}" ${at}s → ${at + duration}s.`);
+};
+H.tpl_screen_shake = async ({ id, at, duration = 0.5, amount = 30 }) => {
+  const l = await adjustment(id, at, at + duration);
+  const fx = await addFx(l.id, 'camera-shake', { amount, rotation: 2, zoom: 4, frequency: 14, motionBlur: 40, edges: 'Scale to Fill', followCompTime: true });
+  if (fx) await call('set_keyframes', { keyframes: [
+    { nodeId: l.id, prop: `effect.${fx}.amount`, t: at, value: amount, easing: 'easeOut' },
+    { nodeId: l.id, prop: `effect.${fx}.amount`, t: at + duration, value: 0, easing: 'linear' }] });
+  return ok(`Screen shake "${id}" at ${at}s, ${amount}px easing out over ${duration}s.`);
+};
+H.tpl_grade = async ({ id, look, amount = 70, shadows, highlights, start, end }) => {
+  const l = await adjustment(id, start, end);
+  const k = amount / 100;
+  const looks = {
+    warm: [['lumetri', { temperature: 35 * k, saturation: 100 + 15 * k, contrast: 10 * k }]],
+    cool: [['lumetri', { temperature: -35 * k, tint: -5 * k, contrast: 8 * k }]],
+    punchy: [['lumetri', { contrast: 30 * k, vibrance: 40 * k, saturation: 100 + 20 * k, blacks: -10 * k }], ['vignette', { amount: 25 * k, size: 110, feather: 80 }]],
+    vintage: [['lumetri', { fadedFilm: 40 * k, saturation: 100 - 25 * k, temperature: 20 * k }], ['vignette', { amount: 35 * k, size: 100, feather: 90 }]],
+    noir: [['lumetri', { saturation: 100 - 100 * k, contrast: 35 * k }], ['vignette', { amount: 45 * k, size: 95, feather: 80 }]],
+    dreamy: [['soft-glow', {}], ['lumetri', { highlights: 20 * k, saturation: 100 + 10 * k }]],
+    teal_orange: [['split-toning', { highlightHue: 30, highlightSaturation: 45 * k, shadowHue: 190, shadowSaturation: 45 * k }], ['lumetri', { contrast: 15 * k }]],
+    vhs: [['vhs', { amount: 70 * k, followCompTime: true }]],
+    old_film: [['old-film', { sepia: 70 * k, grain: 40 * k, scratches: 30 * k, dust: 30 * k, flicker: 20 * k, followCompTime: true }]],
+    duotone: [['duotone', { shadows: shadows ?? '#14213D', highlights: highlights ?? '#FFCF2E', blend: 100 * k }]],
+  }[look];
+  for (const [type, params] of looks) await addFx(l.id, type, Object.fromEntries(Object.entries(params).map(([p, v]) => [p, typeof v === 'number' ? Math.round(v * 10) / 10 : v])));
+  return ok(`Grade "${id}": ${look} at ${amount}%.`);
+};
+
+H.tpl_ticker = async (a) => {
+  const comp = await activeComp();
+  const h = a.height ?? 70, size = a.size ?? Math.round(h * 0.5);
+  await H.tpl_shape({ id: `${a.id} bar`, shape: 'rect', x: comp.width / 2, y: a.y, width: comp.width, height: h, fill: a.bar ?? '#14213D', start: a.start, end: a.end });
+  const unit = a.items.join(a.separator ?? '  •  ') + (a.separator ?? '  •  ');
+  // Enough copies to cover twice the frame, so the scroll can wrap seamlessly by one copy's width.
+  await H.tpl_text({ id: a.id, text: unit, x: 0, y: a.y, size, weight: 800, color: a.color ?? '#FAFAF7', align: 'left', start: a.start, end: a.end });
+  const uw = (await boxes([a.id]))[a.id].w;
+  const copies = Math.max(2, Math.ceil((comp.width * 2) / uw) + 1);
+  await call('update_layer', { nodeId: (await layer(a.id)).id, text: unit.repeat(copies) });
+  await call('set_expression', { nodeId: (await layer(a.id)).id, prop: 'x', expression: `value - ((time * ${a.speed ?? 160}) % ${Math.round(uw * 100) / 100})` });
+  return ok(`Ticker "${a.id}" at y ${a.y}: ${a.items.length} item(s), ${a.speed ?? 160} px/s, looping (bar "${a.id} bar").`);
+};
+
+H.tpl_callout = async (a) => {
+  const d = a.distance ?? 180, side = a.side ?? 'top_right', at = a.at ?? 0;
+  const dx = side.includes('left') ? -1 : side.includes('right') ? 1 : 0;
+  const dy = side.includes('top') ? -1 : side.includes('bottom') ? 1 : 0;
+  const n = Math.hypot(dx, dy) || 1;
+  const lx = a.x + (dx / n) * d, ly = a.y + (dy / n) * d;
+  const color = a.color ?? '#FFCF2E';
+  await H.tpl_shape({ id: `${a.id} dot`, shape: 'ellipse', x: a.x, y: a.y, width: 22, height: 22, fill: color, stroke: '#14213D', strokeWidth: 4 });
+  await H.tpl_line({ id: `${a.id} line`, x1: a.x, y1: a.y, x2: lx, y2: ly, color, width: 5, drawAt: at + 0.15, drawDuration: 0.3 });
+  const size = a.size ?? 36;
+  const tx = dx < 0 ? lx - 24 : dx > 0 ? lx + 24 : lx, align = dx < 0 ? 'right' : dx > 0 ? 'left' : 'center';
+  const ty = dy < 0 && dx === 0 ? ly - size : dy > 0 && dx === 0 ? ly + size : ly;
+  await H.tpl_shape({ id: `${a.id} pill`, shape: 'rect', x: tx, y: ty, width: 200, height: size * 1.9, cornerRadius: size * 0.95, fill: color });
+  await H.tpl_text({ id: a.id, text: a.text, x: tx, y: ty + 2, size, weight: 900, color: a.textColor ?? '#14213D', align });
+  await H.tpl_fit_box({ box: `${a.id} pill`, text: a.id, padX: size * 0.7, keep: true });
+  await H.tpl_animate({ id: `${a.id} dot`, preset: 'pop_in', at, duration: 0.3 });
+  await H.tpl_animate({ id: `${a.id} pill`, preset: 'pop_in', at: at + 0.4, duration: 0.35 });
+  await H.tpl_animate({ id: a.id, preset: 'fade_in', at: at + 0.5, duration: 0.2 });
+  await H.tpl_loop({ id: `${a.id} dot`, motion: 'pulse', speed: 1.2, amount: 0.25 });
+  return ok(`Callout "${a.id}" → ${Math.round(a.x)},${Math.round(a.y)} (${side}): layers "${a.id} dot", "${a.id} line", "${a.id} pill", "${a.id}".`);
+};
+
+H.tpl_highlight = async (a) => {
+  await H.tpl_shape({ id: a.id, shape: a.shape === 'box' ? 'rect' : 'ellipse', x: a.x, y: a.y, width: a.width, height: a.height, fill: 'none', stroke: a.color ?? '#FFCF2E', strokeWidth: a.strokeWidth ?? 8, cornerRadius: a.shape === 'box' ? 12 : undefined });
+  await drawOn(await layer(a.id), a.at ?? 0, a.duration ?? 0.5);
+  return ok(`Highlight "${a.id}" (${a.shape ?? 'circle'}) around ${a.x},${a.y}, draws on at ${a.at ?? 0}s.`);
+};
+
+H.tpl_spotlight = async (a) => {
+  const comp = await activeComp();
+  await H.tpl_shape({ id: a.id, shape: 'rect', x: comp.width / 2, y: comp.height / 2, width: comp.width, height: comp.height, fill: '#000000', start: a.start, end: a.end });
+  const l = await layer(a.id);
+  await call('create_mask', { nodeId: l.id, shape: 'ellipse', width: a.radius * 2, height: a.radius * 2, x: a.x - comp.width / 2, y: a.y - comp.height / 2, feather: a.feather ?? 60, inverted: true });
+  await H.tpl_keys({ id: a.id, prop: 'opacity', keys: [{ t: a.at ?? 0, value: 0, easing: 'easeOut' }, { t: (a.at ?? 0) + (a.duration ?? 0.4), value: a.darkness ?? 70 }] });
+  return ok(`Spotlight "${a.id}" on ${a.x},${a.y} (r ${a.radius}), ${a.darkness ?? 70}% dark.`);
+};
+
+H.tpl_split_screen = async (a) => {
+  const comp = await activeComp();
+  const W = comp.width, Hh = comp.height, g = a.gap ?? 12, horiz = (a.direction ?? 'horizontal') === 'horizontal';
+  const w = horiz ? (W - g) / 2 : W, h = horiz ? Hh : (Hh - g) / 2;
+  const centres = horiz ? [[w / 2, Hh / 2], [W - w / 2, Hh / 2]] : [[W / 2, h / 2], [W / 2, Hh - h / 2]];
+  const names = [`${a.id} A`, `${a.id} B`];
+  for (const [i, [x, y]] of centres.entries()) {
+    await H.tpl_media_slot({ id: names[i], x, y, width: Math.round(w), height: Math.round(h), fit: a.fit ?? 'cover', label: a.labels?.[i] ?? `Clip ${i + 1}`, placeholder: a.placeholder ?? (i ? '#1E3160' : '#24396B') });
+  }
+  await H.tpl_shape({ id: `${a.id} divider`, shape: 'rect', x: W / 2, y: Hh / 2, width: horiz ? g : W, height: horiz ? Hh : g, fill: a.divider ?? '#FFCF2E' });
+  return ok(`Split screen "${a.id}": slots "${names[0]}" and "${names[1]}" (${Math.round(w)}×${Math.round(h)}), divider "${a.id} divider".`);
+};
+
+H.tpl_cursor_click = async (a) => {
+  const at = a.at ?? 0, d = a.duration ?? 0.8, size = a.size ?? 70;
+  const fx = a.fromX ?? a.x + 260, fy = a.fromY ?? a.y + 200;
+  // The cursor's tip is its top-left: offset the icon so the tip lands on x/y.
+  const ox = size * 0.28, oy = size * 0.45;
+  await H.tpl_shape({ id: `${a.id} ripple`, shape: 'ellipse', x: a.x, y: a.y, width: 70, height: 70, fill: 'none', stroke: a.color ?? '#FAFAF7', strokeWidth: 6, start: at + d, end: at + d + 0.5 });
+  await H.tpl_icon({ id: a.id, icon: 'cursor', x: fx + ox, y: fy + oy, size, color: a.color ?? '#FAFAF7' });
+  await H.tpl_keys({ id: a.id, prop: 'x', keys: [{ t: at, value: fx + ox, easing: 'easeInOut' }, { t: at + d, value: a.x + ox }] });
+  await H.tpl_keys({ id: a.id, prop: 'y', keys: [{ t: at, value: fy + oy, easing: 'easeInOut' }, { t: at + d, value: a.y + oy }] });
+  await H.tpl_keys({ id: a.id, prop: 'scale', keys: [{ t: at + d, value: 1, easing: 'easeOut' }, { t: at + d + 0.08, value: 0.82, easing: 'easeOut' }, { t: at + d + 0.2, value: 1 }] });
+  await H.tpl_keys({ id: `${a.id} ripple`, prop: 'scale', keys: [{ t: at + d, value: 0.2, easing: 'easeOut' }, { t: at + d + 0.45, value: 2.2 }] });
+  await H.tpl_keys({ id: `${a.id} ripple`, prop: 'opacity', keys: [{ t: at + d, value: 100, easing: 'easeIn' }, { t: at + d + 0.45, value: 0 }] });
+  return ok(`Cursor "${a.id}" glides to ${a.x},${a.y} by ${at + d}s and clicks (ripple "${a.id} ripple").`);
 };
 
 /** Record a successful building call into the active template's recipe. */

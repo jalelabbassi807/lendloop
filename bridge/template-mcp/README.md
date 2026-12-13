@@ -16,7 +16,8 @@ Registered in `.mcp.json` as `premation-templates`. Premation must be running
 
 `tpl_kit(kind, name, texts?, colors?, width?, height?, duration?)` builds a complete animated
 template with editable fields in one call: **lower_third, subscribe, title_card, chapter,
-end_screen, stinger, social_handle, countdown**. texts: title, subtitle (number / left / right where
+end_screen, stinger, social_handle, countdown**, and for gaming / streams **facecam_frame, kill_feed,
+victory, starting_soon, brb, follower_alert, quote, notification, poll, score_bug**. texts: title, subtitle (number / left / right where
 they apply); colors: primary, secondary, dark, light. A kit is an ordinary template with a recipe,
 so every function below refines it (`tpl_edit_step`, `tpl_retheme`, `tpl_copy_template` to 9:16…).
 
@@ -138,6 +139,19 @@ These rebuild the template from its recipe, so nothing is lost or half-applied.
 | `tpl_retheme(colors)` | Swap colours everywhere, icons and badges included |
 | `tpl_retime(factor)` | Faster (0.5) or slower (2) — all times and the length |
 
+### Annotations and screen effects
+
+| Function | What it does |
+|---|---|
+| `tpl_callout(id, x, y, text, side?, distance?)` | Dot on a target, a line drawing out to a label pill |
+| `tpl_highlight(id, x, y, width, height, shape?)` | A circle / box that draws itself around a spot |
+| `tpl_spotlight(id, x, y, radius, darkness?)` | Darken everything but a round area |
+| `tpl_split_screen(id, direction?, labels?)` | Two media slots with a divider |
+| `tpl_cursor_click(id, x, y, fromX?, fromY?)` | A cursor glides in and clicks, with a ripple |
+| `tpl_ticker(id, items, y, speed?)` | Looping scrolling text bar |
+| `tpl_flash` / `tpl_glitch` / `tpl_screen_shake(id, at, duration, …)` | Hits and impacts over everything below |
+| `tpl_grade(id, look, amount?)` | warm, cool, punchy, vintage, noir, dreamy, teal_orange, vhs, old_film, duotone |
+
 ### Using a template
 
 | Function | What it does |
@@ -153,7 +167,7 @@ design: `tpl_animate {"id":"Name bar","preset":"slide_in","at":0.1,"direction":"
 
 `bridge/tests/template-mcp/lower-third.json` builds a complete lower third
 (bars, name, subtitle, icon, in/out animation, six editable fields) from 30
-function calls; `subscribe.json`, `gameplay-frame.json`, `level-up.json`, `stats-card.json`, `recipes.json`, `recipe-edits.json` and `kits.json` exercise the other functions (palette, styles,
+function calls; `subscribe.json`, `gameplay-frame.json`, `level-up.json`, `stats-card.json`, `recipes.json`, `recipe-edits.json`, `highlights.json`, `kits.json` and `kits-gaming.json` exercise the other functions (palette, styles,
 layout, group, stagger, loops, reveal, line, repeater, fill and a two-row batch).
 Run one without Claude:
 
