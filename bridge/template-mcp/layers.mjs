@@ -125,7 +125,7 @@ export const TRACE_PRESETS = {
  * Read a file as layers. Writes layers.json, one SVG + PNG per layer and sheet.png into outDir.
  * @returns the layers document (also in layers.json).
  */
-export async function readLayers(file, { outDir, ffmpeg, trace = 'logo', minArea = 0.004, method = 'auto', semantic = true, maxLayers = 0, fold = false } = {}) {
+export async function readLayers(file, { outDir, ffmpeg, trace = 'logo', minArea = 0.004, method = 'auto', semantic = true, maxLayers = 0, fold = false, mode = 'layers' } = {}) {
   const ext = path.extname(file).toLowerCase();
   fs.mkdirSync(outDir, { recursive: true });
   for (const f of fs.readdirSync(outDir)) if (/^layer-|^sheet\.png$|^layers\.json$|^traced\.svg$/.test(f)) fs.rmSync(path.join(outDir, f));
@@ -135,7 +135,7 @@ export async function readLayers(file, { outDir, ffmpeg, trace = 'logo', minArea
   else if (ext !== '.svg' && method !== 'trace' && fs.existsSync(path.join(sam.samModelDir(), 'vision_encoder_quantized.onnx'))) {
     // Detect first (Florence-2): its boxes become SAM box prompts for the subjects, and name the layers after.
     if (semantic) { try { pic = await (await import('./semantic.mjs')).describePicture(file); } catch { pic = null; } }
-    doc = await samDoc(file, outDir, ffmpeg, sam, trace, maxLayers, fold, pic?.objects ?? []);
+    doc = await samDoc(file, outDir, ffmpeg, sam, trace, maxLayers, fold, pic?.objects ?? [], mode);
   }
   else {
     let svgText, source;
@@ -245,8 +245,8 @@ function writeSheet(doc, file, ffmpeg) {
 }
 
 // ── flat picture → layers with Segment Anything (+ Depth Anything when installed) ─
-async function samDoc(file, outDir, ffmpeg, sam, trace, maxLayers, fold, subjects) {
-  const r = await sam.samLayers(file, { ffmpeg, maxLayers, fold, subjects });
+async function samDoc(file, outDir, ffmpeg, sam, trace, maxLayers, fold, subjects, mode) {
+  const r = await sam.samLayers(file, { ffmpeg, maxLayers, fold, subjects, mode });
   const { img } = r, W = img.W0, H = img.H0, layers = [], used = new Map();
   for (const L of r.layers) {
     // The layer's own pixels (hidden part filled), cropped to its bounds, traced to vector.

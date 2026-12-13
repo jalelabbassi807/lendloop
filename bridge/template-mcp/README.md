@@ -259,6 +259,12 @@ is its **Base** (Tux's body) and holds parts. **Text**: Florence-2 OCR with regi
   size and tracking from the ink's tight box. Straight lines become fields fitted to the original width; curved lines
   become `tpl_text_arc` sized to the original arc length; the old glyph layers are left out.
 - **Stable small pieces**: solid compact blobs left in the details layer (one colour, not line art) become layers.
+- `tpl_import_layers(..., mode: 'subject')` — the photo-parallax construction: one **background plate** (the photo with its
+  detected subjects removed, holes painted by LaMa) + the **subjects** cut out (Florence-2 boxes → SAM 2.1, ViTMatte edges).
+  Nothing continuous is torn when layers move. `mode: 'layers'` keeps every object / part / depth plane.
+- `tpl_parallax(style: 'slide')` (default) — flat layers slide at depth-set speeds with a gentle push: framing stays as designed
+  and stack order keeps working (`insert: { Title: 0.38 }` puts a title between the background and the subject).
+  `style: 'camera'` = real 3D + a camera move, measured as before.
 - `tpl_parallax` measures the result: near / far layers must drift apart by `minShift` (4 % of the frame) or depth is
   raised; frame-filling layers get `overscan` (×1.25) so the move never shows their edges.
 - Recipes survive renaming: layers are found by name or by the colour/position description they had; `exclude`

@@ -220,7 +220,7 @@ export function lamaModelFile() {
   return null;
 }
 /** Fill `hole` (1 = fill) of an RGBA picture in place, with context around it. */
-export async function inpaintLama(rgbaOut, hole, w, h, { grow = 4 } = {}) {
+export async function inpaintLama(rgbaOut, hole, w, h, { grow = 10 } = {}) {
   const file = lamaModelFile(); if (!file) return false;
   // widen the hole a little: the front object's edge halo goes with it
   const out = distanceInside(hole.map((v) => (v ? 0 : 1)), w, h), H2 = hole.map((v, i) => (v || out[i] <= grow ? 1 : 0));
@@ -381,14 +381,14 @@ async function redraw(S2, mask, w, h) {
 }
 
 // ── layers ───────────────────────────────────────────────────────────────────
-export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, parts = true, crops = false, details = true, maxLayers = 0, fold = false, planes = 'auto', subjects = [] }) {
+export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, parts = true, crops = false, details = true, maxLayers = 0, fold = false, planes = 'auto', subjects = [], mode = 'layers' }) {
   const img = decodeRgba(file, ffmpeg);
   const { w, h, rgba } = img, n = w * h;
   const tm = {}; let tmark = Date.now(); const lap = (k) => { const t = Date.now(); tm[k] = (tm[k] ?? 0) + t - tmark; tmark = t; };
   const S = await samSession(img, 'slim');
   const S2 = await samSession(img, 'sam2');
   lap('encode');
-  const sam = await samProposals(img, { grid, session: S, wholeOverParts: false });
+  const sam = mode === 'subject' && subjects.length ? { masks: [], clicks: 0, skipped: 0, encMs: S.encMs } : await samProposals(img, { grid, session: S, wholeOverParts: false });
   lap('proposals');
   // Detected subjects (Florence-2 boxes) → SAM masks from box prompts (the Grounded-SAM recipe): the main subject of a
   // busy picture is often missed by the automatic grid, never by the detector. SAM 2.1 takes box corners (labels 2 / 3).
@@ -405,6 +405,26 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
     const bx0 = (b.bbox.x - 0.03 * b.bbox.width) * k, by0 = (b.bbox.y - 0.03 * b.bbox.height) * k, bx1 = (b.bbox.x + 1.03 * b.bbox.width) * k, by1 = (b.bbox.y + 1.03 * b.bbox.height) * k;
     let a = 0; for (let p = 0; p < n; p++) { if (!m[p]) continue; const x = p % w, y = (p - x) / w; if (x < bx0 || x > bx1 || y < by0 || y > by1) m[p] = 0; else a++; }
     if (a > 0.002 * n) subjectMasks.push({ mask: m, iou: c.iou, point: [(b.bbox.x + b.bbox.width / 2) * k, (b.bbox.y + b.bbox.height / 2) * k], subject: b.label });
+  }
+  // Subject mode (the photo-parallax construction): one background plate — the photo with its subjects removed and
+  // the holes painted by LaMa — and the cut-out subjects (soft ViTMatte edges) in front, nearest last.
+  if (mode === 'subject' && subjectMasks.length) {
+    const dmS = depthModelFile(), depthS = dmS ? await depthMap(img, dmS) : null;
+    const med = (m) => { if (!depthS) return null; const d = []; for (let p = 0; p < n; p += 3) if (m[p]) d.push(depthS[p]); d.sort((a, b) => a - b); return d[d.length >> 1] ?? null; };
+    const subs = subjectMasks.map((sm) => ({ ...sm, depth: med(sm.mask) })).sort((a, b) => (a.depth ?? 0) - (b.depth ?? 0));
+    const plate = new Uint8Array(rgba), hole = new Uint8Array(n);
+    for (const sm of subs) for (let p = 0; p < n; p++) if (sm.mask[p]) hole[p] = 1;
+    const painted = await inpaintLama(plate, hole, w, h, { grow: Math.max(8, Math.round(Math.max(w, h) * 0.008)) });
+    if (!painted) { const kn = new Float32Array(n), rgb = new Float32Array(n * 3); for (let p = 0; p < n; p++) { if (!hole[p]) kn[p] = 1; rgb[p * 3] = rgba[p * 4]; rgb[p * 3 + 1] = rgba[p * 4 + 1]; rgb[p * 3 + 2] = rgba[p * 4 + 2]; } const f = pushPull(rgb, kn, w, h); for (let p = 0; p < n; p++) if (hole[p]) { plate[p * 4] = f[p * 3]; plate[p * 4 + 1] = f[p * 3 + 1]; plate[p * 4 + 2] = f[p * 3 + 2]; } }
+    const out = [{ background: true, rgba: plate, bbox: { x: 0, y: 0, width: img.W0, height: img.H0 }, visible: 1, area: 1, colour: null, depth: med(new Uint8Array(n).fill(1)), photo: true, z: 0 }];
+    for (const sm of subs) {
+      const lay = new Uint8Array(n * 4); let x0 = w, y0 = h, x1 = -1, y1 = -1, a = 0;
+      for (let p = 0; p < n; p++) if (sm.mask[p]) { lay[p * 4] = rgba[p * 4]; lay[p * 4 + 1] = rgba[p * 4 + 1]; lay[p * 4 + 2] = rgba[p * 4 + 2]; lay[p * 4 + 3] = 255; a++; }
+      await refineEdges(lay, null, rgba, w, h);
+      for (let p = 0; p < n; p++) if (lay[p * 4 + 3]) { const x = p % w, y = (p - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      out.push({ subject: sm.subject, rgba: lay, bbox: { x: x0 / img.k, y: y0 / img.k, width: (x1 - x0 + 1) / img.k, height: (y1 - y0 + 1) / img.k }, visible: 1, area: a / n, colour: null, depth: sm.depth, photo: true, iou: sm.iou, point: sm.point.map((v) => v / img.k), z: out.length });
+    }
+    return { img, layers: out, photoLike: true, photoPic: true, inpainted: painted ? 1 : 0, matted: subs.length, depthUsed: !!depthS, mode: 'subject', sam: { model: 'Florence-2 boxes → SAM 2.1', subjects: subs.length, timings: {} } };
   }
   const dm = depthModelFile();
   const depth = dm ? await depthMap(img, dm) : null;

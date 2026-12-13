@@ -1,0 +1,210 @@
+[
+ {
+  "tool": "tpl_open_pack",
+  "args": {
+   "name": "Showcase"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Stage Opener",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Stage Opener",
+   "duration": 6,
+   "width": 1920,
+   "height": 1080,
+   "background": "#0B0B0B"
+  }
+ },
+ {
+  "tool": "tpl_import_layers",
+  "args": {
+   "file": "E:\\AI\\template-pack\\tests\\web\\fp-cyclist.png",
+   "width": 1920,
+   "y": 560,
+   "reread": true,
+   "mode": "subject"
+  }
+ },
+ {
+  "tool": "tpl_layer_info",
+  "args": {}
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Title",
+   "text": "STAGE 5",
+   "x": 960,
+   "y": 372,
+   "size": 330,
+   "font": "Anton",
+   "weight": 400,
+   "color": "#FFFFFF",
+   "tracking": 6
+  }
+ },
+ {
+  "tool": "tpl_order",
+  "args": {
+   "id": "Title",
+   "position": "below",
+   "relativeTo": "Person 2"
+  }
+ },
+ {
+  "tool": "tpl_parallax",
+  "args": {
+   "style": "slide",
+   "direction": "left",
+   "amount": 0.04,
+   "push": 0.07,
+   "duration": 6,
+   "insert": {
+    "Title": 0.38
+   }
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Title",
+   "preset": "fade_in",
+   "at": 0.3,
+   "duration": 0.9
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Kicker",
+   "text": "TOUR OF SLOVENIA",
+   "x": 462,
+   "y": 96,
+   "size": 32,
+   "font": "DM Sans",
+   "weight": 700,
+   "color": "#FFFFFF",
+   "tracking": 10,
+   "align": "left"
+  }
+ },
+ {
+  "tool": "tpl_shape",
+  "args": {
+   "id": "Accent",
+   "shape": "rect",
+   "x": 522,
+   "y": 130,
+   "width": 120,
+   "height": 5,
+   "fill": "#C7F23A"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Place",
+   "text": "NOVO MESTO  ·  FINISH",
+   "x": 96,
+   "y": 1000,
+   "size": 30,
+   "font": "DM Sans",
+   "weight": 700,
+   "color": "#FFFFFF",
+   "tracking": 6,
+   "align": "left"
+  }
+ },
+ {
+  "tool": "tpl_text_fx",
+  "args": {
+   "id": "Kicker",
+   "effect": "tracking_in",
+   "at": 0.8,
+   "duration": 1
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Kicker",
+   "preset": "fade_in",
+   "at": 0.8,
+   "duration": 0.6
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Accent",
+   "preset": "grow_x",
+   "at": 1.2,
+   "duration": 0.6
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Place",
+   "preset": "slide_in",
+   "at": 1.4,
+   "duration": 0.7,
+   "direction": "left",
+   "distance": 60
+  }
+ },
+ {
+  "tool": "tpl_grade",
+  "args": {
+   "id": "Grade",
+   "look": "punchy",
+   "amount": 25
+  }
+ },
+ {
+  "tool": "tpl_overlay",
+  "args": {
+   "id": "Vignette",
+   "kind": "vignette",
+   "amount": 40
+  }
+ },
+ {
+  "tool": "tpl_save",
+  "args": {}
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 2.5,
+   "size": 1280
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 5.9,
+   "size": 1920
+  }
+ },
+ {
+  "tool": "tpl_export",
+  "args": {
+   "format": "mp4",
+   "fileName": "Stage Opener"
+  }
+ }
+]
