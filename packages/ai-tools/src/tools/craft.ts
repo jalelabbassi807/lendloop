@@ -742,7 +742,11 @@ export const analyseAudioDef: AiToolDef = {
     'Use this BEFORE timing anything to music: it returns the beat times in composition seconds, ' +
     'so entrances and cuts can be placed on them rather than on a stopwatch. ' +
     'Check `tempoConfidence` — below about 0.25 there is no reliable tempo (speech, ambience, a ' +
-    'sustained pad), and you should time from the brief instead of forcing a grid that is not there.',
+    'sustained pad), and you should time from the brief instead of forcing a grid that is not there. ' +
+    'Also returns the structure: `energy` (RMS loudness in dBFS per 0.5 s window), `downbeats` (bar starts), ' +
+    '`phrases` (section starts: every 8 bars plus loudness changes), `drop` (seconds of the biggest sustained ' +
+    'loudness rise, or null) and `loudest30` (start of the loudest 30 s, on a downbeat) — put hero moments on ' +
+    'downbeats and the drop, and cut a short version from loudest30.',
   inputSchema: {
     type: 'object',
     additionalProperties: false,
@@ -752,10 +756,40 @@ export const analyseAudioDef: AiToolDef = {
       maxBeats: {
         type: 'integer',
         minimum: 1,
-        maximum: 512,
-        default: 128,
-        description: 'Cap on how many beat times to return, so a long track does not flood the context.',
+        maximum: 10000,
+        description: 'Optional cap on how many beat and onset times to return. Default: all of them.',
       },
+    },
+  },
+};
+
+export const analyseVideoDef: AiToolDef = {
+  name: 'analyse_video',
+  kind: 'read',
+  description:
+    'Measure a video clip: where it moves, where it cuts, how bright it is and which way the picture drifts. ' +
+    'Give an assetId (list_assets) or the id of a video layer. Samples the clip `rate` times a second at ' +
+    '160 px wide and returns `durationSec`, `times` (s), `motion` (mean absolute frame difference 0–255 per ' +
+    'sample), `cuts` (s, where a new shot starts), `brightness` ({overall, samples}, mean luma 0–255), ' +
+    '`direction` ({dx, dy, overall}: drift in px/s at the sample size, right/down positive — a pan or a ' +
+    'moving subject; follow it with type that enters the same way) and `peaks` (the 5 busiest one-second ' +
+    'windows, {start, end, motion}). Use it to time titles into calm stretches, hits onto cuts and peaks, ' +
+    'and to pick light or dark text from the brightness under it.',
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      assetId: { type: 'string', description: 'A video asset id, from list_assets.' },
+      nodeId: { type: 'string', description: 'Or a video layer id, from describe_scene.' },
+      rate: {
+        type: 'number',
+        minimum: 1,
+        maximum: 30,
+        default: 6,
+        description: 'Samples per second. 6 finds cuts and motion; raise it for fast cutting.',
+      },
+      startSec: { type: 'number', minimum: 0, description: 'Analyse from here (clip seconds). Default 0.' },
+      endSec: { type: 'number', minimum: 0, description: 'Analyse up to here (clip seconds). Default the end.' },
     },
   },
 };
@@ -769,6 +803,7 @@ export const LATE_TOOL_DEFS: readonly AiToolDef[] = [
   getExportStatusDef,
   importSvgDef,
   analyseAudioDef,
+  analyseVideoDef,
   applyLayerStyleDef,
   recolorLottieVectorDef,
   addLogoRevealDef,

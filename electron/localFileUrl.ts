@@ -60,3 +60,28 @@ export function localFileCorsOrigin(requestOrigin: string | null, devServerUrl: 
     return null;
   }
 }
+
+/**
+ * A `Range: bytes=…` header against a file of `size` bytes → the inclusive byte span to send, or null when there is
+ * no usable range (send the whole file), or 'unsatisfiable' (416). Chromium's media stack seeks with ranges: without
+ * 206 answers a <video> on local-file:// cannot open an MP4 ("DEMUXER_ERROR_COULD_NOT_OPEN"). One range only.
+ */
+export function parseByteRange(header: string | null, size: number): { start: number; end: number } | null | 'unsatisfiable' {
+  if (!header) return null;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!m || (m[1] === '' && m[2] === '')) return null;
+  let start: number, end: number;
+  if (m[1] === '') { const n = Number(m[2]); start = Math.max(0, size - n); end = size - 1; }
+  else { start = Number(m[1]); end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1); }
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= size) return 'unsatisfiable';
+  return { start, end };
+}
+
+/** The Content-Type for a local media file, by extension (the protocol answers with it so media elements sniff less). */
+export function localFileContentType(filePath: string): string {
+  const ext = filePath.toLowerCase().split('.').pop() ?? '';
+  const map: Record<string, string> = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska', avi: 'video/x-msvideo',
+    mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac',
+    png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml' };
+  return map[ext] ?? 'application/octet-stream';
+}

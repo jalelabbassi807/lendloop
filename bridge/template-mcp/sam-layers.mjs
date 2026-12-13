@@ -35,18 +35,19 @@ export function depthModelFile() {
   return null;
 }
 
-export function decodeRgba(file, ffmpeg, maxSide = 1024) {
-  const probe = spawnSync(ffmpeg, ['-hide_banner', '-i', file], { encoding: 'utf8' });
-  const m = /Video:.*?(\d{2,5})x(\d{2,5})/.exec(probe.stderr ?? '');
-  if (!m) throw new Error(`ffmpeg could not read "${file}"`);
-  const W0 = +m[1], H0 = +m[2], k = Math.min(1, maxSide / Math.max(W0, H0)), w = Math.round(W0 * k), h = Math.round(H0 * k);
-  const r = spawnSync(ffmpeg, ['-v', 'error', '-i', file, '-frames:v', '1', '-vf', `scale=${w}:${h}:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: w * h * 4 + 4096 });
-  if (r.status !== 0) throw new Error(`ffmpeg decode failed: ${r.stderr}`);
-  return { W0, H0, w, h, k, rgba: new Uint8Array(r.stdout.buffer, r.stdout.byteOffset, w * h * 4) };
+/** A picture as RGBA, at most maxSide on its long side — decoded in-process by sharp (libvips), no ffmpeg. */
+export async function decodeRgba(file, _ffmpeg, maxSide = 1024) {
+  const sharp = (await import('sharp')).default, opt = { limitInputPixels: false };
+  const m = await sharp(file, opt).metadata();
+  if (!m.width || !m.height) throw new Error(`Could not read "${file}"`);
+  const W0 = m.width, H0 = m.height, k = Math.min(1, maxSide / Math.max(W0, H0)), w = Math.round(W0 * k), h = Math.round(H0 * k);
+  const { data } = await sharp(file, opt).resize(w, h, { fit: 'fill', kernel: k < 1 ? 'lanczos3' : 'nearest' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  return { W0, H0, w, h, k, rgba: new Uint8Array(data.buffer, data.byteOffset, w * h * 4) };
 }
-export function writePng(file, w, h, rgba, ffmpeg) {
-  const r = spawnSync(ffmpeg, ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-i', '-', '-frames:v', '1', file], { input: Buffer.from(rgba.buffer, rgba.byteOffset, rgba.length) });
-  if (r.status !== 0) throw new Error(`png write failed: ${r.stderr}`);
+/** RGBA pixels to a PNG file (sharp). */
+export async function writePng(file, w, h, rgba, _ffmpeg) {
+  const sharp = (await import('sharp')).default;
+  await sharp(Buffer.from(rgba.buffer, rgba.byteOffset, rgba.length), { raw: { width: w, height: h, channels: 4 } }).png().toFile(file);
 }
 
 // ── SAM ──────────────────────────────────────────────────────────────────────
@@ -382,7 +383,7 @@ async function redraw(S2, mask, w, h) {
 
 // ── layers ───────────────────────────────────────────────────────────────────
 export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, parts = true, crops = false, details = true, maxLayers = 0, fold = false, planes = 'auto', subjects = [], mode = 'layers' }) {
-  const img = decodeRgba(file, ffmpeg);
+  const img = await decodeRgba(file, ffmpeg);
   const { w, h, rgba } = img, n = w * h;
   const tm = {}; let tmark = Date.now(); const lap = (k) => { const t = Date.now(); tm[k] = (tm[k] ?? 0) + t - tmark; tmark = t; };
   const S = await samSession(img, 'slim');

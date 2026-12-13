@@ -159,7 +159,7 @@ export const MCP_ONLY_TOOL_DEFS: readonly AiToolDef[] = [
   {
     name: 'save_project',
     kind: 'read',
-    description: 'Save the open project (File ▸ Save). Cloud projects also save themselves; call this at the end of a big change.',
+    description: 'Save the open project (File ▸ Save). Answers only once the project is completely written to disk (and says where); an error means nothing was saved. Cloud projects also save themselves; call this at the end of a big change.',
     inputSchema: { type: 'object', additionalProperties: false, properties: {} },
   },
   {
@@ -357,8 +357,8 @@ export const MCP_ONLY_TOOL_DEFS: readonly AiToolDef[] = [
     kind: 'write',
     description:
       'Import image, video or audio FILES from the user\'s computer into the project by absolute path, and optionally ' +
-      'place each on the active composition. The user must click Allow in Premation first; a refusal is final for that ' +
-      'request. Then animate the placed layers like any other.',
+      'place each on the active composition (owner decision: imports run without an approval prompt, so the local bridge ' +
+      'works while nobody is at the machine). Then animate the placed layers like any other.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -717,6 +717,6 @@ export const MCP_SERVER_INSTRUCTIONS = [
   '6. review_design after building, and analyze_motion on each beat — it measures every move on screen (ease shape, overshoot, settle, stagger in frames, crowding); render_motion_sheet shows one moment frame by frame with an onion skin. Fix the three biggest problems inside begin_edit / end_edit; review again; then save_project.',
   'Look before editing: describe_scene, get_selection ("this"), get_editor_context (playhead, work area, selected keys), list_compositions, list_capabilities. Multi-scene: one composition per scene or format (create_composition / set_active_composition), nest with create_precomp.',
   '7. Footage: describe_asset to look at an import (contact sheet, codec, fps) before create_media; find_subjects / select_subject / refine_subject to cut a person or object out (then follow_subject through the shot, apply_subject_style for outlines, glows, background blur or removal, place_behind_subject for text behind them); track_point + attach_to_track to pin a layer or a null to a moving detail; transcribe for word timings and captions. Points on footage are footage px from the top-left; long jobs return a jobId for get_job_status.',
-  'import_media, export_video, generate_speech and transcribe need the user to click Allow in Premation; say what you are about to do first.',
+  'export_video, generate_speech and transcribe need the user to click Allow in Premation; say what you are about to do first. import_media runs without asking.',
   'Times are composition seconds. Ids come from describe_scene, list_compositions or the tool that created the thing. A failed call says why: change the call rather than repeating it.',
 ].join('\n');

@@ -298,6 +298,28 @@ from your photos, laid out from what the reader finds in them (every step stays 
   Premation asks the user to Allow; if it's refused, the slots stay as labelled fields "Clip n".
 Example: `bridge/tests/template-mcp/photo-kits.json`, `bridge/tests/template-mcp/action-reels.json`.
 
+- `image_story` — ONE picture → a film. Sections sit on the music's phrases, with the depth reveal on its drop. Shot length follows the music's energy. Each detail shot's camera move is chosen from its subject's shape (a track along a wide subject, a tilt up a tall one, a push into detail, a drift when calm, an orbit when hot). Shots are found from the named things, the cut-out subjects and the textured regions (edge energy). The grade, the accent and the text colours (contrast-checked) come from the picture. `music` (+ `musicIn`, else chosen from the track), `look`, `font` / `font2`.
+- Every kit takes `music`. The single-scene kits (product, opener, poster, series) keep moving: a breathing camera, beat hits, living elements, and the director's transitions between scenes.
+
+**The director** (`director.mjs`, tested in `bridge/tests/template-mcp/director.test.mjs`). Every kit asks it before laying anything out:
+- the music plan: in-point on the track's strongest stretch, downbeats, phrases, drop, energy;
+- sections and the cut grid;
+- a transition per cut, chosen by the music's energy, phrase and drop, never one of the last three, with its sound at a level relative to the music;
+- a camera move per shot, never one of the last two, falling back to a push when the picture's edge would cancel it;
+- tpl_cam hits (punch on hot downbeats, handheld when hot, float when calm);
+- the picture's palette (k-means), a measured grade, WCAG-checked text colour;
+- checks on the plan before any render.
+
+Choices are seeded by the content, so the same picture and music always give the same film, and different pictures give different films.
+
+**Several assets in one frame:**
+- `tpl_pip`: a rounded inset with a shadow, a border and a float.
+- `tpl_collage`: rounded cells popping in on a step; one cell can be promoted to full frame.
+- `tpl_matte_reveal`: a layer revealed through a growing circle, rect or word.
+- `tpl_depth_stack`: cut-outs from different pictures layered by depth in parallax.
+
+**Music:** `tpl_music(media, at, in, duration, level, fades)` places a track and returns Premation's beat analysis on the template's clock. The analysis is cached per track, and `analyse: false` places the track only. `tpl_sfx(media)` places imported sound files. `tpl_profile` times every Premation round trip.
+
 **Reading video** — `tpl_read_video(file)` reads a clip in code (ffmpeg filters, no model): duration, brightness,
 its own cuts, its busiest moments (1 s windows by mean frame difference) and a motion curve per half second
 (`video-read.mjs`, cached beside the layer reads). `tpl_media_slot` takes `media` (fill now) and `in` (the clip

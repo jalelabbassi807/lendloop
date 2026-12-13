@@ -12,6 +12,8 @@ import { asCommandId } from '@app-types/common';
 import { getCommandSystem } from '@core/commands/CommandSystem';
 import { getProjectManager } from '@core/services/coreServices';
 import { openProjectPath } from '@core/project/openProjectPath';
+import { confirmedSave } from '@core/project/confirmedSave';
+import { getEventBus } from '@core/events/EventBus';
 import { compRecordFromSettings } from '@core/mirror/compFacts';
 import type { McpEditorOps } from '@core/ai/mcp/mcpHost';
 import type { EditorProjectOps } from '@core/ai/mcp/frontDesk';
@@ -100,17 +102,25 @@ export const mcpEditorOps: McpEditorOps = {
   },
 
   async save() {
-    try {
-      await getCommandSystem().execute(asCommandId('project.save'));
-      return {
-        ok: true,
-        message: cloudProjectsEnabled()
-          ? 'Saved (cloud projects also save themselves as you go).'
-          : 'Saved. If the project had never been saved, Premation asked the user where.',
-      };
-    } catch (err) {
-      return { error: `Could not save: ${errText(err)}` };
-    }
+    // Answers only after the write finished (temp file renamed into place) and
+    // the Save really happened — see core/project/confirmedSave.ts.
+    const r = await confirmedSave({
+      settle: () => documentMirror().whenIdle(),
+      runSave: () => getCommandSystem().execute(asCommandId('project.save')),
+      onSaved: (fn) => {
+        const d = getEventBus().on('ProjectSaved', fn);
+        return () => d.dispose();
+      },
+      currentPath: () => getProjectManager().getState().current?.path ?? null,
+    });
+    if (!r.ok) return { error: r.message };
+    const where = r.path ? ` to ${r.path}` : '';
+    return {
+      ok: true,
+      message: cloudProjectsEnabled()
+        ? `Saved${where} (cloud projects also save themselves as you go).`
+        : `Saved${where}. The project is completely written to disk.`,
+    };
   },
 
   async importMedia(paths, placeOnTimeline, atSec = 0) {

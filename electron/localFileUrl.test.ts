@@ -3,7 +3,26 @@
  * `protocol.handle('local-file', …)` (probed with net.fetch), not guesses.
  */
 
-import { localFileCorsOrigin, localFileUrlToPath } from './localFileUrl';
+import { localFileContentType, localFileCorsOrigin, localFileUrlToPath, parseByteRange } from './localFileUrl';
+
+describe('parseByteRange', () => {
+  it('reads open, closed and suffix ranges, clamped to the file', () => {
+    expect(parseByteRange('bytes=0-', 1000)).toEqual({ start: 0, end: 999 });
+    expect(parseByteRange('bytes=100-199', 1000)).toEqual({ start: 100, end: 199 });
+    expect(parseByteRange('bytes=900-5000', 1000)).toEqual({ start: 900, end: 999 });
+    expect(parseByteRange('bytes=-100', 1000)).toEqual({ start: 900, end: 999 });
+  });
+  it('no header or an unusable one → the whole file; past the end → 416', () => {
+    expect(parseByteRange(null, 1000)).toBeNull();
+    expect(parseByteRange('bytes=0-1,5-9', 1000)).toBeNull();
+    expect(parseByteRange('bytes=1000-', 1000)).toBe('unsatisfiable');
+  });
+  it('types media by extension', () => {
+    expect(localFileContentType('C:/a/clip.MP4')).toBe('video/mp4');
+    expect(localFileContentType('/x/y.mp3')).toBe('audio/mpeg');
+    expect(localFileContentType('/x/y.bin')).toBe('application/octet-stream');
+  });
+});
 
 describe('localFileCorsOrigin', () => {
   const dev = 'http://localhost:5173';

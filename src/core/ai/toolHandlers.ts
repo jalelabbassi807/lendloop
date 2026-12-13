@@ -49,7 +49,9 @@ import { refreshAfterLegacy } from './toolContext';
 import { useAssetStore, type ImportedAsset } from '@stores/assetStore';
 import { useAiProviderStore } from '@stores/aiProviderStore';
 import { useSelectionStore } from '@stores/selectionStore';
-import { analyseAudio } from '@motion/audio';
+import { analyseAudio, analyseStructure, ENERGY_WINDOW_SEC } from '@motion/audio';
+import { analyseFrames } from './videoAnalysis';
+import { decodeVideoFrames } from './videoDecode';
 import { resolveStyle, buildCustomStyle, setRuntimeStyle, type CustomStyleInput } from './design';
 import { decodeBase64Bytes } from './decodeBase64';
 import { generateImageBytes } from './aiImage';
@@ -1233,10 +1235,23 @@ const setEasing: AiTool['handler'] = async (input, ctx) => {
   return ok(`Updated easing on ${n} keyframe(s).`);
 };
 
+/** The engine's Source Text property path (native ptree `text.source`). */
+const SOURCE_TEXT_PATH = 'text/sourceText';
+
 const setExpression: AiTool['handler'] = async (input, ctx) => {
-  const { nodeId, prop, expression } = input as { nodeId: string; prop: string; expression: string };
+  const { nodeId, expression } = input as { nodeId: string; prop: string; expression: string };
+  let { prop } = input as { prop: string };
   if (!await ctx.scene.has(nodeId)) return fail((await unknownNode(ctx, nodeId)));
-  if (!isAnimatableProp(prop)) return fail(`'${prop}' is not animatable. Call list_capabilities.`);
+  // A text layer's Source Text takes an expression too (the engine's
+  // `text/sourceText`; a number or string result becomes the text) — one text
+  // layer can be a counter. It is not a keyframable track, so it bypasses the
+  // animatable-track gate by name.
+  if (prop === 'sourceText' || prop === 'text.sourceText') prop = SOURCE_TEXT_PATH;
+  if (prop === SOURCE_TEXT_PATH) {
+    if (kindOf(nodeId) !== 'text') return fail(`'${nodeId}' is not a text layer; only text layers have Source Text.`);
+  } else if (!isAnimatableProp(prop)) {
+    return fail(`'${prop}' is not animatable. Call list_capabilities.`);
+  }
   await ctx.anim.setExpression(nodeId, prop, expression);
   if (!expression.trim()) return ok(`Removed the expression on ${nodeId}.${prop}.`);
   // Compile errors are reported here rather than discovered at render time.
@@ -2033,11 +2048,22 @@ const analyseAudioTool: AiTool['handler'] = async (input) => {
     const channels: Float32Array[] = [];
     for (let c = 0; c < decoded.numberOfChannels; c++) channels.push(decoded.getChannelData(c));
     const a = analyseAudio(channels, decoded.sampleRate);
+    const st = analyseStructure(channels, decoded.sampleRate, a.beats, a.envelope, a.envelopeHz);
     void actx.close();
 
-    const cap = Math.max(1, Math.min(512, maxBeats ?? 128));
-    const beats = a.beats.slice(0, cap).map((t) => Number(t.toFixed(3)));
-    const onsets = a.onsets.slice(0, cap).map((t) => Number(t.toFixed(3)));
+    // All of them by default: a 3-minute track is a few hundred numbers.
+    const cap = Math.max(1, Math.min(10000, maxBeats ?? 10000));
+    const r3 = (t: number): number => Number(t.toFixed(3));
+    const beats = a.beats.slice(0, cap).map(r3);
+    const onsets = a.onsets.slice(0, cap).map(r3);
+    const structure = {
+      energy: st.energy.map((db) => Number(db.toFixed(1))),
+      energyWindowSec: ENERGY_WINDOW_SEC,
+      downbeats: st.downbeats.map(r3),
+      phrases: st.phrases.map(r3),
+      drop: st.drop === null ? null : r3(st.drop),
+      loudest30: r3(st.loudest30),
+    };
 
     // Say plainly when there is no usable tempo. A grid at the wrong tempo puts
     // every cut in the wrong place for the whole piece, which is worse than
@@ -2050,11 +2076,64 @@ const analyseAudioTool: AiTool['handler'] = async (input) => {
     return ok(
       `${verdict} ${a.durationSec.toFixed(1)}s of audio, ${a.beats.length} beats and ` +
       `${a.onsets.length} onsets detected` +
-      (beats.length < a.beats.length ? ` (first ${beats.length} returned).` : '.'),
-      { bpm: a.bpm, tempoConfidence: a.tempoConfidence, beats, onsets, durationSec: a.durationSec },
+      (beats.length < a.beats.length ? ` (first ${beats.length} returned).` : '.') +
+      ` ${structure.downbeats.length} bars, ${structure.phrases.length} sections` +
+      (structure.drop !== null ? `, drop at ${structure.drop}s` : ', no clear drop') +
+      `, loudest 30 s from ${structure.loudest30}s.`,
+      { bpm: a.bpm, tempoConfidence: a.tempoConfidence, beats, onsets, durationSec: a.durationSec, ...structure },
     );
   } catch (err) {
     return fail(`Could not analyse that audio: ${err instanceof Error ? err.message : String(err)}`);
+  }
+};
+
+/**
+ * Motion, cuts, brightness and drift of a video asset or layer.
+ *
+ * Decoded in the page like analyse_audio (videoDecode.ts seeks a hidden
+ * <video> into a 160 px canvas); the maths is pure and tested on synthetic
+ * frames (videoAnalysis.ts).
+ */
+const analyseVideoTool: AiTool['handler'] = async (input, ctx) => {
+  const a = input as { assetId?: string; nodeId?: string; rate?: number; startSec?: number; endSec?: number };
+  let itemId = typeof a.assetId === 'string' && a.assetId ? a.assetId : '';
+  if (!itemId && a.nodeId) {
+    const layer = layerInfo(a.nodeId);
+    if (!layer) return fail(`No layer with id '${a.nodeId}'.`);
+    itemId = layer.source ?? '';
+    if (!itemId) return fail(`Layer '${a.nodeId}' shows no media. Pass a video layer, or an assetId from list_assets.`);
+  }
+  if (!itemId) return fail('Pass assetId (from list_assets) or nodeId (a video layer).');
+  const item = documentMirror().item(itemId);
+  let asset: ImportedAsset | undefined;
+  try { asset = useAssetStore.getState().assets.find((x) => x.id === itemId); } catch { /* headless */ }
+  if (!item && !asset) return fail(`No imported asset '${itemId}'. Call list_assets first.`);
+  const type = asset?.type ?? item?.mediaType;
+  if (type && type !== 'video') return fail(`'${itemId}' is ${type === 'audio' ? 'audio — use analyse_audio' : `a ${type}, not a video`}.`);
+  const src = item?.mediaUrl || asset?.src;
+  if (!src) return fail(`'${itemId}' has no playable media (the file may be missing).`);
+
+  const rate = Math.max(1, Math.min(30, typeof a.rate === 'number' && Number.isFinite(a.rate) ? a.rate : 6));
+  try {
+    const d = await decodeVideoFrames(src, {
+      rate,
+      ...(typeof a.startSec === 'number' ? { startSec: a.startSec } : {}),
+      ...(typeof a.endSec === 'number' ? { endSec: a.endSec } : {}),
+      signal: ctx.signal,
+    });
+    if (!d.frames.length) return fail('No frames could be decoded from that clip.');
+    const r = analyseFrames(d.frames, d.times, d.width, d.height, Number(d.rate.toFixed(3)), d.durationSec);
+    const dir = r.direction.overall;
+    const drift = Math.hypot(dir.dx, dir.dy) < 2 ? 'no steady drift'
+      : `drifts ${Math.abs(dir.dx) >= Math.abs(dir.dy) ? (dir.dx > 0 ? 'right' : 'left') : (dir.dy > 0 ? 'down' : 'up')} (${dir.dx}, ${dir.dy} px/s at ${r.sampleWidth}px)`;
+    return ok(
+      `${r.durationSec.toFixed(2)}s clip, ${r.times.length} samples at ${r.rate}/s (${r.sampleWidth}×${r.sampleHeight}). ` +
+      `${r.cuts.length ? `${r.cuts.length} cut(s) at ${r.cuts.join(', ')}s` : 'No cuts'}; mean brightness ${r.brightness.overall}/255; ${drift}. ` +
+      `Busiest second${r.peaks[0] ? ` starts at ${r.peaks[0].start}s (motion ${r.peaks[0].motion})` : ': none'}.`,
+      { assetId: itemId, ...r },
+    );
+  } catch (err) {
+    return fail(`Could not analyse that video: ${err instanceof Error ? err.message : String(err)}`);
   }
 };
 
@@ -3236,6 +3315,7 @@ const HANDLERS: Record<string, AiTool['handler']> = {
   get_export_status: getExportStatus,
   import_svg: importSvg,
   analyse_audio: analyseAudioTool,
+  analyse_video: analyseVideoTool,
   create_media_from_attachment: createMediaFromAttachment,
   create_mask: createMask,
   update_mask: updateMask,

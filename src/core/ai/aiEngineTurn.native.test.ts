@@ -90,6 +90,34 @@ describe('an AI turn on the engine', () => {
     expect(key.bezier).toEqual([0.3, 0, 0.1, 1]);
   });
 
+  it('set_expression on sourceText makes ONE text layer a counter', async () => {
+    const r = await runToolTurn('AI: counter', [
+      { name: 'create_layer', args: { id: 't', kind: 'text', name: 'Count', text: '0' } },
+      { name: 'set_expression', args: { nodeId: 't', prop: 'sourceText', expression: 'Math.round(linear(time, 0, 2, 0, 1500))' } },
+      { name: 'create_layer', args: { id: 'n', kind: 'null', name: 'Not text' } },
+      { name: 'set_expression', args: { nodeId: 'n', prop: 'sourceText', expression: '1' } },
+    ]);
+    expect(r.results.slice(0, 3).map((x) => x.ok ? 'ok' : x.content)).toEqual(['ok', 'ok', 'ok']);
+    expect(r.results[3]!.ok).toBe(false);
+    const id = (r.results[0]!.data as { id: string }).id;
+    // Stored on the layer's Source Text, enabled.
+    await documentMirror().whenIdle();
+    const info = (await documentMirror().loadTree(id))?.nodes.get('text/sourceText') as { expression?: string; expressionEnabled?: boolean } | undefined;
+    expect(info?.expression).toBe('Math.round(linear(time, 0, 2, 0, 1500))');
+    expect(info?.expressionEnabled).toBe(true);
+    // What it makes the text (the renderer applies Source Text expressions at
+    // snapshot build; getPropertyValues reports the pre-expression document).
+    const at = async (sec: number): Promise<string> => {
+      const e = (await h.query({
+        type: 'evaluateExpression', prop: { layer: id, path: 'text/sourceText' }, time: Math.round(sec * 705_600_000), source: info!.expression!,
+      } as never)) as { text?: { text: string } };
+      return String(e.text?.text);
+    };
+    expect(await at(0)).toBe('0');
+    expect(await at(1)).toBe('750');
+    expect(await at(2)).toBe('1500');
+  });
+
   it('rolls back through the engine: the document is unchanged and nothing is on the stack', async () => {
     const before = (await h.doc());
     const r = await runToolTurn('AI: doomed', [

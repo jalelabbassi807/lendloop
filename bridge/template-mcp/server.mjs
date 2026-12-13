@@ -293,7 +293,7 @@ tools.push(
   { name: 'tpl_sfx', description: 'Add a built-in sound effect at a time (id from tpl_sounds, e.g. sfx-whoosh).',
     inputSchema: { type: 'object', required: ['at'], properties: { sound: STR, media: { type: 'string', description: 'Or an imported sound file (name / path / asset id) instead of a built-in id.' }, at: NUM, level: { type: 'number', description: 'dB, 0 = as is.' } } } },
   { name: 'tpl_music', description: 'Put an imported music track under the template (trim with in, fades, level) and get its beat grid from Premation\'s own beat tracker: bpm, confidence, beat and onset times in template seconds — cut on them.',
-    inputSchema: { type: 'object', required: ['media'], properties: { id: ID, media: STR, at: { type: 'number', default: 0 }, in: { type: 'number', default: 0 }, duration: NUM, level: NUM, fadeIn: NUM, fadeOut: NUM } } },
+    inputSchema: { type: 'object', required: ['media'], properties: { id: ID, media: STR, at: { type: 'number', default: 0 }, in: { type: 'number', default: 0 }, duration: NUM, level: NUM, fadeIn: NUM, fadeOut: NUM, analyse: { type: 'boolean', default: true, description: 'false: place only (the analysis is cached per track anyway).' } } } },
   { name: 'tpl_info', description: 'Everything about one layer: kind, position, size, colours, text, and its keyframes.',
     inputSchema: { type: 'object', required: ['id'], properties: { id: ID } } },
   { name: 'tpl_shift_time', description: 'Move all of a layer\'s keyframes earlier or later by `by` seconds (retime without rebuilding).',
@@ -570,7 +570,25 @@ async function packPath() {
   const list = json(await call('list_projects'));
   const p = projectsOf(list).find((x) => x.name === state.project?.name);
   if (!p) throw new Error('Could not find the saved pack on disk.');
+  await settled(p.id);
   return p.id;
+}
+/** Wait until a saved project (a file or a .motion folder) has stopped changing: the app finishes writing after
+ *  save_project answers, and a render that reads a half-written pack fails. */
+async function settled(p, quietMs = 700, maxMs = 15000) {
+  const stamp = () => {
+    try {
+      const st = fs.statSync(p);
+      if (!st.isDirectory()) return `${st.size}:${st.mtimeMs}`;
+      return fs.readdirSync(p).map((f) => { try { const x = fs.statSync(path.join(p, f)); return `${f}:${x.size}:${x.mtimeMs}`; } catch { return f; } }).join('|');
+    } catch { return ''; }
+  };
+  const t0 = Date.now(); let last = stamp(), since = Date.now();
+  while (Date.now() - t0 < maxMs) {
+    await new Promise((r) => setTimeout(r, 150));
+    const now = stamp();
+    if (now !== last) { last = now; since = Date.now(); } else if (Date.now() - since >= quietMs) return;
+  }
 }
 
 H.tpl_export = async ({ format = 'mov', at, fileName }) => {
@@ -602,7 +620,9 @@ H.tpl_export = async ({ format = 'mov', at, fileName }) => {
     p.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(`render exited ${code}: ${out.slice(-600)}`))));
   });
   // A render that dies once (seen on long footage edits) is tried again once before it counts as a failure.
-  const log = await render().catch(() => render());
+  // One retry, and only for a failure that is about the pack being mid-write (a read race); a real render error surfaces.
+  const transient = /ENOENT|EBUSY|EPERM|Unexpected end of JSON|could not (open|read) (the )?project|SyntaxError: .*JSON/i;
+  const log = await render().catch(async (e) => { if (!transient.test(String(e?.message ?? e))) throw e; await new Promise((r) => setTimeout(r, 2000)); await settled(project); return render(); });
   const line = String(log).split(/\r|\n/).reverse().find((x) => x.startsWith('Wrote')) ?? `Wrote ${file}`;
   return ok(line);
   } finally {
@@ -1053,10 +1073,18 @@ H.tpl_sfx = async ({ sound, media, at, level }) => {
 };
 H.tpl_music = async (a) => {
   const p = await placeAudio({ ...a, name: a.id ?? 'Music' });
-  // Premation's own beat tracker (analyse_audio): beat times of the source, moved onto the template's clock
-  const r = await raw('analyse_audio', { nodeId: p.nodeId, maxBeats: 512 }); const text = textOf(r);
-  if (r.isError) return ok(`Music "${p.asset.name}" placed at ${a.at ?? 0}s; no beat analysis: ${text.slice(0, 200)}`);
-  const d = json(text), off = (a.at ?? 0) - (a.in ?? 0), inBar = (t) => t >= (a.at ?? 0) - 1e-3 && t <= (a.at ?? 0) + p.len + 1e-3;
+  if (a.analyse === false) return ok(`Music "${p.asset.name}" placed at ${a.at ?? 0}s from ${a.in ?? 0}s (${p.len.toFixed(1)}s).`);
+  // Premation's own beat tracker (analyse_audio) on the source — analysed once per track and cached — moved onto the template's clock
+  const cf = musicCacheFile(p.asset);
+  let d;
+  if (fs.existsSync(cf)) d = JSON.parse(fs.readFileSync(cf, 'utf8'));
+  if (d && !d.energy?.length && !d.__noEnergy) d = null; // analysed by an older Premation: redo it
+  if (!d) {
+    const r = await raw('analyse_audio', { nodeId: p.nodeId, maxBeats: 512 }); const text = textOf(r);
+    if (r.isError) return ok(`Music "${p.asset.name}" placed at ${a.at ?? 0}s; no beat analysis: ${text.slice(0, 200)}`);
+    d = json(text); if (!d.energy?.length) d.__noEnergy = true; fs.mkdirSync(path.dirname(cf), { recursive: true }); fs.writeFileSync(cf, JSON.stringify(d));
+  }
+  const off = (a.at ?? 0) - (a.in ?? 0), inBar = (t) => t >= (a.at ?? 0) - 1e-3 && t <= (a.at ?? 0) + p.len + 1e-3;
   const beats = (d.beats ?? []).map((t) => +(t + off).toFixed(3)).filter(inBar), onsets = (d.onsets ?? []).map((t) => +(t + off).toFixed(3)).filter(inBar);
   return ok(JSON.stringify({ music: p.asset.name, bpm: d.bpm, tempoConfidence: d.tempoConfidence, beats, onsets }));
 };
@@ -1250,17 +1278,16 @@ H.tpl_counter = async (a) => {
   await ensureUnique(a.id);
   const comp = await activeComp();
   if (a.font) {
-    // In a real font: a flipbook of text layers, one per shown value (easing out), grouped under the counter's id.
-    const at = a.at ?? 0, d = a.duration ?? 1.5, start = a.start ?? 0, end = a.end ?? comp.durationSeconds, dec = a.decimals ?? 0;
-    const fmt = (v) => { const [i, f] = v.toFixed(dec).split('.'); return ((a.commas ?? true) ? i.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : i) + (f ? '.' + f : ''); };
-    const steps = [], nS = Math.max(2, Math.round(d * 20));
-    for (let k = 0; k <= nS; k++) { const p = k / nS, txt = fmt(a.from + (a.to - a.from) * (1 - (1 - p) ** 3)); if (!steps.length || steps[steps.length - 1].txt !== txt) steps.push({ t: +(at + p * d).toFixed(3), txt }); }
-    steps[0].t = start;
-    const ids = [];
-    for (const [k, st] of steps.entries()) { const id = `${a.id} ${k + 1}`; ids.push(id);
-      await H.tpl_text({ id, text: st.txt, x: a.x, y: a.y, size: a.size ?? 120, font: a.font, weight: a.weight ?? 400, color: a.color ?? '#FFFFFF', start: st.t, end: k < steps.length - 1 ? steps[k + 1].t : end }); }
-    await H.tpl_group({ id: a.id, children: ids, x: a.x, y: a.y });
-    return ok(`Counter "${a.id}" in ${a.font}: ${a.from} → ${a.to} from ${at}s over ${d}s (${steps.length} values).`);
+    // In a real font: ONE text layer whose Source Text is an expression (Premation evaluates it per frame) counting
+    // from → to with an ease-out, thousands separated.
+    const at = a.at ?? 0, d = Math.max(0.01, a.duration ?? 1.5), dec = a.decimals ?? 0;
+    // created with its widest value (the larger end, formatted) so the text box fits every number the expression shows
+    const widest = (() => { const v = Math.max(Math.abs(a.from), Math.abs(a.to)) * (Math.min(a.from, a.to) < 0 ? -1 : 1), [i, f] = Number(v).toFixed(dec).split('.'); return ((a.commas ?? true) ? i.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : i) + (f ? '.' + f : ''); })();
+    await H.tpl_text({ id: a.id, text: widest, x: a.x, y: a.y, size: a.size ?? 120, font: a.font, weight: a.weight ?? 400, color: a.color ?? '#FFFFFF', start: a.start, end: a.end });
+    const commas = (a.commas ?? true) ? `var q = s.split('.'), n = q[0], o = ''; while (n.length > 3) { o = ',' + n.slice(n.length - 3) + o; n = n.slice(0, n.length - 3); } s = n + o + (q.length > 1 ? '.' + q[1] : '');` : '';
+    const expr = `var p = Math.min(1, Math.max(0, (time - ${at}) / ${d})); var v = ${a.from} + (${a.to} - ${a.from}) * (1 - Math.pow(1 - p, 3)); var s = v.toFixed(${dec}); ${commas} s`;
+    await call('set_expression', { nodeId: (await layer(a.id)).id, prop: 'sourceText', expression: expr });
+    return ok(`Counter "${a.id}" in ${a.font}: ${a.from} → ${a.to} from ${at}s over ${d}s (one text layer, an expression).`);
   }
   // The Numbers effect draws on its layer's own canvas: a transparent full-frame shape (an adjustment layer shows nothing).
   await call('create_layer', { kind: 'shape', shape: 'rect', name: a.id, x: comp.width / 2, y: comp.height / 2, width: comp.width, height: comp.height, fill: 'none' });
@@ -3624,7 +3651,7 @@ H.tpl_import_layers = async (a) => {
     // Real pixels (embedded PNG, drawn by Premation as is) for photographic and raster layers; vector for flat art.
     const raster = (a.pixels ?? 'auto') === 'raster' || ((a.pixels ?? 'auto') === 'auto' && (l.type === 'raster' || l.fill?.type === 'photo' || (photoDoc && (l.kind === 'background' || l.name === 'Background'))));
     let markup = raster && l.png && fs.existsSync(path.join(dir, l.png))
-      ? `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(l.bbox.width + 2)}" height="${Math.round(l.bbox.height + 2)}" viewBox="${l.bbox.x - 1} ${l.bbox.y - 1} ${l.bbox.width + 2} ${l.bbox.height + 2}"><image x="${l.bbox.x}" y="${l.bbox.y}" width="${l.bbox.width}" height="${l.bbox.height}" preserveAspectRatio="none" href="data:image/png;base64,${fs.readFileSync(path.join(dir, l.png)).toString('base64')}"/></svg>`
+      ? `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(l.bbox.width + 2)}" height="${Math.round(l.bbox.height + 2)}" viewBox="${l.bbox.x - 1} ${l.bbox.y - 1} ${l.bbox.width + 2} ${l.bbox.height + 2}"><image x="${l.bbox.x}" y="${l.bbox.y}" width="${l.bbox.width}" height="${l.bbox.height}" preserveAspectRatio="none" href="${await embedImage(path.join(dir, l.png))}"/></svg>`
       : l.type === 'raster' ? await traceToMarkup(path.join(dir, l.png), l.bbox) : layerMarkup(doc, l, dir);
     // Display size: the layer's own size × the picture's scale in the comp.
     markup = markup.replace(/<svg([^>]*?)\swidth="[^"]*"\s+height="[^"]*"/, `<svg$1 width="${Math.max(1, Math.round((l.bbox.width + 2) * s))}" height="${Math.max(1, Math.round((l.bbox.height + 2) * s))}"`);
@@ -3657,7 +3684,7 @@ H.tpl_import_layers = async (a) => {
   if (a.editableText && doc.texts?.length) {
     const { decodeRgba } = await import('./sam-layers.mjs');
     const { matchText, fontFaces } = await import('./text-match.mjs');
-    const img = decodeRgba(a.file, FFMPEG(), 100000), k = img.w / doc.width;
+    const img = await decodeRgba(a.file, FFMPEG(), 100000), k = img.w / doc.width;
     img.k = k;
     const faces = fontFaces(FONTS_DIR());
     const looks = doc.texts.map((t) => { try { return matchText(img, t, faces); } catch { return null; } });
@@ -3808,27 +3835,136 @@ async function cameraParallax({ strength = 900, move = 'drift_parallax', at = 0,
 };
 
 // ── photo kits: complete templates from your own pictures, laid out from what the picture holds ─
-tools.push({ name: 'tpl_read_video', description: 'Read a video clip in code (ffmpeg, no model): duration, brightness, its own cuts, the busiest moments (1 s windows by motion energy) and a motion curve per half second — to pick each shot\'s moment from the footage.',
+tools.push({ name: 'tpl_read_video', description: 'Read a video clip with Premation (analyse_video, no model): duration, brightness, its own cuts, the busiest moments (1 s windows by motion energy) and a motion curve per half second — to pick each shot\'s moment from the footage.',
   inputSchema: { type: 'object', required: ['file'], properties: { file: STR, top: { type: 'integer', default: 5 } } } });
-H.tpl_read_video = async (a) => { const { readVideo, summarize } = await import('./video-read.mjs'); if (!fs.existsSync(a.file)) throw new Error(`Not found: ${a.file}`);
-  return ok(JSON.stringify(summarize(readVideo(a.file, FFMPEG(), { cacheFile: layersDir(a.file) + '-motion.json' }), a.top ?? 5), null, 1)); };
+/** A clip read by Premation itself (analyse_video, decoded in the app): motion, cuts, brightness, direction, peaks — cached per file. */
+async function videoInfo(file, rate = 10) {
+  const cf = layersDir(file) + '-motion-pm.json', mtime = fs.statSync(file).mtimeMs;
+  if (fs.existsSync(cf)) { const c = JSON.parse(fs.readFileSync(cf, 'utf8')); if (c.mtime === mtime && c.rate === rate) return c; }
+  const have = new Set((json(await call('list_assets')).assets ?? []).map((x) => x.name));
+  if (!have.has(path.basename(file))) await H.tpl_import({ paths: [file] });
+  const asset = await assetFor(path.basename(file)), r = await raw('analyse_video', { assetId: asset.id, rate });
+  if (r.isError) throw new Error(`analyse_video: ${textOf(r).slice(0, 200)}`);
+  const d = json(textOf(r));
+  const info = { file, mtime, rate, duration: d.durationSec, motion: d.motion, cuts: d.cuts ?? [], brightness: d.brightness?.overall, direction: d.direction?.overall, peaks: d.peaks };
+  fs.mkdirSync(path.dirname(cf), { recursive: true }); fs.writeFileSync(cf, JSON.stringify(info));
+  return info;
+}
+H.tpl_read_video = async (a) => { const { summarize } = await import('./video-read.mjs'); if (!fs.existsSync(a.file)) throw new Error(`Not found: ${a.file}`);
+  const info = await videoInfo(a.file);
+  return ok(JSON.stringify({ ...summarize(info, a.top ?? 5), direction: info.direction }, null, 1)); };
+
+// ── several assets in one frame ──────────────────────────────────────────────────────────────────────────────────
+/** A media slot with rounded corners: a rounded rect as its alpha matte, both in a rig (a null) that moves as one. */
+async function roundedSlot({ id, media, in: srcIn, x, y, width, height, radius = 24, start, end, label, shadow = false, border }) {
+  if (shadow) { await H.tpl_shape({ id: `${id} shadow`, shape: 'rect', x, y: y + height * 0.03, width: width * 0.98, height: height * 0.98, fill: '#000000', opacity: 55, cornerRadius: radius, start, end });
+    await H.tpl_effect({ id: `${id} shadow`, type: 'gaussian-blur', params: { blurriness: Math.round(Math.min(width, height) * 0.08) } }); }
+  await H.tpl_media_slot({ id, x, y, width, height, fit: 'cover', label: label ?? id, ...(media ? { media, in: srcIn ?? 0 } : { placeholder: '#1E2A38' }), start, end });
+  await H.tpl_shape({ id: `${id} round`, shape: 'rect', x, y, width, height, fill: '#FFFFFF', cornerRadius: radius, start, end });
+  await call('update_layer', { nodeId: (await layer(id)).id, matte: { mode: 'alpha', sourceId: (await layer(`${id} round`)).id } });
+  await H.tpl_order({ id: `${id} round`, position: 'above', relativeTo: id });
+  if (border) await H.tpl_shape({ id: `${id} border`, shape: 'rect', x, y, width, height, fill: 'none', stroke: border, strokeWidth: 4, cornerRadius: radius, start, end });
+  const kids = [...(shadow ? [`${id} shadow`] : []), id, `${id} round`, ...(border ? [`${id} border`] : [])];
+  await H.tpl_group({ id: `${id} rig`, children: kids, x, y });
+  return `${id} rig`;
+}
+tools.push({ name: 'tpl_pip', description: 'Picture-in-picture: a second clip / picture in a rounded inset with a soft shadow (and border), floating gently, entering on `at` (pop / slide / none). Animate "<id> rig" to move it.',
+  inputSchema: { type: 'object', required: ['id', 'media', 'x', 'y', 'width', 'height'], properties: { id: ID, media: STR, in: NUM, x: NUM, y: NUM, width: NUM, height: NUM, radius: { type: 'number', default: 28 }, border: COLOR,
+    float: { type: 'boolean', default: true }, enter: { type: 'string', enum: ['pop', 'slide', 'none'], default: 'pop' }, at: { type: 'number', default: 0 }, ...TIMING } } });
+H.tpl_pip = async (a) => {
+  const rig = await roundedSlot({ ...a, shadow: true });
+  const at = a.at ?? a.start ?? 0;
+  if (a.enter !== 'none') await H.tpl_animate(a.enter === 'slide' ? { id: rig, preset: 'slide_in', direction: 'right', distance: Math.round(a.width * 0.6), at, duration: 0.45 } : { id: rig, preset: 'pop_in', at, duration: 0.4 });
+  if (a.float !== false) await H.tpl_loop({ id: rig, motion: 'float', speed: 0.3, amount: 8 });
+  return ok(`Picture-in-picture "${a.id}" (${a.width}×${a.height}, radius ${a.radius ?? 28}) — move it with "${rig}".`);
+};
+tools.push({ name: 'tpl_collage', description: 'A collage / grid build: several clips or pictures in rounded cells (columns × rows over the box) popping in one after another (step s apart, e.g. on beats); optionally one cell is promoted to full frame (promote: {index, at, duration}) while the others fall away.',
+  inputSchema: { type: 'object', required: ['id', 'media'], properties: { id: ID, media: { type: 'array', items: STR, minItems: 2, maxItems: 12 }, ins: { type: 'array', items: NUM }, columns: { type: 'integer', minimum: 1, maximum: 4 },
+    x: NUM, y: NUM, width: NUM, height: NUM, gap: { type: 'number', default: 18 }, radius: { type: 'number', default: 20 }, at: { type: 'number', default: 0 }, step: { type: 'number', default: 0.25 },
+    promote: { type: 'object', properties: { index: { type: 'integer' }, at: NUM, duration: NUM } }, ...TIMING } } });
+H.tpl_collage = async (a) => {
+  const comp = await activeComp(), W = comp.width, Hh = comp.height, n = a.media.length, cols = a.columns ?? Math.max(1, Math.round(Math.sqrt(n * (W / Hh) / 1.2))), rows = Math.ceil(n / cols);
+  const bw = a.width ?? W * 0.9, bh = a.height ?? Hh * 0.86, bx = (a.x ?? W / 2) - bw / 2, by = (a.y ?? Hh / 2) - bh / 2, g = a.gap ?? 18;
+  const cw = (bw - g * (cols - 1)) / cols, ch = (bh - g * (rows - 1)) / rows, rigs = [];
+  for (let i = 0; i < n; i++) {
+    const c = i % cols, r = Math.floor(i / cols), x = bx + c * (cw + g) + cw / 2, y = by + r * (ch + g) + ch / 2;
+    rigs.push(await roundedSlot({ id: `${a.id} ${i + 1}`, media: a.media[i], in: a.ins?.[i], x, y, width: Math.round(cw), height: Math.round(ch), radius: a.radius ?? 20, start: a.start, end: a.end }));
+    await H.tpl_animate({ id: rigs[i], preset: 'pop_in', at: +((a.at ?? 0) + i * (a.step ?? 0.25)).toFixed(3), duration: 0.35 });
+  }
+  if (a.promote) {
+    const k = Math.min(n - 1, a.promote.index ?? 0), t = a.promote.at ?? (a.at ?? 0) + n * (a.step ?? 0.25) + 1, d = a.promote.duration ?? 0.6;
+    const c = k % cols, r = Math.floor(k / cols), x = bx + c * (cw + g) + cw / 2, y = by + r * (ch + g) + ch / 2, s = Math.max(W / cw, Hh / ch) * 1.02;
+    await H.tpl_keys({ id: rigs[k], prop: 'x', keys: [{ t, value: x, easing: 'easeInOut' }, { t: t + d, value: W / 2 }] });
+    await H.tpl_keys({ id: rigs[k], prop: 'y', keys: [{ t, value: y, easing: 'easeInOut' }, { t: t + d, value: Hh / 2 }] });
+    await H.tpl_keys({ id: rigs[k], prop: 'scale', keys: [{ t, value: 1, easing: 'easeInOut' }, { t: t + d, value: +s.toFixed(3) }] });
+    // (the other cells pop out as it grows, so its place in the stack does not matter)
+    for (const [i, rg] of rigs.entries()) if (i !== k) await H.tpl_animate({ id: rg, preset: 'pop_out', at: t + i * 0.03, duration: 0.3 });
+  }
+  return ok(`Collage "${a.id}": ${n} cells (${cols}×${rows}, ${Math.round(cw)}×${Math.round(ch)})${a.promote ? `, cell ${(a.promote.index ?? 0) + 1} promoted to full frame` : ''}.`);
+};
+tools.push({ name: 'tpl_matte_reveal', description: 'Reveal one layer (a clip, a picture, a scene) THROUGH a growing shape — circle, rect or a word — from x/y, between at and at+duration: the transition between two assets that grows out of the picture (e.g. from the subject).',
+  inputSchema: { type: 'object', required: ['id', 'at'], properties: { id: ID, shape: { type: 'string', enum: ['circle', 'rect', 'text'], default: 'circle' }, text: STR, font: STR, x: NUM, y: NUM, at: NUM, duration: { type: 'number', default: 0.8 }, feather: { type: 'number', default: 0 } } } });
+H.tpl_matte_reveal = async (a) => {
+  const comp = await activeComp(), W = comp.width, Hh = comp.height, x = a.x ?? W / 2, y = a.y ?? Hh / 2, m = `${a.id} reveal`, t = a.at, d = a.duration ?? 0.8;
+  const target = await layer(a.id);
+  if (a.shape === 'text') await H.tpl_text({ id: m, text: a.text ?? 'REVEAL', x, y, size: Math.round(Hh * 0.3), font: a.font ?? 'Anton', weight: 400, color: '#FFFFFF' });
+  else await H.tpl_shape({ id: m, shape: a.shape === 'rect' ? 'rect' : 'ellipse', x, y, width: 100, height: 100, fill: '#FFFFFF' });
+  // big enough to cover the frame from (x, y) at the end
+  const reach = 2 * Math.hypot(Math.max(x, W - x), Math.max(y, Hh - y)), endScale = a.shape === 'text' ? 30 : reach / 100 * 1.05;
+  await H.tpl_keys({ id: m, prop: 'scale', keys: [{ t, value: a.shape === 'text' ? 0.6 : 0.01, easing: 'easeIn' }, { t: t + d, value: +endScale.toFixed(3) }] });
+  if (a.feather) await H.tpl_effect({ id: m, type: 'gaussian-blur', params: { blurriness: a.feather } });
+  await call('update_layer', { nodeId: target.id, matte: { mode: 'alpha', sourceId: (await layer(m)).id } });
+  await H.tpl_order({ id: m, position: 'above', relativeTo: a.id });
+  return ok(`"${a.id}" is revealed through a growing ${a.shape ?? 'circle'} from ${Math.round(x)},${Math.round(y)} at ${t}s over ${d}s.`);
+};
+tools.push({ name: 'tpl_depth_stack', description: 'Layered depth from DIFFERENT pictures: each entry {file, depth 0 far … 1 near, mode subject|flat, x, y, width, only?} is imported (subjects cut out) and the stack moves in parallax — nearer layers travel further (move slide|push|rise) between at and at+duration.',
+  inputSchema: { type: 'object', required: ['id', 'layers'], properties: { id: ID, layers: { type: 'array', minItems: 2, maxItems: 5, items: { type: 'object', required: ['file', 'depth'], properties: { file: STR, depth: NUM, mode: { type: 'string', enum: ['subject', 'flat'] }, only: { type: 'array', items: STR }, x: NUM, y: NUM, width: NUM } } },
+    move: { type: 'string', enum: ['slide', 'push', 'rise'], default: 'slide' }, amount: { type: 'number', default: 0.08 }, at: { type: 'number', default: 0 }, duration: NUM, ...TIMING } } });
+H.tpl_depth_stack = async (a) => {
+  const comp = await activeComp(), W = comp.width, Hh = comp.height, t0 = a.at ?? 0, t1 = t0 + (a.duration ?? comp.durationSeconds - t0), made = [];
+  const order = [...a.layers].sort((p, q) => p.depth - q.depth); // far first = bottom
+  for (const [k, L] of order.entries()) {
+    const prefix = `${a.id} ${k + 1} `, before = new Set((await layers()).map((l) => l.name));
+    await H.tpl_import_layers({ file: L.file, mode: L.mode ?? (k === 0 ? 'flat' : 'subject'), prefix, x: L.x ?? W / 2, y: L.y ?? Hh / 2, width: L.width ?? Math.round(W * (1 + (a.amount ?? 0.08) * 1.4)), /* overscan: the far plate never shows its edge as it slides */ ...(L.only ? { only: L.only } : (L.mode ?? (k === 0 ? 'flat' : 'subject')) === 'subject' ? { exclude: ['Background'] } : {}), start: a.start, end: a.end });
+    const ids = (await layers()).filter((l) => !before.has(l.name) && l.name.startsWith(prefix)).map((l) => l.name);
+    for (const id of ids) {
+      const l = await layer(id), amt = (a.amount ?? 0.08) * (0.3 + L.depth);
+      if ((a.move ?? 'slide') === 'slide') await H.tpl_keys({ id, prop: 'x', keys: [{ t: t0, value: +(l.x + W * amt / 2).toFixed(1), easing: 'easeInOut' }, { t: t1, value: +(l.x - W * amt / 2).toFixed(1) }] });
+      else if (a.move === 'rise') await H.tpl_keys({ id, prop: 'y', keys: [{ t: t0, value: +(l.y + Hh * amt / 2).toFixed(1), easing: 'easeInOut' }, { t: t1, value: +(l.y - Hh * amt / 2).toFixed(1) }] });
+      else await H.tpl_keys({ id, prop: 'scale', keys: [{ t: t0, value: 1, easing: 'easeInOut' }, { t: t1, value: +(1 + amt * 1.5).toFixed(3) }] });
+      made.push(id);
+    }
+  }
+  return ok(`Depth stack "${a.id}": ${made.length} layers from ${a.layers.length} pictures, ${a.move ?? 'slide'} parallax ${t0}–${t1.toFixed(2)}s.`);
+};
 
 tools.push({ name: 'tpl_profile', description: 'Where the time went since the last call: Premation round trips by tool (count, total ms), then resets.', inputSchema: { type: 'object', properties: {} } });
 H.tpl_profile = async () => { const rows = [...PROFILE.entries()].sort((p, q) => q[1].ms - p[1].ms), tot = rows.reduce((p, [, v]) => p + v.ms, 0), n = rows.reduce((p, [, v]) => p + v.n, 0);
   PROFILE.clear(); return ok(`${n} round trips, ${(tot / 1000).toFixed(1)} s\n` + rows.map(([k, v]) => `${k}: ${v.n} × ${(v.ms / v.n).toFixed(0)} ms = ${(v.ms / 1000).toFixed(1)} s`).join('\n')); };
 
-const PHOTO_KITS = ['product_reveal', 'photo_opener', 'destination_series', 'event_poster', 'action_reel'];
+const PHOTO_KITS = ['product_reveal', 'photo_opener', 'destination_series', 'event_poster', 'action_reel', 'image_story'];
 tools.push({ name: 'tpl_photo_kit', description: 'A complete, designed template from your own photo(s), laid out from what the reader finds in them: ' +
     'product_reveal — the product cut out on a studio backdrop, a light sweep, callouts placed along the product\'s own axis, title / specs / price / call to action; ' +
     'photo_opener — depth parallax with the title BEHIND the subject, kicker and place line; ' +
     'destination_series — one scene per photo (the first in depth if it has one clean compact subject — depth:false turns it off — the rest Ken Burns), chapter captions, light-leak transitions, end card. ' +
     'event_poster — the headliner (file 1) cut out in front of a stacked full-width headline and a colour glow, an optional texture plate (file 2, duotone), date / venue, price sticker, lineup ticker (items); any aspect ratio. ' +
     'action_reel — a FOOTAGE edit on a beat grid (bpm): cold-open hook, whip / flash / glitch quick cuts, the title as a window onto a clip that the camera flies through, split screen, a cut-out athlete photo (file 1) over blurred footage with a stat counter, a one-beat burst, end card; sound on every hit. clips: video files (or {file, in}). ' +
+    'image_story — ONE picture → a 30 s film cut on the music (music: an audio file, musicIn): iris open, a camera tour of what the reader finds in it (focus brackets + names), the subject in depth with the title behind it, light (leak, glints, a crossing flare), a pull back under the end title. look: a grade (warm…), font / font2. ' +
     'texts: eyebrow, title, subtitle, specs, price, cta, place, region, date, stat, statLabel; items: callout labels (product) or "PLACE|REGION" per photo (series). Every step is a recipe step (tpl_edit_step, tpl_retheme…).',
-  inputSchema: { type: 'object', required: ['kind', 'name', 'files'], properties: { kind: { type: 'string', enum: PHOTO_KITS }, name: STR, files: { type: 'array', items: STR, minItems: 0, maxItems: 8 }, clips: { type: 'array', items: {}, maxItems: 16, description: 'Video files (path, or {file, in: seconds}).' }, bpm: { type: 'number', default: 120 },
+  inputSchema: { type: 'object', required: ['kind', 'name', 'files'], properties: { kind: { type: 'string', enum: PHOTO_KITS }, name: STR, files: { type: 'array', items: STR, minItems: 0, maxItems: 8 }, clips: { type: 'array', items: {}, maxItems: 16, description: 'Video files (path, or {file, in: seconds}).' }, bpm: { type: 'number', default: 120 }, music: STR, musicIn: NUM, look: STR, font: STR, font2: STR,
     texts: { type: 'object', properties: { eyebrow: STR, title: STR, subtitle: STR, specs: STR, price: STR, cta: STR, place: STR, region: STR, date: STR, stat: STR, statLabel: STR } }, items: { type: 'array', items: STR },
     colors: { type: 'object', properties: { accent: COLOR, dark: COLOR, light: COLOR } }, depth: { type: 'boolean' }, width: { type: 'integer', default: 1920 }, height: { type: 'integer', default: 1080 }, duration: NUM } } });
 
+/** A raster for an SVG <image>: JPEG when it has no transparency (photos, plates: ~10× smaller in the project), else PNG. */
+const EMBED = new Map();
+async function embedImage(file) {
+  const key = file + '|' + fs.statSync(file).mtimeMs; if (EMBED.has(key)) return EMBED.get(key);
+  let uri;
+  try { const sharp = (await import('sharp')).default, st = await sharp(file).stats();
+    uri = st.isOpaque ? `data:image/jpeg;base64,${(await sharp(file).jpeg({ quality: 88, mozjpeg: true }).toBuffer()).toString('base64')}` : null; } catch { uri = null; }
+  uri ??= `data:image/png;base64,${fs.readFileSync(file).toString('base64')}`;
+  EMBED.set(key, uri); return uri;
+}
 /** A picture's layers and their placement in a W×H frame (x, y = picture centre; width = picture width in the frame). */
 async function photoLayout(file, mode, W, H, place) {
   const { readLayers } = await layerReader();
@@ -3840,7 +3976,7 @@ async function photoLayout(file, mode, W, H, place) {
 /** The main axis of a cut-out (from its alpha): two far points along it, in picture px. */
 async function subjectAxis(dir, layer, doc) {
   const { decodeRgba } = await import('./sam-layers.mjs');
-  const img = decodeRgba(path.join(dir, layer.png), FFMPEG(), 100000), k = img.w / layer.bbox.width;
+  const img = await decodeRgba(path.join(dir, layer.png), FFMPEG(), 100000), k = img.w / layer.bbox.width;
   let n = 0, mx = 0, my = 0; const pts = [];
   for (let y = 0; y < img.h; y += 2) for (let x = 0; x < img.w; x += 2) if (img.rgba[(y * img.w + x) * 4 + 3] > 128) { pts.push([x, y]); mx += x; my += y; n++; }
   mx /= n; my /= n; let sxx = 0, syy = 0, sxy = 0; for (const [x, y] of pts) { sxx += (x - mx) ** 2; syy += (y - my) ** 2; sxy += (x - mx) * (y - my); }
@@ -3851,10 +3987,64 @@ async function subjectAxis(dir, layer, doc) {
   const [p0, p1] = [P(lo), P(hi)]; return p0[0] + p0[1] <= p1[0] + p1[1] ? [p0, p1] : [p1, p0];
 }
 
+// ── direction shared by every kit (director.mjs): music plan, seeded choices, transitions with their sound ─────────
+const musicCacheFile = (asset) => path.join(OUT_DIR, 'cache', `music-${asset.name.replace(/[^\w.-]+/g, '_')}-${asset.duration ?? 'x'}.json`);
+/** The full analysis of a music asset on its own clock (Premation's analyse_audio), analysed once and cached. */
+async function musicSource(media) {
+  const asset = await assetFor(media), cf = musicCacheFile(asset);
+  if (fs.existsSync(cf)) { const c = JSON.parse(fs.readFileSync(cf, 'utf8')); if (c.energy?.length || c.__noEnergy) return c; } // an older analysis (no energy curve) is redone
+  const probe = `__music ${Date.now()}`;
+  await H.tpl_new({ name: probe, width: 320, height: 180, duration: Math.min(290, Math.ceil(asset.duration ?? 120) + 1), fps: 30 });
+  try { await H.tpl_music({ media, analyse: true }); } finally { await H.tpl_delete_template({ name: probe }).catch(() => {}); }
+  return fs.existsSync(cf) ? JSON.parse(fs.readFileSync(cf, 'utf8')) : null;
+}
+/** The director for one piece: the music plan (a real track, or a steady grid at bpm) and a generator seeded by the content. */
+async function direct(a, T, seedText) {
+  const D = await import('./director.mjs');
+  let src = null;
+  if (a.music) {
+    const have = new Set((json(await call('list_assets')).assets ?? []).map((x) => x.name));
+    if (!have.has(path.basename(a.music))) await H.tpl_import({ paths: [a.music] });
+    src = await musicSource(path.basename(a.music));
+  }
+  if (!src) { const b = 60 / (a.bpm ?? 100), beats = Array.from({ length: Math.ceil(T / b) + 8 }, (_, i) => +(i * b).toFixed(3)); src = { bpm: a.bpm ?? 100, tempoConfidence: 1, beats, onsets: beats, durationSec: T + 4 }; }
+  const plan = D.musicPlan(src, T, { musicIn: a.musicIn ?? (a.music ? undefined : 0) });
+  return { D, plan, R: D.rng(`${seedText}|${a.music ?? a.bpm ?? ''}`) };
+}
+/** The director's transitions as calls: the style (light leaks in the picture's colours, flashes in its light), its sound and level. */
+function applyTransitions(add, trans, pal, prefix = 'Cut') {
+  trans.forEach((tr, i) => {
+    const id = `${prefix} ${i + 1}`;
+    if (tr.style === 'flash') add('tpl_flash', { id, at: tr.t, duration: 0.14, color: pal?.light ?? '#FFFFFF', peak: 45 });
+    else if (tr.style !== 'cut') add('tpl_transition', { id, style: tr.style, at: +(tr.t - tr.duration / 2).toFixed(3), duration: tr.duration, ...(tr.style === 'light_leak' && pal ? { colors: [pal.accent, pal.light, pal.palette[1] ?? pal.accent] } : {}) });
+    if (tr.sfx) add('tpl_sfx', { sound: tr.sfx, at: +Math.max(0, tr.t - 0.12).toFixed(3), level: tr.level });
+  });
+}
+/** Where a title can sit BEHIND the lead subject and stay legible: candidate spots scored by how much of the title box the
+ *  subject's real cut-out covers (about a quarter reads as "behind", the first and last letters stay clear). front: no
+ *  spot works (the subject fills the frame) — the title then goes in front, low, with a shadow. */
+async function titleSpot(L, lead, W, Hh, text, size = Hh * 0.3) {
+  let best = { x: W / 2, y: Hh * 0.35, d: Infinity };
+  if (lead) {
+    const { decodeRgba } = await import('./sam-layers.mjs');
+    const img = await decodeRgba(path.join(L.dir, lead.png), FFMPEG(), 100000), k = img.w / lead.bbox.width;
+    const covered = (cx, cy, bw, bh) => { let c = 0, n = 0; for (let y = cy - bh / 2; y < cy + bh / 2; y += 4) for (let x = cx - bw / 2; x < cx + bw / 2; x += 4) { n++; const [ux, uy] = [(x - L.T(0, 0)[0]) / L.s, (y - L.T(0, 0)[1]) / L.s]; const ix = Math.floor((ux - lead.bbox.x) * k), iy = Math.floor((uy - lead.bbox.y) * k); if (ix >= 0 && iy >= 0 && ix < img.w && iy < img.h && img.rgba[(iy * img.w + ix) * 4 + 3] > 128) c++; } return n ? c / n : 0; };
+    // the title box at the size it will render (Anton caps ≈ 0.5 × size wide each, 0.86 × size tall), kept inside title-safe
+    const bw = Math.min(W * 0.8, text.length * size * 0.5), bh = size * 0.9;
+    for (const cy of [0.24, 0.32, 0.4, 0.48, 0.56].map((f) => f * Hh).filter((y) => y - bh / 2 >= Hh * 0.08)) for (const cx of [0.32, 0.5, 0.68].map((f) => f * W)) {
+      const cov = covered(cx, cy, bw, bh), edges = (covered(cx - bw * 0.4, cy, bw * 0.2, bh) + covered(cx + bw * 0.4, cy, bw * 0.2, bh)) / 2;
+      const d = Math.abs(cov - 0.22) + edges * 6 + Math.abs(cx - W / 2) / W * 0.15 + (cy / Hh) * 0.05;
+      if (d < best.d) best = { x: cx, y: cy, d, cov, edges };
+    }
+  }
+  const front = !lead || best.cov > 0.35 || (best.edges ?? 0) > 0.06;
+  return front ? { x: W / 2, y: Hh * 0.8, front } : { x: best.x, y: best.y, front };
+}
 H.tpl_photo_kit = async (a) => {
   const W = a.width ?? 1920, Hh = a.height ?? 1080, t = a.texts ?? {}, c = { accent: '#C9A96E', dark: '#0B0B0A', light: '#F5F1EA', ...(a.colors ?? {}) };
   const calls = [], add = (tool, args) => calls.push({ tool, args });
   let duration = a.duration, note = '';
+  const kitCuts = []; // scene changes a kit leaves to the director (transition + sound chosen from the music there)
   const block = (n, total, place, region, t0, t1) => { const p = `S${n} `; return [
     ['tpl_shape', { id: `${p}Scrim`, shape: 'ellipse', x: W * 0.17, y: Hh * 0.935, width: W * 0.78, height: Hh * 0.57, fill: '#000000', opacity: 60, start: t0, end: t1 }],
     ['tpl_effect', { id: `${p}Scrim`, type: 'gaussian-blur', params: { blurriness: 140 } }],
@@ -3923,26 +4113,9 @@ H.tpl_photo_kit = async (a) => {
     const subs = L.doc.layers.filter((l) => l.name !== 'Background' && l.depth != null).sort((p, q) => q.depth - p.depth), lead = subs[0];
     const bg = L.doc.layers.find((l) => l.name === 'Background');
     add('tpl_import_layers', { file: a.files[0], mode: 'subject', ...place });
-    // the title sits a third into the subject from its top, so the subject passes in front of it
-    // Where the title goes: candidate positions scored by how much of the title box the subject's real cut-out covers —
-    // about a quarter reads as "behind the subject" and stays legible.
-    let best = { x: W / 2, y: Hh * 0.35, d: Infinity };
-    if (lead) {
-      const { decodeRgba } = await import('./sam-layers.mjs');
-      const img = decodeRgba(path.join(L.dir, lead.png), FFMPEG(), 100000), k = img.w / lead.bbox.width;
-      const covered = (cx, cy, bw, bh) => { let c = 0, n = 0; for (let y = cy - bh / 2; y < cy + bh / 2; y += 4) for (let x = cx - bw / 2; x < cx + bw / 2; x += 4) { n++; const [ux, uy] = [(x - L.T(0, 0)[0]) / L.s, (y - L.T(0, 0)[1]) / L.s]; const ix = Math.floor((ux - lead.bbox.x) * k), iy = Math.floor((uy - lead.bbox.y) * k); if (ix >= 0 && iy >= 0 && ix < img.w && iy < img.h && img.rgba[(iy * img.w + ix) * 4 + 3] > 128) c++; } return n ? c / n : 0; };
-      const bw = Math.min(W * 0.7, (t.title ?? 'TITLE').length * Hh * 0.16), bh = Hh * 0.22;
-      for (const cy of [0.24, 0.32, 0.4, 0.48, 0.56].map((f) => f * Hh)) for (const cx of [0.32, 0.5, 0.68].map((f) => f * W)) {
-        // overlap belongs in the middle of the word: its first and last letters must stay clear (legibility)
-        const cov = covered(cx, cy, bw, bh), edges = (covered(cx - bw * 0.4, cy, bw * 0.2, bh) + covered(cx + bw * 0.4, cy, bw * 0.2, bh)) / 2;
-        const d = Math.abs(cov - 0.22) + edges * 6 + Math.abs(cx - W / 2) / W * 0.15 + (cy / Hh) * 0.05;
-        if (d < best.d) best = { x: cx, y: cy, d, cov, edges };
-      }
-    }
-    // When no position keeps the word legible behind the subject (a close-up fills the frame), the title comes in
-    // front, in the lower band, with a soft shadow — legibility first.
-    const front = !lead || best.cov > 0.35 || (best.edges ?? 0) > 0.06;
-    if (front) best = { x: W / 2, y: Hh * 0.8 };
+    // the title behind the subject where it stays legible (titleSpot), else in front, low
+    const best = await titleSpot(L, lead, W, Hh, t.title ?? 'TITLE'), front = best.front;
+
     add('tpl_text', { id: 'Title', text: t.title ?? 'TITLE', x: best.x, y: best.y, size: Math.round(Hh * (front ? 0.16 : 0.3)), font: 'Anton', weight: 400, color: '#FFFFFF', tracking: 6 });
     add('tpl_fit_text', { id: 'Title', maxWidth: W * 0.7, minSize: 80 });
     // directly on the background plate: behind every subject layer (or on top when it has to stay in front)
@@ -3991,7 +4164,7 @@ H.tpl_photo_kit = async (a) => {
     const headBottom = y;
     // the performer as large as possible while every headline line stays readable behind them (≤ 28 % of a line covered)
     const { decodeRgba } = await import('./sam-layers.mjs');
-    const img = decodeRgba(path.join(probe.dir, star.png), FFMPEG(), 100000), k = img.w / b.width;
+    const img = await decodeRgba(path.join(probe.dir, star.png), FFMPEG(), 100000), k = img.w / b.width;
     const cover = (p, bx) => { const cols = []; let c = 0, n = 0; const ox = p.x - p.width / 2, oy = p.y - (D.height * p.s) / 2, bh = bx.h;
       for (let xx = bx.cx - bx.w / 2; xx < bx.cx + bx.w / 2; xx += 4) { let cc = 0, nn = 0; for (let yy = bx.cy - bh / 2; yy < bx.cy + bh / 2; yy += 4) { nn++;
         const ix = Math.floor(((xx - ox) / p.s - b.x) * k), iy = Math.floor(((yy - oy) / p.s - b.y) * k);
@@ -4045,8 +4218,12 @@ H.tpl_photo_kit = async (a) => {
     // An edit on a beat grid: every shot moves, cuts land on beats, sound on the hits.
     const clips = (a.clips ?? []).map((c) => (typeof c === 'string' ? { file: c, in: 0 } : c)), n = clips.length;
     if (n < 2) throw new Error('action_reel needs `clips`: at least 2 video files (4–8 reads best).');
-    const B = 60 / (a.bpm ?? 120), vertical = Hh > W, u = Math.min(W, Hh);
+    // the beat: the music's own (Premation's analysis), else bpm; a 32-beat edit placed on the track's strongest stretch
+    let B = 60 / (a.bpm ?? 120); const vertical = Hh > W, u = Math.min(W, Hh);
+    if (a.music) { await direct(a, 30, 'probe'); const src = await musicSource(path.basename(a.music));
+      if ((src?.tempoConfidence ?? 0) >= 0.25 && src.beats?.length > 8) { B = (src.beats[src.beats.length - 1] - src.beats[0]) / (src.beats.length - 1); if (B < 0.36) B *= 2; } }
     duration = duration ?? 32 * B;
+    const { D, plan, R: Rd } = await direct(a, duration, clips.map((c) => path.basename(c.file)).join('|')), dcuts = [];
     // the footage in the pack: what is missing is imported in ONE call (Premation asks the user to Allow it)
     const have = new Set((json(await call('list_assets')).assets ?? []).flatMap((x) => [x.name, x.name.replace(/\.[^.]+$/, '')]));
     const missing = [...new Set(clips.map((c) => c.file).filter((f) => !have.has(path.basename(f)) && !have.has(path.basename(f).replace(/\.[^.]+$/, ''))))];
@@ -4057,8 +4234,8 @@ H.tpl_photo_kit = async (a) => {
     // one shot = one media slot playing clip i from its next unused moment, with a slow push so it never sits still
     // each shot starts on its clip's busiest moment that this edit has not used yet (motion energy, tpl_read_video);
     // a clip given as {file, in} keeps its in-point
-    const { readVideo, bestWindow } = await import('./video-read.mjs'), usedW = clips.map(() => []);
-    const vinfo = clips.map((c) => { try { return readVideo(c.file, FFMPEG(), { cacheFile: layersDir(c.file) + '-motion.json' }); } catch { return null; } });
+    const { bestWindow } = await import('./video-read.mjs'), usedW = clips.map(() => []);
+    const vinfo = []; for (const c of clips) { try { vinfo.push(await videoInfo(c.file)); } catch { vinfo.push(null); } } // Premation's analyse_video
     const pick = (i, len) => { const k = i % n, c = clips[k]; let s0;
       if (c.in !== undefined || !vinfo[k]) s0 = (c.in ?? 0) + uses[k] * 3.3; else s0 = bestWindow(vinfo[k], len, usedW[k]);
       usedW[k].push([s0, s0 + len]); return +s0.toFixed(2); };
@@ -4066,10 +4243,12 @@ H.tpl_photo_kit = async (a) => {
       const c = clips[i % n], inPt = pick(i, t1 - t0), use = uses[i % n]++, id = `Shot ${k}`;
       base.push(['tpl_media_slot', { id, x: box.x ?? W / 2, y: box.y ?? Hh / 2, width: box.w ?? W, height: box.h ?? Hh, fit: 'cover', label: use ? `Clip ${(i % n) + 1} · shot ${k}` : `Clip ${(i % n) + 1}`,
         ...(footage ? { media: path.basename(c.file), in: inPt } : { placeholder: PH[k % PH.length] }), start: t0, end: t1 }]);
-      base.push(['tpl_ken_burns', { id, from: box.from ?? 1.02, to: box.to ?? 1.12, at: t0, duration: t1 - t0 }]);
+      // push in or pull out, harder when the music is: never the same Ken Burns on every shot
+      { const e = plan.energyAt(t0), amp = 0.06 + e * 0.1, inward = Rd.next() < 0.5; base.push(['tpl_ken_burns', { id, from: box.from ?? +(inward ? 1.02 : 1.02 + amp).toFixed(3), to: box.to ?? +(inward ? 1.02 + amp : 1.02).toFixed(3), panX: +((Rd.next() - 0.5) * W * 0.04).toFixed(1), at: t0, duration: t1 - t0 }]); }
       return { id, inPt };
     };
-    const whoosh = (t, s = 'sfx-whoosh') => snd.push(['tpl_sfx', { sound: s, at: Math.max(0, t - 0.12) }]);
+    // a cut handed to the director: it picks the transition and its sound from the music there
+    const whoosh = (t) => dcuts.push(+t.toFixed(3));
     const caption = (k, text, t0, t1) => { if (!text) return; const x0 = u * 0.06, yb = Hh - u * 0.08;
       gfx.push(['tpl_shape', { id: `Cap ${k} bar`, shape: 'rect', x: x0 + 4, y: yb - u * 0.028, width: 8, height: u * 0.07, fill: c.accent, start: t0, end: t1 }]);
       gfx.push(['tpl_text', { id: `Cap ${k}`, text: text.toUpperCase(), x: x0 + 22, y: yb, size: Math.round(u * 0.052), font: 'Anton', weight: 400, color: '#FFFFFF', tracking: 3, align: 'left', start: t0, end: t1 }]);
@@ -4079,7 +4258,7 @@ H.tpl_photo_kit = async (a) => {
     const it = a.items ?? [];
     // 0–4: cold open on the first clip, the hook punches in on the beat
     shot(1, 0, 0, B_(4), { from: 1.12, to: 1.0 });
-    fx.push(['tpl_flash', { id: 'Hit 0', at: 0, duration: 0.3, color: '#FFFFFF', peak: 80 }]); snd.push(['tpl_sfx', { sound: 'sfx-impact', at: 0 }]);
+    fx.push(['tpl_flash', { id: 'Hit 0', at: 0, duration: 0.3, color: '#FFFFFF', peak: 70 }]); snd.push(['tpl_sfx', { sound: 'sfx-impact', at: 0, level: -10 }]);
     if (t.eyebrow) { gfx.push(['tpl_text', { id: 'Hook', text: t.eyebrow.toUpperCase(), x: W / 2, y: Hh * 0.55, size: Math.round(u * 0.2), font: 'Anton', weight: 400, color: '#FFFFFF', tracking: 4, start: B_(1), end: B_(3.6) }]);
       gfx.push(['tpl_fit_text', { id: 'Hook', maxWidth: W * 0.86, minSize: 60 }]); gfx.push(['tpl_style', { id: 'Hook', style: 'shadow', color: '#000000', opacity: 0.45, distance: 6, size: 30 }]);
       gfx.push(['tpl_animate', { id: 'Hook', preset: 'zoom_in', at: B_(1), duration: 0.25, from: 2.2 }]); gfx.push(['tpl_animate', { id: 'Hook', preset: 'fade_out', at: B_(3.3), duration: 0.15 }]);
@@ -4087,20 +4266,18 @@ H.tpl_photo_kit = async (a) => {
     // 4–8: quick cuts — 2 beats, 1, 1 — whip, flash, glitch
     shot(2, 1, B_(4), B_(6)); caption(2, it[1], B_(4), B_(6));
     shot(3, 2, B_(6), B_(7), { from: 1.0, to: 1.08 }); shot(4, 3, B_(7), B_(8), { from: 1.15, to: 1.05 });
-    fx.push(['tpl_transition', { id: 'Whip 1', style: 'zoom_blur', at: B_(4) - 0.2, duration: 0.4 }]); whoosh(B_(4));
-    fx.push(['tpl_flash', { id: 'Hit 1', at: B_(6), duration: 0.14, color: '#FFFFFF', peak: 70 }]); whoosh(B_(6), 'sfx-swipe');
-    fx.push(['tpl_glitch', { id: 'Glitch 1', at: B_(7) - 0.05, duration: 0.2, amount: 70 }]); whoosh(B_(7), 'sfx-swipe');
+    whoosh(B_(4)); whoosh(B_(6)); whoosh(B_(7));
     // 8–12: the title as a window onto the footage, then the camera flies through the letters into the shot
     const mi = 4 % n, mc = clips[mi], min = pick(mi, 8 * B), muse = uses[mi]++, mt = (t.title ?? 'SEND IT').toUpperCase();
     // a vertical frame stacks the title's words, so the window onto the footage fills the frame instead of a thin strip
     const wl = vertical && mt.includes(' ') ? mt.split(/\s+/) : [mt], wlong = Math.max(...wl.map((x) => x.length));
     mattes.push(['tpl_text_media', { id: 'Window', text: wl.join('\n'), size: Math.round(Math.min(u * (vertical ? 0.5 : 0.42), (W * 0.86) / (wlong * 0.58), (Hh * 0.8) / (wl.length * 1.05))), /* 0.58: Anton's widest caps (W, M, A) set the fit */ font: 'Anton', weight: 400, placeholder: c.accent, label: `Clip ${mi + 1} · title`, start: B_(8), end: B_(12), ...(footage ? { media: path.basename(mc.file), in: min } : {}) }]);
     for (const m of ['Window matte 1', 'Window matte 2']) mattes.push(['tpl_keys', { id: m, prop: 'scale', keys: [{ t: B_(8), value: 0.7, easing: 'overshoot' }, { t: B_(8) + 0.35, value: 1, easing: 'linear' }, { t: B_(11), value: 1.12, easing: 'easeIn' }, { t: B_(12), value: 22 }] }]);
-    fx.push(['tpl_flash', { id: 'Hit 2', at: B_(8), duration: 0.18, color: c.accent, peak: 70 }]); snd.push(['tpl_sfx', { sound: 'sfx-riser', at: B_(9.6) }]);
+    fx.push(['tpl_flash', { id: 'Hit 2', at: B_(8), duration: 0.18, color: c.accent, peak: 70 }]); if (!a.music || plan.drop != null) snd.push(['tpl_sfx', { sound: 'sfx-riser', at: B_(9.6), level: -12 }]);
     // 12–16: the same clip continues full frame (the letters opened onto it), on the drop
     const s5 = clips[mi]; base.push(['tpl_media_slot', { id: 'Shot 5', x: W / 2, y: Hh / 2, width: W, height: Hh, fit: 'cover', label: `Clip ${mi + 1} · shot 5`, ...(footage ? { media: path.basename(s5.file), in: +(min + 4 * B).toFixed(2) } : { placeholder: PH[1] }), start: B_(12), end: B_(16) }]);
     base.push(['tpl_ken_burns', { id: 'Shot 5', from: 1.18, to: 1.04, at: B_(12), duration: 4 * B }]);
-    fx.push(['tpl_screen_shake', { id: 'Shake 1', at: B_(12), duration: 0.5, amount: Math.round(u * 0.02) }]); snd.push(['tpl_sfx', { sound: 'sfx-boom', at: B_(12) }]);
+    fx.push(['tpl_screen_shake', { id: 'Shake 1', at: B_(12), duration: 0.5, amount: Math.round(u * 0.02) }]); snd.push(['tpl_sfx', { sound: 'sfx-boom', at: B_(12), level: +(-16 + plan.energyAt(B_(12)) * 8).toFixed(1) }]);
     caption(5, it[4 % Math.max(1, it.length)] && it[4], B_(12.5), B_(16));
     // 16–20: two clips at once — side by side (stacked on a vertical frame), sliding in from opposite sides
     const half = vertical ? { w: W, h: Hh / 2 } : { w: W / 2, h: Hh };
@@ -4108,7 +4285,7 @@ H.tpl_photo_kit = async (a) => {
     if (vertical) { base.push(['tpl_keys', { id: L.id, prop: 'x', keys: [{ t: B_(16), value: -W / 2, easing: 'easeOut' }, { t: B_(16) + 0.35, value: W / 2 }] }]); base.push(['tpl_keys', { id: R.id, prop: 'x', keys: [{ t: B_(16), value: W * 1.5, easing: 'easeOut' }, { t: B_(16) + 0.35, value: W / 2 }] }]); }
     else { base.push(['tpl_keys', { id: L.id, prop: 'y', keys: [{ t: B_(16), value: -Hh / 2, easing: 'easeOut' }, { t: B_(16) + 0.35, value: Hh / 2 }] }]); base.push(['tpl_keys', { id: R.id, prop: 'y', keys: [{ t: B_(16), value: Hh * 1.5, easing: 'easeOut' }, { t: B_(16) + 0.35, value: Hh / 2 }] }]); }
     gfx.push(['tpl_shape', { id: 'Split line', shape: 'rect', x: W / 2, y: Hh / 2, width: vertical ? W : 10, height: vertical ? 10 : Hh, fill: c.accent, start: B_(16), end: B_(20) }]);
-    gfx.push(['tpl_animate', { id: 'Split line', preset: vertical ? 'grow_x' : 'grow_y', at: B_(16) + 0.2, duration: 0.3 }]); whoosh(B_(16), 'sfx-whoosh-h');
+    gfx.push(['tpl_animate', { id: 'Split line', preset: vertical ? 'grow_x' : 'grow_y', at: B_(16) + 0.2, duration: 0.3 }]); whoosh(B_(16));
     // 20–24: the athlete (a photo, cut out) over blurred footage, with the stat counting up
     shot(8, 7, B_(20), B_(24), { from: 1.1, to: 1.2 });
     base.push(['tpl_effect', { id: 'Shot 8', type: 'gaussian-blur', params: { blurriness: 22 } }]);
@@ -4136,11 +4313,10 @@ H.tpl_photo_kit = async (a) => {
       gfx.push(['tpl_counter', { id: 'Stat', from: 0, to: num, x: sx, y: sy, at: B_(20.5), duration: 1.4, size: Math.round(u * 0.3), font: 'Anton', color: '#FFFFFF', decimals: String(t.stat).includes('.') ? 1 : 0, start: B_(20), end: B_(24) }]);
       if (t.statLabel) { gfx.push(['tpl_text', { id: 'Stat label', text: t.statLabel.toUpperCase(), x: sx, y: sy + u * 0.2, size: Math.round(u * 0.046), font: 'DM Sans', weight: 800, color: c.accent, tracking: 10, start: B_(20), end: B_(24) }]); gfx.push(['tpl_animate', { id: 'Stat label', preset: 'fade_in', at: B_(21), duration: 0.4 }]); }
       for (let q = 0; q < 6; q++) snd.push(['tpl_sfx', { sound: 'sfx-tick', at: B_(20.5) + q * 0.22, level: -8 }]); }
-    fx.push(['tpl_transition', { id: 'Whip 2', style: 'mad_zoom', at: B_(20) - 0.25, duration: 0.5 }]); whoosh(B_(20), 'sfx-whoosh-h');
+    whoosh(B_(20));
     // 24–28: the burst — four one-beat cuts, each hit different
     for (let q = 0; q < 4; q++) { const t0 = B_(24 + q); shot(9 + q, 8 + q, t0, t0 + B, { from: q % 2 ? 1.2 : 1.0, to: q % 2 ? 1.05 : 1.15 });
-      fx.push(q % 2 ? ['tpl_glitch', { id: `Glitch ${q + 2}`, at: t0 - 0.04, duration: 0.16, amount: 60 }] : ['tpl_flash', { id: `Hit ${q + 3}`, at: t0, duration: 0.12, color: '#FFFFFF', peak: 65 }]);
-      whoosh(t0, 'sfx-swipe'); }
+      whoosh(t0); }
     // 28–32: end card over the opening clip, darkened, on the sub drop
     shot(13, 0, B_(28), duration, { from: 1.0, to: 1.1 });
     base.push(['tpl_shape', { id: 'End shade', shape: 'rect', x: W / 2, y: Hh / 2, width: W, height: Hh, fill: c.dark, opacity: 62, start: B_(28), end: duration }]);
@@ -4155,7 +4331,134 @@ H.tpl_photo_kit = async (a) => {
     if (t.cta) { gfx.push(['tpl_badge', { id: 'End cta', kind: 'pill', x: W / 2, y: ey + u * 0.22, width: Math.max(u * 0.3, t.cta.length * u * 0.024), height: u * 0.075, color: c.accent, text: t.cta.toUpperCase(), textColor: c.dark, size: Math.round(u * 0.03), weight: 800, start: B_(29.5), end: duration }]); gfx.push(['tpl_animate', { id: 'End cta', preset: 'pop_in', at: B_(29.5), duration: 0.35 }]); snd.push(['tpl_sfx', { sound: 'sfx-pop', at: B_(29.5) }]); }
     for (const [tool, args] of [...base, ...mattes, ...fx, ...gfx]) add(tool, args);
     add('tpl_overlay', { id: 'Grain', kind: 'grain', amount: 10 }); add('tpl_overlay', { id: 'Vignette', kind: 'vignette', amount: 28 });
+    // the director's transitions + sounds on every cut, its camera hits on the hook, the quick cuts and the burst
+    applyTransitions((tool, args) => add(tool, args), D.transitions(plan, dcuts, Rd), { accent: c.accent, light: '#FFFFFF', palette: [c.accent, '#FFFFFF'] });
+    for (const [s0, s1] of [[0, B_(4)], [B_(4), B_(8)], [B_(24), B_(28)]]) for (const [j, h] of D.cameraHits(plan, s0, s1, Rd).entries()) add('tpl_cam', { id: `Hit ${s0.toFixed(1)}-${j + 1}`, move: h.move, at: h.at, duration: h.duration, intensity: h.intensity });
     for (const [tool, args] of snd) add(tool, args);
+    if (a.music) add('tpl_music', { id: 'Music', media: path.basename(a.music), at: 0, in: plan.musicIn, duration, level: -3, fadeIn: 0.1, fadeOut: 1.5, analyse: false });
+  } else if (a.kind === 'image_story') {
+    // ONE picture → a film. Everything is decided by the director from the picture and the music: where the sections
+    // fall (phrases, the drop), how long shots last (energy), each shot's camera move (its subject's shape), each cut's
+    // transition and sound (the music there), the grade and every colour (the picture's palette).
+    duration = duration ?? 30;
+    const file = a.files[0], u = Math.min(W, Hh), T = duration, r3 = (x) => +(+x).toFixed(3);
+    const { D, plan, R } = await direct(a, T, path.basename(file));
+    const probe = await photoLayout(file, 'subject', W, Hh, { width: W, x: W / 2, y: Hh / 2 }), Doc = probe.doc, Dw = Doc.width, Dh = Doc.height;
+    const pal = await D.paletteOf(file), painting = /painting|drawing|illustration|artwork|sketch/i.test(Doc.caption ?? '') || /^art-/.test(path.basename(file));
+    const grade = a.look ? { look: a.look, amount: 20 } : D.gradeFor(pal, { kind: painting ? 'painting' : 'photo' });
+    const accent = a.colors?.accent ?? pal.accent;
+    const S = Object.fromEntries(D.sections(plan, [{ id: 'open', w: 1.2 }, { id: 'tour', w: 5 }, { id: 'depth', w: 2.4, onDrop: true }, { id: 'light', w: 1.4 }, { id: 'end', w: 1.4 }]).map((s) => [s.id, s]));
+    // the camera null, its framing (an image point at the frame centre at zoom z, never past the picture's edge), its resolution limit
+    const k0 = Math.max(W / Dw, Hh / Dh), zmax = Math.max(1.15, Math.min(2.4, 1 / (0.7 * k0)));
+    const frame = (cx, cy, z) => { const hx = (Dw * k0 * z) / 2, hy = (Dh * k0 * z) / 2;
+      return { x: r3(Math.min(hx, Math.max(W - hx, W / 2 - (cx - Dw / 2) * k0 * z))), y: r3(Math.min(hy, Math.max(Hh - hy, Hh / 2 - (cy - Dh / 2) * k0 * z))), z: r3(z) }; };
+    // detail shots: named things, then cut-out subjects, then textured regions (edge energy ≥ 60 % of the picture's)
+    const sharp = (await import('sharp')).default, area = Dw * Dh;
+    const edgeOf = async (b) => { try { const left = Math.max(0, Math.round(b.x)), top = Math.max(0, Math.round(b.y));
+      const crop = await sharp(file, { limitInputPixels: false }).extract({ left, top, width: Math.max(8, Math.min(Dw - left, Math.round(b.width))), height: Math.max(8, Math.min(Dh - top, Math.round(b.height))) }).toBuffer();
+      return (await sharp(crop).greyscale().resize(256).convolve({ width: 3, height: 3, kernel: [0, 1, 0, 1, -4, 1, 0, 1, 0], scale: 1, offset: 128 }).stats()).channels[0].stdev; } catch { return 0; } };
+    const edge0 = await edgeOf({ x: 0, y: 0, width: Dw, height: Dh });
+    const iou = (p, q) => { const w = Math.min(p.x + p.width, q.x + q.width) - Math.max(p.x, q.x), h = Math.min(p.y + p.height, q.y + q.height) - Math.max(p.y, q.y); return w > 0 && h > 0 ? (w * h) / Math.min(p.width * p.height, q.width * q.height) : 0; };
+    const cands = [];
+    const push = async (label, b) => { const ar = (b.width * b.height) / area; if (ar < 0.004 || ar > 0.55) return; if (0.8 * Math.min(W / (b.width * k0), Hh / (b.height * k0)) < 1.15) return;
+      if (cands.some((c) => iou(c.b, b) > 0.5)) return; if ((await edgeOf(b)) < 0.6 * edge0) return; cands.push({ label, b }); };
+    for (const o of [...(Doc.objects ?? [])].sort((p, q) => q.bbox.width * q.bbox.height - p.bbox.width * p.bbox.height)) await push(o.label, o.bbox);
+    for (const l of Doc.layers.filter((x) => x.name !== 'Background')) await push(l.name.replace(/\s*\d+$/, '').toLowerCase(), l.bbox);
+    for (const [fx, fy] of [[0.25, 0.4], [0.75, 0.4], [0.5, 0.65], [0.3, 0.7], [0.7, 0.7]]) if (cands.length < 6) await push('', { x: Dw * (fx - 0.2), y: Dh * (fy - 0.2), width: Dw * 0.4, height: Dh * 0.4 });
+    const shots = []; for (const c of cands) { const cx = c.b.x + c.b.width / 2, cy = c.b.y + c.b.height / 2; if (shots.every((s) => Math.hypot(s.cx - cx, s.cy - cy) > 0.12 * Math.hypot(Dw, Dh))) shots.push({ ...c, cx, cy }); if (shots.length === 7) break; }
+    for (const fx of [0.38, 0.62, 0.5]) if (shots.length < 3) shots.push({ label: '', cx: Dw * fx, cy: Dh * 0.5, b: { x: Dw * (fx - 0.35), y: Dh * 0.15, width: Dw * 0.7, height: Dh * 0.7 } });
+    // a name only once: the second "fruit" gets no tag
+    const seen = new Set(); for (const s of shots) { if (s.label && seen.has(s.label)) s.label = ''; else if (s.label) seen.add(s.label); }
+    // ── the camera: keys on a null that carries the picture and its annotations
+    const camKeys = { x: [], y: [], scale: [] }, key = (t, f, easing) => { camKeys.x.push({ t: r3(t), value: f.x, easing }); camKeys.y.push({ t: r3(t), value: f.y, easing }); camKeys.scale.push({ t: r3(t), value: f.z, easing }); };
+    add('tpl_background', { id: 'Black', colors: ['#000000'] });
+    add('tpl_import_layers', { file, mode: 'flat', width: r3(Dw * k0), x: W / 2, y: Hh / 2 });
+    const annot = [], planned = [], hist = [];
+    // open: the whole picture, a reveal chosen by the music (iris when it is calm, a fast push when it is not)
+    const eOpen = plan.energyAt(0.5);
+    key(0, frame(Dw / 2, Dh / 2, eOpen > 0.6 ? 1.18 : 1.0), eOpen > 0.6 ? 'easeOut' : 'linear'); key(S.open.t1 - 0.02, frame(Dw / 2, Dh / 2, eOpen > 0.6 ? 1.0 : 1.08), 'hold');
+    if (eOpen <= 0.6) add('tpl_reveal', { id: 'Picture', style: R.pick(['iris', 'wipe_right', 'wipe_up']), at: 0, duration: r3(Math.min(1.4, S.open.t1 * 0.6)), feather: 40 });
+    // tour: cut grid by energy, one shot per cut, a move per shot by its subject and the music
+    const cuts = D.cutGrid(plan, S.tour.t0, S.tour.t1, { max: shots.length, min: Math.min(3, shots.length) });
+    cuts.forEach((t0, i) => {
+      const t1 = i === cuts.length - 1 ? S.tour.t1 : cuts[i + 1], s = shots[i % shots.length];
+      const z = Math.min(zmax, Math.max(1.15, 0.8 * Math.min(W / (s.b.width * k0), Hh / (s.b.height * k0))));
+      const mv0 = D.cameraMove(plan, t0, s.b, R, hist), { f0, f1, mv, travel } = D.framings(mv0, s, z, frame, { Dw, minPx: 40 });
+      hist.push(mv.move); planned.push({ move: mv.move, travel, fixed: mv.fixed });
+      key(t0, f0, mv.ease); key(t1 - 0.02, f1, 'hold');
+      if (s.label) {
+        // focus brackets on the subject (in picture pixels, so they ride the camera) and its name, in the accent
+        const pad = Math.min(s.b.width, s.b.height) * 0.08, bx = s.b.x - pad, by = s.b.y - pad, bw = s.b.width + pad * 2, bh = s.b.height + pad * 2, L = Math.min(bw, bh) * 0.2, sw = 5 / (k0 * z);
+        const dd = `M${bx} ${by + L} V${by} H${bx + L} M${bx + bw - L} ${by} H${bx + bw} V${by + L} M${bx + bw} ${by + bh - L} V${by + bh} H${bx + bw - L} M${bx + L} ${by + bh} H${bx} V${by + bh - L}`;
+        add('tpl_path', { id: `Focus ${i + 1}`, paths: [{ d: dd, fill: 'none', stroke: '#FFFFFF', strokeWidth: r3(sw), cap: 'square' }], box: [r3(bx - sw), r3(by - sw), r3(bw + 2 * sw), r3(bh + 2 * sw)], x: r3(W / 2 - (Dw * k0) / 2), y: r3(Hh / 2 - (Dh * k0) / 2), scale: r3(k0), start: r3(t0 + 0.12), end: r3(t1) });
+        add('tpl_animate', { id: `Focus ${i + 1}`, preset: 'zoom_in', at: r3(t0 + 0.12), duration: 0.3, from: 1.25 });
+        add('tpl_text', { id: `Tag ${i + 1}`, text: s.label.toUpperCase(), x: r3(W / 2 + (bx - Dw / 2) * k0), y: r3(Hh / 2 + (by - Dh / 2) * k0 - 18 / z), size: r3(40 / z), font: 'Space Grotesk', weight: 700, color: '#FFFFFF', tracking: 4, align: 'left', start: r3(t0 + 0.2), end: r3(t1) });
+        add('tpl_style', { id: `Tag ${i + 1}`, style: 'shadow', color: '#000000', opacity: 0.6, distance: 0, size: 12 });
+        add('tpl_text_fx', { id: `Tag ${i + 1}`, effect: R.pick(['scramble', 'tracking_in', 'blur_in']), at: r3(t0 + 0.2), duration: 0.5 });
+        annot.push(`Focus ${i + 1}`, `Tag ${i + 1}`);
+      }
+    });
+    key(S.tour.t1, frame(Dw / 2, Dh / 2, 1.0), 'hold');
+    // light: the whole picture drifting the way the light falls; end: a pull back under the title
+    const dirL = R.next() < 0.5 ? -1 : 1;
+    key(S.light.t0, frame(Dw * (0.5 - 0.05 * dirL), Dh / 2, 1.12), 'easeInOut'); key(S.light.t1 - 0.02, frame(Dw * (0.5 + 0.05 * dirL), Dh / 2, 1.06), 'hold');
+    key(S.end.t0, frame(Dw / 2, Dh / 2, 1.12), 'easeOut'); key(T, frame(Dw / 2, Dh / 2, 1.0), 'linear');
+    add('tpl_group', { id: 'Cam', children: ['Picture', ...annot], x: W / 2, y: Hh / 2 });
+    for (const p of ['x', 'y', 'scale']) add('tpl_keys', { id: 'Cam', prop: p, keys: camKeys[p] });
+    // colour on the music: the measured grade, held back before the drop and full after it
+    if (grade.look !== 'none') { add('tpl_grade', { id: 'Look', look: grade.look, amount: r3(grade.amount * 0.6), start: 0, end: S.depth.t0 }); add('tpl_grade', { id: 'Look drop', look: grade.look, amount: r3(grade.amount * 1.2), start: S.depth.t0, end: T }); }
+    const trans = D.transitions(plan, [...cuts.slice(1), S.depth.t0, S.light.t0, S.end.t0], R);
+    applyTransitions(add, trans, pal);
+    for (const [j, h] of D.cameraHits(plan, S.tour.t0, S.tour.t1, R).entries()) add('tpl_cam', { id: `Hit ${j + 1}`, move: h.move, at: h.at, duration: h.duration, intensity: h.intensity });
+    // ── depth: the subject cut out over its inpainted plate, the title between them, everything alive
+    const subs = Doc.layers.filter((l) => l.name !== 'Background' && l.depth != null).sort((p, q) => q.depth - p.depth), lead = subs[0], bgl = Doc.layers.find((l) => l.name === 'Background');
+    const title = (t.title ?? Doc.caption?.replace(/\.$/, '') ?? 'Untitled').toUpperCase(), font = a.font ?? (painting ? 'Playfair Display' : 'Anton');
+    const toImg = (x, y) => [Dw / 2 + (x - W / 2) / k0, Dh / 2 + (y - Hh / 2) / k0];
+    const textColour = async (x, y, w, h) => { const [ix, iy] = toImg(x - w / 2, y - h / 2); return D.textOn(file, { x: ix, y: iy, width: w / k0, height: h / k0 }, pal); };
+    if (lead) {
+      const place = { width: r3(Dw * k0), x: W / 2, y: Hh / 2 };
+      add('tpl_import_layers', { file, mode: 'subject', prefix: 'D ', ...place, start: S.depth.t0, end: S.depth.t1 });
+      const spot = await titleSpot(probe, lead, W, Hh, title, Hh * 0.24), tsize = Math.round(Hh * (spot.front ? 0.14 : 0.24));
+      const tc = await textColour(spot.x, spot.y, Math.min(W * 0.8, title.length * tsize * 0.5), tsize);
+      add('tpl_text', { id: 'Title', text: title, x: spot.x, y: spot.y, size: tsize, font, weight: painting ? 700 : 400, color: tc.color, tracking: 6, start: S.depth.t0, end: S.depth.t1 });
+      add('tpl_fit_text', { id: 'Title', maxWidth: W * 0.8, minSize: 60 });
+      if (!spot.front) add('tpl_order', { id: 'Title', position: 'above', relativeTo: 'D Background' });
+      if (spot.front || tc.scrim) add('tpl_style', { id: 'Title', style: 'shadow', color: '#000000', opacity: 0.55, distance: 6, size: 34 });
+      const pdir = R.pick(['left', 'right']), e = plan.energyAt(S.depth.t0 + 0.5);
+      add('tpl_parallax', { style: 'slide', direction: pdir, amount: r3(0.04 + e * 0.04), push: r3(0.06 + e * 0.06), at: S.depth.t0, duration: r3(S.depth.t1 - S.depth.t0), ...(spot.front ? {} : { insert: { Title: bgl ? ((bgl.depth ?? 0.1) + lead.depth) / 2 : 0.4 } }) });
+      add('tpl_text_fx', { id: 'Title', effect: R.pick(['tracking_in', 'blur_in', 'words_in']), at: r3(S.depth.t0 + 0.1), duration: 1.2, amount: 80 });
+      add('tpl_animate', { id: 'Title', preset: 'fade_in', at: r3(S.depth.t0 + 0.1), duration: 0.5 });
+      // the picture comes alive: subjects rock and breathe at their own pace, harder when the music is
+      subs.forEach((l, i) => { add('tpl_loop', { id: `D ${l.name}`, motion: 'sway', speed: r3(0.2 + 0.1 * (i % 3) + e * 0.2), amount: r3(2.2 + e * 2 - 0.4 * (i % 3)) }); });
+      for (const [j, h] of D.cameraHits(plan, S.depth.t0, S.depth.t1, R).entries()) add('tpl_cam', { id: `Depth hit ${j + 1}`, move: h.move, at: h.at, duration: h.duration, intensity: h.intensity });
+    }
+    // ── light: a leak / glints / a flare that starts at the picture's brightest point
+    const thumb = await sharp(file, { limitInputPixels: false }).greyscale().resize(16, 9, { fit: 'fill' }).raw().toBuffer();
+    let bi = 0; for (let i = 1; i < thumb.length; i++) if (thumb[i] > thumb[bi]) bi = i;
+    const bx0 = ((bi % 16) + 0.5) / 16 * W, by0 = (Math.floor(bi / 16) + 0.5) / 9 * Hh;
+    if (pal.key > 0.22 || pal.warmth > 0.15) add('tpl_particles', { id: 'Glints', kind: 'sparkles', amount: r3(20 + plan.energyAt(S.light.t0) * 30), start: S.light.t0, end: S.light.t1 });
+    else add('tpl_overlay', { id: 'Halation', kind: 'halation', amount: 30 });
+    add('tpl_lens_flare', { id: 'Light', x: r3(bx0), y: r3(by0), toX: r3(W - bx0), toY: r3(by0 * 0.9 + Hh * 0.05), color: accent, brightness: 40, at: S.light.t0, duration: r3(S.light.t1 - S.light.t0) });
+    if (t.subtitle) { const tc = await textColour(W / 2, Hh * 0.86, W * 0.7, u * 0.06);
+      add('tpl_text', { id: 'Line', text: t.subtitle, x: W / 2, y: Hh * 0.86, size: Math.round(u * 0.05), font: a.font2 ?? 'Playfair Display', weight: 700, color: tc.color, start: r3(S.light.t0 + 0.2), end: S.light.t1 });
+      add('tpl_style', { id: 'Line', style: 'shadow', color: '#000000', opacity: tc.scrim ? 0.75 : 0.45, distance: 0, size: 24 }); add('tpl_text_fx', { id: 'Line', effect: R.pick(['words_in', 'lines_in', 'blur_in']), at: r3(S.light.t0 + 0.2), duration: 0.8 }); }
+    if (plan.drop != null && plan.drop > S.light.t0 && plan.drop < T - 1) add('tpl_sfx', { sound: 'sfx-riser', at: r3(Math.max(0, plan.drop - 1.6)), level: -14 });
+    // ── end card in the picture's own colours
+    add('tpl_shape', { id: 'Shade', shape: 'rect', x: W / 2, y: Hh / 2, width: W, height: Hh, fill: pal.dark, opacity: 55, start: S.end.t0, end: T });
+    add('tpl_animate', { id: 'Shade', preset: 'fade_in', at: S.end.t0, duration: 0.6 });
+    add('tpl_text', { id: 'End title', text: title, x: W / 2, y: Hh * 0.5, size: Math.round(u * 0.16), font, weight: painting ? 700 : 400, color: pal.light, tracking: 8, start: S.end.t0, end: T });
+    add('tpl_fit_text', { id: 'End title', maxWidth: W * 0.84, minSize: 50 });
+    add('tpl_text_fx', { id: 'End title', effect: R.pick(['tracking_in', 'blur_in']), at: S.end.t0, duration: 1.2, amount: 120 }); add('tpl_animate', { id: 'End title', preset: 'fade_in', at: S.end.t0, duration: 0.6 });
+    if (t.eyebrow) { add('tpl_text', { id: 'End kicker', text: t.eyebrow.toUpperCase(), x: W / 2, y: Hh * 0.36, size: Math.round(u * 0.028), font: 'Space Grotesk', weight: 700, color: accent, tracking: 12, start: S.end.t0, end: T }); add('tpl_animate', { id: 'End kicker', preset: 'fade_in', at: r3(S.end.t0 + 0.4), duration: 0.5 }); }
+    if (t.place) { add('tpl_text', { id: 'End place', text: t.place.toUpperCase(), x: W / 2, y: Hh * 0.62, size: Math.round(u * 0.03), font: 'Space Grotesk', weight: 600, color: pal.light, tracking: 10, start: S.end.t0, end: T }); add('tpl_animate', { id: 'End place', preset: 'slide_in', direction: 'down', distance: 24, at: r3(S.end.t0 + 0.6), duration: 0.5 }); }
+    add('tpl_cam', { id: 'Out', move: 'float', at: S.end.t0, duration: r3(T - S.end.t0), intensity: 0.5 });
+    add('tpl_shape', { id: 'Fade out', shape: 'rect', x: W / 2, y: Hh / 2, width: W, height: Hh, fill: '#000000', start: r3(T - 0.9), end: T });
+    add('tpl_animate', { id: 'Fade out', preset: 'fade_in', at: r3(T - 0.9), duration: 0.9 });
+    add('tpl_overlay', { id: 'Grain', kind: 'grain', amount: painting ? 4 : 8 }); add('tpl_overlay', { id: 'Vignette', kind: 'vignette', amount: 30 });
+    if (a.music) add('tpl_music', { id: 'Music', media: path.basename(a.music), at: 0, in: plan.musicIn, duration: T, level: -3, fadeIn: 0.4, fadeOut: 2, analyse: false });
+    // the plan checked before anything renders
+    const problems = D.checkPlan({ shots: planned, trans, W, H: Hh });
+    note += ` Music in at ${plan.musicIn}s (${Math.round(plan.bpm)} bpm${plan.drop != null ? `, drop ${plan.drop}s` : ''}); grade ${grade.look} ${grade.amount}; accent ${accent}; ${cuts.length} shots (${hist.join(', ')}); transitions ${trans.map((x) => x.style).join(', ')}.` + (problems.length ? ` Plan warnings: ${problems.join('; ')}.` : ' Plan checks passed.');
   } else if (a.kind === 'destination_series') {
     const n = a.files.length, per = 3.1, endLen = 1.5; duration = duration ?? n * per + endLen;
     for (const [i, file] of a.files.entries()) {
@@ -4178,7 +4481,7 @@ H.tpl_photo_kit = async (a) => {
         add('tpl_ken_burns', { id: `${pfx}Picture`, ...[{ from: 1.06, to: 1.18 }, { from: 1.15, to: 1.15, panX: -W * 0.047 }, { from: 1.14, to: 1.03 }][i % 3], at: t0, duration: t1 - t0 });
       }
       for (const [tool, args] of block(i + 1, n, place, region ?? '', t0, t1)) add(tool, args);
-      if (i > 0) add('tpl_transition', { id: `Leak ${i}`, style: 'light_leak', at: t0 - 0.15, duration: 0.75, colors: ['#FF8A3D', '#F2C879', '#FF5E7E'] });
+      if (i > 0) kitCuts.push(t0);
     }
     const e0 = n * per + 0.2;
     add('tpl_shape', { id: 'End BG', shape: 'rect', x: W / 2, y: Hh / 2, width: W, height: Hh, fill: '#0E0D0C', start: e0, end: duration });
@@ -4192,7 +4495,19 @@ H.tpl_photo_kit = async (a) => {
     add('tpl_animate', { id: 'End Rule', preset: 'grow_x', at: e0 + 0.4, duration: 0.5 }); if (t.cta) add('tpl_animate', { id: 'End Line', preset: 'fade_in', at: e0 + 0.55, duration: 0.5 });
     add('tpl_overlay', { id: 'Grain', kind: 'grain', amount: 12 }); add('tpl_overlay', { id: 'Vignette', kind: 'vignette', amount: 40 });
   }
-  const recipe = { template: { name: a.name, width: W, height: Hh, fps: 60, duration, background: a.kind === 'product_reveal' ? c.dark : '#0B0B0B' }, calls };
+  // ── the single-scene kits never stand still and never play silent: a camera that keeps breathing, the director's
+  // beat hits, its transitions on the kit's scene changes (in the picture's colours), and the music on its strongest stretch
+  if (['product_reveal', 'photo_opener', 'event_poster', 'destination_series'].includes(a.kind)) {
+    const { D, plan, R } = await direct(a, duration, a.files.map((f) => path.basename(f)).join('|')), pal = await D.paletteOf(a.files[0]);
+    add('tpl_cam', { id: 'Breath', move: R.pick(['float', 'push_in', 'float']), at: 0, duration, intensity: a.kind === 'destination_series' ? 0.3 : 0.45 });
+    for (const [j, h] of D.cameraHits(plan, 0.6, duration, R).filter((x) => x.move !== 'float' && x.move !== 'handheld').entries()) add('tpl_cam', { id: `Beat ${j + 1}`, move: h.move, at: h.at, duration: h.duration, intensity: +(h.intensity * 0.7).toFixed(2) });
+    if (kitCuts.length) applyTransitions(add, D.transitions(plan, kitCuts, R), pal, 'Scene');
+    if (a.kind === 'product_reveal') add('tpl_loop', { id: 'Product', motion: 'sway', speed: 0.25, amount: 1.2 });
+    if (a.kind === 'event_poster') { add('tpl_loop', { id: 'Star', motion: 'sway', speed: 0.3, amount: 0.8 }); add('tpl_loop', { id: 'Glow', motion: 'pulse', speed: +(plan.bpm / 120).toFixed(2), amount: 0.06 }); }
+    if (a.music) add('tpl_music', { id: 'Music', media: path.basename(a.music), at: 0, in: plan.musicIn, duration, level: -4, fadeIn: 0.3, fadeOut: 1.2, analyse: false });
+    note += ` Music in at ${plan.musicIn}s; ${kitCuts.length} director transitions.`;
+  }
+  const recipe = { template: { name: a.name, width: W, height: Hh, fps: a.fps ?? (['image_story', 'destination_series', 'photo_opener', 'event_poster', 'product_reveal'].includes(a.kind) ? 30 : 60), duration, background: a.kind === 'product_reveal' ? c.dark : '#0B0B0B' }, calls };
   const { failed } = await buildFromRecipe(recipe, { name: a.name });
   writeRecipe(await keyOf(a.name), recipe);
   await call('save_project').catch(() => {});

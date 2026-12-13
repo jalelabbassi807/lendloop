@@ -599,7 +599,10 @@ export const setExpressionDef: AiToolDef = {
     'loopIn, valueAtTime(t), velocity, speed, linear/ease/easeIn/easeOut, clamp, random, seedRandom, noise, ' +
     'Math, posterizeTime, thisComp.layer("Name").transform.position, effect("Name")("Param"), ' +
     'thisLayer, inPoint/outPoint, index, parent, marker, audio, ctrl(name). ' +
-    'Expressions OVERRIDE keyframed values. Pass an empty string to remove.',
+    'Expressions OVERRIDE keyframed values. Pass an empty string to remove. ' +
+    'On a text layer, prop "sourceText" drives the text itself (a number or string result becomes the text), ' +
+    'so one layer can be a counter: Math.round(linear(time, 0, 2, 0, 1500))  or  ' +
+    '"$" + ease(time, 0.5, 2.5, 0, 250).toFixed(0) (toLocaleString is not available; insert separators yourself).',
   inputSchema: {
     type: 'object',
     additionalProperties: false,

@@ -109,6 +109,7 @@ function toolActivity(): Record<string, string> {
     list_capabilities: reading,
     list_presets: reading,
     analyse_audio: reading,
+    analyse_video: reading,
     inspect_layers: reading,
     list_fonts: reading,
     get_export_status: reading,

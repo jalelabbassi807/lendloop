@@ -712,7 +712,9 @@ function expressionOf(info: PropertyInfo | undefined, member: number, members: n
 async function trackExpressionOf(nodeId: string, prop: string): Promise<{ source: string; enabled: boolean; error: string } | null> {
   const tree = await treeOf(nodeId);
   const r = trackRefIn(tree, prop);
-  return r ? expressionOf(r.info, r.member, r.members.length) : null;
+  if (r) return expressionOf(r.info, r.member, r.members.length);
+  // An API path the track catalog does not name (Source Text: `text/sourceText`).
+  return expressionOf(tree?.nodes.get(prop), 0, 1);
 }
 
 /** Paths of the layer's properties an enabled expression drives (any member of a vector). */
@@ -863,9 +865,18 @@ export function createAnimFacade(session: AiEngineSession = freeSession()): Anim
       if (id) await session.apply([{ type: 'updateKeyframes', patches: [{ id, roving, spatialIn: [], spatialOut: [] }] } as Command]);
     },
     setExpression: async (nodeId, prop, src) => {
-      await treeOf(nodeId);
+      const tree = await treeOf(nodeId);
       const r = propRefForTrack(nodeId, prop);
-      if (!r || !r.members.includes(prop)) throw new AiEngineError('unsupported', `${LEGACY_GAPS.expression}: ${prop}`);
+      if (!r || !r.members.includes(prop)) {
+        // An API path the track catalog does not name, e.g. a text layer's
+        // Source Text (`text/sourceText`): the property's own expression.
+        if (tree?.nodes.get(prop)?.kind === 'property') {
+          const enabled = (await trackExpressionOf(nodeId, prop))?.enabled ?? true;
+          await session.apply([{ type: 'setExpression', prop: { layer: nodeId, path: prop }, source: src, enabled } as Command]);
+          return;
+        }
+        throw new AiEngineError('unsupported', `${LEGACY_GAPS.expression}: ${prop}`);
+      }
       // A rewrite keeps the expression's enabled state (a new one is on).
       const enabled = (await trackExpressionOf(nodeId, prop))?.enabled ?? true;
       // One member of an unseparated vector is Premation's per-dimension

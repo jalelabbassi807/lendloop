@@ -219,8 +219,9 @@ describe('the tool surface itself', () => {
     // get_job_status, get_editor_context, describe_asset — every engine job the
     // user had and the model could not reach.
     // +4: set/get_template_fields, create/fill_media_slot (templates: Essential Graphics fields, media slots).
-    expect(ALL_TOOL_DEFS).toHaveLength(89);
-    expect(ALL_TOOL_DEFS.filter((t) => t.kind === 'read')).toHaveLength(16);
+    // +1: analyse_video — the only way to learn where a clip moves, cuts and drifts.
+    expect(ALL_TOOL_DEFS).toHaveLength(90);
+    expect(ALL_TOOL_DEFS.filter((t) => t.kind === 'read')).toHaveLength(17);
     expect(ALL_TOOL_DEFS.filter((t) => t.kind === 'write')).toHaveLength(57);
     expect(ALL_TOOL_DEFS.filter((t) => t.kind === 'compose')).toHaveLength(16);
   });

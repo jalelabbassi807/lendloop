@@ -15,7 +15,9 @@ import { pathToFileURL } from 'node:url';
 import { readFile, writeFile, mkdir, unlink, readdir, access, rm, copyFile, stat } from 'node:fs/promises';
 import { writeFileAtomic } from './atomicWrite';
 import { initDialogDirs, rememberDir, rememberedDir } from './dialogDirs';
-import { localFileCorsOrigin, localFileUrlToPath } from './localFileUrl';
+import { localFileContentType, localFileCorsOrigin, localFileUrlToPath, parseByteRange } from './localFileUrl';
+import { createReadStream } from 'node:fs';
+import { Readable } from 'node:stream';
 import { EngineHost, registerEngineIpc, type SharedTextureApi } from './engineHost';
 import { handleEngineUnavailable } from './engineUnavailable';
 import { spawn } from 'node:child_process';
@@ -1341,6 +1343,20 @@ function registerLocalFileProtocol(): void {
     if (!filePath) return new Response(null, { status: 400 });
     // A cross-origin fetch needs the CORS header; the app's own pages only.
     const allow = localFileCorsOrigin(request.headers.get('origin'), DEV_SERVER_URL);
+    // Byte ranges (206): media elements seek with them, and an MP4 will not even open without (parseByteRange).
+    const range = request.headers.get('range');
+    if (range) {
+      let size = 0;
+      try { size = (await stat(filePath)).size; } catch { return new Response(null, { status: 404 }); }
+      const span = parseByteRange(range, size);
+      if (span === 'unsatisfiable') return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+      if (span) {
+        const body = Readable.toWeb(createReadStream(filePath, { start: span.start, end: span.end })) as unknown as ReadableStream;
+        const headers = new Headers({ 'Content-Type': localFileContentType(filePath), 'Accept-Ranges': 'bytes', 'Content-Length': String(span.end - span.start + 1), 'Content-Range': `bytes ${span.start}-${span.end}/${size}` });
+        if (allow !== null) headers.set('Access-Control-Allow-Origin', allow);
+        return new Response(body, { status: 206, headers });
+      }
+    }
     const res = await net.fetch(pathToFileURL(filePath).href);
     if (allow === null) return res;
     const headers = new Headers(res.headers);

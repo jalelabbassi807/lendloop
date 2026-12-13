@@ -21,3 +21,12 @@ export {
   type AudioAnalysis,
   type AnalyseOptions,
 } from './analyse';
+export {
+  analyseStructure,
+  energyCurve,
+  pickDownbeats,
+  ENERGY_WINDOW_SEC,
+  ENERGY_FLOOR_DB,
+  type AudioStructure,
+  type StructureOptions,
+} from './structure';
