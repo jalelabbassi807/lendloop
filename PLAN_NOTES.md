@@ -87,7 +87,32 @@ three behaviour changes.
 - New projects carry an empty "Composition 1" next to the requested comp at times.
 - `save_project` when no project is open returns an error (harmless).
 
+## GTX 1060 PC (Windows 11) — done 2026-12-13
+
+Checkout: `E:\AI\lendloop`. Engine + ffmpeg from the v1.2.8 Windows release,
+installed per-user with `Premation-Setup-Windows.exe /S /currentuser /D=E:\AI\premation-dl\app`.
+Node 26.13, npm 11.20. `npm install`, `build:local`, `electron:compile` clean.
+`npm install` skipped the Electron download: run `node node_modules/electron/install.js`.
+
+- Start: `powershell -ExecutionPolicy Bypass -File bridge\start-premation.ps1 -Headless`
+  (a real window; `-Headless` only answers the Save prompts). The door is a named
+  pipe, address in `%USERPROFILE%\.premation-bridge\userData\mcp\endpoint.json`;
+  `bridge/mcp/index.js` and `.mcp.json` now find it on both platforms.
+- GPU: `gpu_ready adapter="NVIDIA GeForce GTX 1060 6GB" backend=D3D12` (Dawn picks
+  D3D12 on Windows, not Vulkan).
+- T1: PASS through the bridge, `render_frame` in 22 ms.
+- **MP4 export works here.** `render "BuyDirect Logo Reveal.motion" --out x.mp4`:
+  300 frames, 1920×1080, 30 fps, H.264 yuv420p, **6.7 s** (vs 286 s of
+  `render_frame` + ffmpeg in the container, where export stalled). So the stall is
+  container-only. Needs `FFMPEG_PATH` = the release's `resources\ffmpeg\ffmpeg.exe`
+  (the launcher sets it); without it: "starting the encoder: the executable was not found".
+- Output matches the container MP4 frame for frame in timing; the wordmark font
+  renders slightly wider (different system font fallback), PSNR 25 dB average.
+  File: `bridge/results/BuyDirect-logo-reveal-10s-win-gpu.mp4`.
+- First launch once showed a window titled "Error" with no engine started; a
+  restart fixed it and it has not come back. Logs now go to `app.log` / `app.err.log`.
+
 ## Next step
 
-On the PC with the GTX 1060: same build, no `VK_ICD_FILENAMES` (real Vulkan),
-then MP4 export (`export_video` or `render --out x.mp4`) and timing vs SwiftShader.
+On the 1060: render with the real-3D features that time out under SwiftShader
+(lighting, extrusion, motion blur) and see if they are usable now.

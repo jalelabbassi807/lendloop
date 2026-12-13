@@ -73,6 +73,23 @@ xvfb-run -a "$(node -p "require('electron')")" dist-electron/main.js --no-sandbo
   render "bridge/results/projects/T3 Logo Reveal (fixed in T4).motion" --format png --range 39-39 --out f.png
 ```
 
+## Windows (real GPU)
+
+```powershell
+npm install; node node_modules/electron/install.js
+npm run build:local; npm run electron:compile
+# engine + ffmpeg from the release, installed per-user into a folder of your choice
+.\Premation-Setup-Windows.exe /S /currentuser /D=E:\AI\premation-dl\app
+$env:PREMATION_APP_DIR = 'E:\AI\premation-dl\app'   # the default
+powershell -ExecutionPolicy Bypass -File bridge\start-premation.ps1 -Headless
+node bridge/mcp-call.mjs script bridge/tests/t1.json --save-images bridge/out/t1
+```
+
+Export straight to MP4 (works on Windows; it stalls only in the Linux container):
+set `MOTION_EDITION=local`, `PREMATION_ENGINE_PATH=<app>\resources\engine\premation-engine.exe`,
+`FFMPEG_PATH=<app>\resources\ffmpeg\ffmpeg.exe`, then
+`electron dist-electron/main.js --user-data-dir=<other dir> render <project.motion> --out x.mp4`.
+
 ## Tips for driving it
 
 - Call `save_project` before `create_project` / `open_project`. Unsaved work is

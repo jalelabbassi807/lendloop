@@ -16,7 +16,9 @@
 const path = require('node:path');
 const fs = require('node:fs');
 
-process.env.PREMATION_MCP_DIR ||= '/home/user/.premation-bridge/userData/mcp';
+process.env.PREMATION_MCP_DIR ||= process.platform === 'win32'
+  ? path.join(require('node:os').homedir(), '.premation-bridge', 'userData', 'mcp')
+  : '/home/user/.premation-bridge/userData/mcp';
 
 const bundle = path.join(__dirname, '..', '..', 'build', 'mcp', 'premation-mcp.cjs');
 if (!fs.existsSync(bundle)) {
