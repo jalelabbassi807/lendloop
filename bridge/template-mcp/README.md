@@ -278,6 +278,12 @@ from your photos, laid out from what the reader finds in them (every step stays 
   of it; when the subject fills the frame the title goes in front, lower third, with a soft shadow.
 - `destination_series` — one scene per photo with chapter captions, light-leak transitions and an end card; the
   first in depth only when it has one clean compact subject (`depth: false` turns it off), the rest Ken Burns.
+- `event_poster` — any aspect ratio. The headliner (file 1) is cut out in front of a stacked full-width headline
+  with a colour glow. File 2 is optional: a soft duotone texture plate. Also date / venue, a price sticker and a
+  lineup ticker (`items`). The performer is as large as it can be while every headline line stays readable,
+  measured on its real cut-out: a line is at most ¼ hidden and no two neighbouring letters are lost; otherwise the
+  headline comes in front. A side the photo crops sits on the frame edge. Wide frames split into a headline column
+  and a performer half.
 Example: `bridge/tests/template-mcp/photo-kits.json`.
 
 Gallery test (`bridge/tests/template-mcp/layers-gallery.mjs`): reads every picture of

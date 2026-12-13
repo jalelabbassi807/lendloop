@@ -128,5 +128,138 @@
    "format": "mp4",
    "fileName": "Kit Series"
   }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit Poster",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_photo_kit",
+  "args": {
+   "kind": "event_poster",
+   "name": "Kit Poster",
+   "width": 1080,
+   "height": 1350,
+   "files": [
+    "E:\\AI\\template-pack\\tests\\web\\fp-dancer-sattriya.png",
+    "E:\\AI\\template-pack\\tests\\web\\fp-city-muscat.png"
+   ],
+   "texts": {
+    "eyebrow": "RIVERSIDE ARTS WEEK",
+    "title": "Night of Classical Dance",
+    "date": "Sat 14 March",
+    "place": "Open Air Stage",
+    "region": "8 PM",
+    "price": "Free entry"
+   },
+   "items": [
+    "Sattriya",
+    "Kathak",
+    "Odissi",
+    "Live percussion",
+    "Late food market"
+   ],
+   "colors": {
+    "accent": "#FF5A36",
+    "dark": "#1A0F1F"
+   }
+  }
+ },
+ {
+  "tool": "tpl_export",
+  "args": {
+   "format": "mp4",
+   "fileName": "Kit Poster"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit Poster Story",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_photo_kit",
+  "args": {
+   "kind": "event_poster",
+   "name": "Kit Poster Story",
+   "width": 1080,
+   "height": 1920,
+   "files": [
+    "E:\\AI\\template-pack\\tests\\web\\fp-dancer-peacock.png"
+   ],
+   "texts": {
+    "eyebrow": "BODY ART FESTIVAL",
+    "title": "Colour Is Skin Deep",
+    "date": "June 6–8",
+    "place": "Harbour Halls",
+    "price": "€18"
+   },
+   "items": [
+    "Live painting",
+    "Masterclasses",
+    "Photo walk",
+    "Night show"
+   ],
+   "colors": {
+    "accent": "#E7C14B",
+    "dark": "#06232B"
+   }
+  }
+ },
+ {
+  "tool": "tpl_export",
+  "args": {
+   "format": "mp4",
+   "fileName": "Kit Poster Story"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit Poster Wide",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_photo_kit",
+  "args": {
+   "kind": "event_poster",
+   "name": "Kit Poster Wide",
+   "width": 1920,
+   "height": 1080,
+   "files": [
+    "E:\\AI\\template-pack\\tests\\web\\fp-sax-tuvan.png"
+   ],
+   "texts": {
+    "eyebrow": "STEPPE SOUNDS",
+    "title": "Brass of the Steppe",
+    "date": "Fri 22 Aug",
+    "place": "City Square",
+    "region": "7 PM",
+    "price": "Free"
+   },
+   "items": [
+    "Wind orchestra",
+    "Throat singing",
+    "Cham dance",
+    "Street food"
+   ],
+   "colors": {
+    "accent": "#2EC4B6",
+    "dark": "#14110F"
+   }
+  }
+ },
+ {
+  "tool": "tpl_export",
+  "args": {
+   "format": "mp4",
+   "fileName": "Kit Poster Wide"
+  }
  }
 ]

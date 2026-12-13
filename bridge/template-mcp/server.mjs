@@ -3752,14 +3752,15 @@ async function cameraParallax({ strength = 900, move = 'drift_parallax', at = 0,
 };
 
 // ── photo kits: complete templates from your own pictures, laid out from what the picture holds ─
-const PHOTO_KITS = ['product_reveal', 'photo_opener', 'destination_series'];
+const PHOTO_KITS = ['product_reveal', 'photo_opener', 'destination_series', 'event_poster'];
 tools.push({ name: 'tpl_photo_kit', description: 'A complete, designed template from your own photo(s), laid out from what the reader finds in them: ' +
     'product_reveal — the product cut out on a studio backdrop, a light sweep, callouts placed along the product\'s own axis, title / specs / price / call to action; ' +
     'photo_opener — depth parallax with the title BEHIND the subject, kicker and place line; ' +
     'destination_series — one scene per photo (the first in depth if it has one clean compact subject — depth:false turns it off — the rest Ken Burns), chapter captions, light-leak transitions, end card. ' +
-    'texts: eyebrow, title, subtitle, specs, price, cta, place, region; items: callout labels (product) or "PLACE|REGION" per photo (series). Every step is a recipe step (tpl_edit_step, tpl_retheme…).',
+    'event_poster — the headliner (file 1) cut out in front of a stacked full-width headline and a colour glow, an optional texture plate (file 2, duotone), date / venue, price sticker, lineup ticker (items); any aspect ratio. ' +
+    'texts: eyebrow, title, subtitle, specs, price, cta, place, region, date; items: callout labels (product) or "PLACE|REGION" per photo (series). Every step is a recipe step (tpl_edit_step, tpl_retheme…).',
   inputSchema: { type: 'object', required: ['kind', 'name', 'files'], properties: { kind: { type: 'string', enum: PHOTO_KITS }, name: STR, files: { type: 'array', items: STR, minItems: 1, maxItems: 8 },
-    texts: { type: 'object', properties: { eyebrow: STR, title: STR, subtitle: STR, specs: STR, price: STR, cta: STR, place: STR, region: STR } }, items: { type: 'array', items: STR },
+    texts: { type: 'object', properties: { eyebrow: STR, title: STR, subtitle: STR, specs: STR, price: STR, cta: STR, place: STR, region: STR, date: STR } }, items: { type: 'array', items: STR },
     colors: { type: 'object', properties: { accent: COLOR, dark: COLOR, light: COLOR } }, depth: { type: 'boolean' }, width: { type: 'integer', default: 1920 }, height: { type: 'integer', default: 1080 }, duration: NUM } } });
 
 /** A picture's layers and their placement in a W×H frame (x, y = picture centre; width = picture width in the frame). */
@@ -3813,7 +3814,8 @@ H.tpl_photo_kit = async (a) => {
     add('tpl_overlay', { id: 'Paper', kind: 'grain', amount: 10 });
     add('tpl_import_layers', { file: a.files[0], mode: 'subject', only: [subj.name], rename: { [subj.name]: 'Product' }, ...place });
     add('tpl_style', { id: 'Product', style: 'shadow', color: '#000000', opacity: 0.7, distance: 26, size: 38, angle: 120 });
-    add('tpl_keys', { id: 'Product', prop: 'x', keys: [{ t: 0, value: place.x + W * 0.2, easing: 'easeOut' }, { t: 1.3, value: place.x - 24, easing: 'linear' }, { t: duration, value: place.x - 50 }] });
+    const px = place.x + (subj.bbox.x + subj.bbox.width / 2 - probe.doc.width / 2) * sFit; // the layer's own centre
+    add('tpl_keys', { id: 'Product', prop: 'x', keys: [{ t: 0, value: px + W * 0.2, easing: 'easeOut' }, { t: 1.3, value: px - 24, easing: 'linear' }, { t: duration, value: px - 50 }] });
     add('tpl_keys', { id: 'Product', prop: 'rotation', keys: [{ t: 0, value: 9, easing: 'easeOut' }, { t: 1.3, value: 0 }] });
     add('tpl_animate', { id: 'Product', preset: 'fade_in', at: 0, duration: 0.5 });
     add('tpl_shine', { id: 'Product', at: 1.5, duration: 1.1, width: 180, intensity: 80, angle: 35 });
@@ -3885,6 +3887,94 @@ H.tpl_photo_kit = async (a) => {
     if (t.subtitle) { add('tpl_text', { id: 'Kicker', text: t.subtitle, x: W * 0.24, y: Hh * 0.09, size: Math.round(Hh * 0.03), font: 'DM Sans', weight: 700, color: '#FFFFFF', tracking: 10, align: 'left' }); add('tpl_shape', { id: 'Accent', shape: 'rect', x: W * 0.24 + 60, y: Hh * 0.12, width: 120, height: 5, fill: c.accent }); add('tpl_text_fx', { id: 'Kicker', effect: 'tracking_in', at: 0.8, duration: 1.0 }); add('tpl_animate', { id: 'Kicker', preset: 'fade_in', at: 0.8, duration: 0.6 }); add('tpl_animate', { id: 'Accent', preset: 'grow_x', at: 1.2, duration: 0.6 }); }
     if (t.place) { add('tpl_text', { id: 'Place', text: t.place, x: W * 0.05, y: Hh * 0.926, size: Math.round(Hh * 0.028), font: 'DM Sans', weight: 700, color: '#FFFFFF', tracking: 6, align: 'left' }); add('tpl_animate', { id: 'Place', preset: 'slide_in', at: 1.4, duration: 0.7, direction: 'left', distance: 60 }); }
     add('tpl_grade', { id: 'Grade', look: 'punchy', amount: 25 }); add('tpl_overlay', { id: 'Vignette', kind: 'vignette', amount: 40 });
+  } else if (a.kind === 'event_poster') {
+    duration = duration ?? 7;
+    const probe = await photoLayout(a.files[0], 'subject', W, Hh, { width: W, x: W / 2, y: Hh / 2 });
+    const D = probe.doc, star = D.layers.filter((l) => l.name !== 'Background').sort((p, q) => q.area - p.area)[0];
+    if (!star) throw new Error(`No performer found in ${a.files[0]} (Florence-2 detected: ${(D.objects ?? []).map((o) => o.label).join(', ') || 'nothing'}).`);
+    const u = Math.min(W, Hh), wide = W > Hh * 1.15, tickH = a.items?.length ? Math.round(Hh * 0.046) : 0, b = star.bbox, m = 4;
+    // where the photo crops the performer, that side sits on the frame edge (a straight cut never shows mid-frame)
+    const cropB = b.y + b.height > D.height - m, cropL = b.x < m, cropR = b.x + b.width > D.width - m;
+    // wide frames: performer in one half, headline column in the other (the performer's cropped side decides which)
+    const side = wide && cropL && !cropR ? 'left' : 'right';
+    const reg = !wide ? { x0: 0, x1: W } : side === 'right' ? { x0: W * 0.46, x1: W } : { x0: 0, x1: W * 0.54 };
+    const col = !wide ? { x0: W * 0.05, x1: W * 0.95 } : side === 'right' ? { x0: W * 0.06, x1: W * 0.5 } : { x0: W * 0.55, x1: W * 0.95 };
+    const bottomY = cropB ? Hh - tickH * 0.5 : Hh * (wide ? 0.9 : 0.88);
+    // cropped on both sides (a bust): it fills the width and moves down instead of shrinking, so no straight edge shows
+    const both = cropL && cropR, sMax = both ? (reg.x1 - reg.x0) / b.width : Math.min((Hh * (wide ? 0.86 : cropB ? 0.72 : 0.66)) / b.height, ((reg.x1 - reg.x0) * (cropL || cropR ? 1 : 0.92)) / b.width);
+    const placeAt = (s, dy = 0) => {
+      const half = (b.width * s) / 2; // a full figure stands right of centre in portrait frames, clear of the date block bottom-left
+      let cx = !wide ? (cropB ? W / 2 : W * 0.6) : side === 'right' ? W * 0.7 : W * 0.3;
+      if (cropR && !cropL) cx = (wide ? W : reg.x1) - half; else if (cropL && !cropR) cx = (wide ? 0 : reg.x0) + half;
+      return { s, width: D.width * s, x: cx - (b.x + b.width / 2 - D.width / 2) * s, y: bottomY + dy - (b.y + b.height - D.height / 2) * s };
+    };
+    // the headline: words stacked into up to three lines filling the column; the last line in the accent
+    const words = (t.title ?? 'LIVE').toUpperCase().split(/\s+/).filter(Boolean), nl = Math.min(3, words.length), lines = [];
+    { const per = words.join(' ').length / nl; let cur = ''; for (const w of words) { if (cur && (cur + ' ' + w).length > per * 1.15 && lines.length < nl - 1) { lines.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; } lines.push(cur); }
+    // measured on Anton: caps are 0.86 × size tall; centred text has its caps from y − 0.58·size to y + 0.28·size,
+    // left-aligned text sits on y (baseline). Lines are laid out by their real cap boxes.
+    const colW = col.x1 - col.x0, capH = (z) => z * 0.86, lead = (z) => z * 0.14;
+    let sizes = lines.map((ln) => Math.min(colW / (ln.length * 0.46), Hh * (wide ? 0.19 : lines.length === 1 ? 0.32 : 0.21)));
+    const tot = () => sizes.reduce((p, z, i) => p + capH(z) + (i ? lead(z) : 0), 0), cap = Hh * (wide ? 0.46 : Hh / W > 1.5 ? 0.36 : 0.42);
+    if (tot() > cap) sizes = sizes.map((z) => (z * cap) / tot());
+    sizes = sizes.map(Math.round);
+    const eyeH = t.eyebrow ? Hh * 0.045 : 0;
+    let y = wide ? Hh * 0.46 - (eyeH + tot() + Hh * 0.2) / 2 + eyeH : Hh * 0.075 + eyeH;
+    const boxes = lines.map((ln, i) => { if (i) y += lead(sizes[i]); const z = sizes[i], w = Math.min(colW, ln.length * 0.46 * z), top = y; y += capH(z);
+      return { ln, size: z, top, cy: top + capH(z) / 2, h: capH(z), w, cx: wide ? col.x0 + w / 2 : W / 2, ty: wide ? top + capH(z) : top + z * 0.58 }; });
+    const headBottom = y;
+    // the performer as large as possible while every headline line stays readable behind them (≤ 28 % of a line covered)
+    const { decodeRgba } = await import('./sam-layers.mjs');
+    const img = decodeRgba(path.join(probe.dir, star.png), FFMPEG(), 100000), k = img.w / b.width;
+    const cover = (p, bx) => { const cols = []; let c = 0, n = 0; const ox = p.x - p.width / 2, oy = p.y - (D.height * p.s) / 2, bh = bx.h;
+      for (let xx = bx.cx - bx.w / 2; xx < bx.cx + bx.w / 2; xx += 4) { let cc = 0, nn = 0; for (let yy = bx.cy - bh / 2; yy < bx.cy + bh / 2; yy += 4) { nn++;
+        const ix = Math.floor(((xx - ox) / p.s - b.x) * k), iy = Math.floor(((yy - oy) / p.s - b.y) * k);
+        if (ix >= 0 && iy >= 0 && ix < img.w && iy < img.h && img.rgba[(iy * img.w + ix) * 4 + 3] > 128) cc++; } cols.push(nn ? cc / nn : 0); }
+      const win = Math.max(1, Math.round((bx.size * 0.92) / 4)); let worst = 0;
+      for (let i = 0; i + win <= cols.length; i++) { let q = 0; for (let j = i; j < i + win; j++) q += cols[j]; worst = Math.max(worst, q / win); }
+      return { line: cols.reduce((p, q) => p + q, 0) / (cols.length || 1), worst }; };
+    // readable: at most a quarter of a line hidden, and never two neighbouring letters mostly gone
+    const legible = (p) => boxes.every((bx) => { const r = cover(p, bx); return r.line <= 0.25 && r.worst <= 0.5; });
+    let place = null;
+    search: for (const f of both ? [1] : [1, 0.92, 0.84, 0.76, 0.68, 0.6]) for (const dy of cropB ? [0, 0.06, 0.12, 0.18, 0.24, 0.3].map((q) => q * Hh) : [0]) { const p = placeAt(sMax * f, dy); if (legible(p)) { place = p; break search; } }
+    const front = !place; if (front) place = placeAt(sMax);
+    const top = place.y + (b.y - D.height / 2) * place.s, cxStar = place.x + (b.x + b.width / 2 - D.width / 2) * place.s, wStar = b.width * place.s;
+    add('tpl_background', { id: 'Backdrop', colors: [c.dark, '#000000'], kind: 'radial', centerX: Math.round((cxStar / W) * 100), centerY: 45, radius: 95 });
+    // a second picture is a texture plate behind everything: duotone, soft, low
+    if (a.files[1]) {
+      add('tpl_import_layers', { file: a.files[1], mode: 'flat', prefix: 'Plate ', width: Math.max(W, (Hh * 16) / 9), x: W / 2, y: Hh / 2 });
+      add('tpl_effect', { id: 'Plate Picture', type: 'gaussian-blur', params: { blurriness: 18 } });
+      add('tpl_set', { id: 'Plate Picture', opacity: 28 });
+      add('tpl_ken_burns', { id: 'Plate Picture', from: 1.04, to: 1.14, at: 0, duration });
+      add('tpl_grade', { id: 'Plate Tone', look: 'duotone', amount: 70 });
+    }
+    add('tpl_shape', { id: 'Glow', shape: 'ellipse', x: cxStar, y: top + (bottomY - top) * 0.42, width: Math.min(W * 0.9, wStar * 1.4), height: (bottomY - top) * 0.95, fill: c.accent, opacity: 55 });
+    add('tpl_effect', { id: 'Glow', type: 'gaussian-blur', params: { blurriness: Math.round(u * 0.16) } });
+    if (t.eyebrow) { add('tpl_text', { id: 'Eyebrow', text: t.eyebrow.toUpperCase(), x: wide ? col.x0 + 4 : W / 2, y: boxes[0].top - Hh * 0.03, size: Math.round(u * 0.026), font: 'DM Sans', weight: 700, color: c.light, tracking: 12, ...(wide ? { align: 'left' } : {}) }); add('tpl_animate', { id: 'Eyebrow', preset: 'fade_in', at: 0, duration: 0.6 }); }
+    boxes.forEach((bx, i) => { const id = `Head ${i + 1}`;
+      add('tpl_text', { id, text: bx.ln, x: wide ? col.x0 : W / 2, y: bx.ty, size: bx.size, font: 'Anton', weight: 400, color: i === boxes.length - 1 && boxes.length > 1 ? c.accent : c.light, tracking: 2, ...(wide ? { align: 'left' } : {}) });
+      add('tpl_fit_text', { id, maxWidth: colW, minSize: 40 });
+      add('tpl_animate', { id, preset: 'slide_in', direction: 'down', distance: Math.round(Hh * 0.05), at: 0.15 + i * 0.12, duration: 0.7 });
+      add('tpl_animate', { id, preset: 'fade_in', at: 0.15 + i * 0.12, duration: 0.45 }); });
+    // the headliner: cut out, rises into place, then breathes
+    add('tpl_import_layers', { file: a.files[0], mode: 'subject', only: [star.name], rename: { [star.name]: 'Star' }, width: place.width, x: place.x, y: place.y });
+    add('tpl_style', { id: 'Star', style: 'shadow', color: '#000000', opacity: 0.55, distance: 0, size: 60 });
+    const sy = place.y + (b.y + b.height / 2 - D.height / 2) * place.s;
+    add('tpl_keys', { id: 'Star', prop: 'y', keys: [{ t: 0.35, value: sy + Hh * 0.1, easing: 'easeOut' }, { t: 1.5, value: sy, easing: 'linear' }, { t: duration, value: sy - Hh * 0.012 }] });
+    add('tpl_animate', { id: 'Star', preset: 'fade_in', at: 0.35, duration: 0.6 });
+    add('tpl_animate', { id: 'Glow', preset: 'fade_in', at: 0.2, duration: 1.2 });
+    // no size keeps the headline readable behind the performer: it comes in front, with a soft shadow
+    if (front) boxes.forEach((bx, i) => { add('tpl_order', { id: `Head ${i + 1}`, position: 'above', relativeTo: 'Star' }); add('tpl_style', { id: `Head ${i + 1}`, style: 'shadow', color: '#000000', opacity: 0.5, distance: 8, size: 30 }); });
+    // the info: a soft dark floor, date + venue (under the headline column when wide), price sticker, lineup ticker
+    const ix0 = wide ? col.x0 : W * 0.06, dateY = wide ? headBottom + Hh * 0.07 + u * 0.073 : Hh - tickH - u * 0.135, venueY = dateY + u * 0.06;
+    if (!wide) { add('tpl_shape', { id: 'Floor', shape: 'ellipse', x: W * 0.3, y: Hh, width: W * 1.1, height: Hh * 0.42, fill: '#000000', opacity: 70 }); add('tpl_effect', { id: 'Floor', type: 'gaussian-blur', params: { blurriness: Math.round(u * 0.12) } }); }
+    if (t.date) { add('tpl_text', { id: 'Date', text: t.date.toUpperCase(), x: ix0, y: dateY, size: Math.round(u * 0.085), font: 'Anton', weight: 400, color: c.light, tracking: 2, align: 'left' }); add('tpl_animate', { id: 'Date', preset: 'slide_in', direction: 'left', distance: 60, at: 1.3, duration: 0.6 }); }
+    if (t.place) { add('tpl_text', { id: 'Venue', text: [t.place, t.region].filter(Boolean).join('  ·  ').toUpperCase(), x: ix0 + 2, y: venueY, size: Math.round(u * 0.024), font: 'DM Sans', weight: 700, color: c.light, tracking: 6, align: 'left' }); add('tpl_animate', { id: 'Venue', preset: 'fade_in', at: 1.6, duration: 0.6 }); }
+    if (t.price) { const r = u * 0.17, px = wide && side === 'left' ? col.x1 - r * 0.6 : W - r * 0.72, py = wide ? Hh - tickH - r * 0.75 : dateY - u * 0.01;
+      add('tpl_badge', { id: 'Price', kind: 'starburst', x: px, y: py, width: r, height: r, color: c.accent, text: t.price.toUpperCase(), textColor: c.dark, size: Math.round(r * 0.2), weight: 800, rotation: -12, start: 1.8, end: duration });
+      add('tpl_animate', { id: 'Price', preset: 'pop_in', at: 1.8, duration: 0.5 }); add('tpl_animate', { id: 'Price', preset: 'wiggle_rotate', amount: 4, at: 2.4, duration: duration - 2.4 }); }
+    if (tickH) add('tpl_ticker', { id: 'Lineup', items: a.items.map((x) => x.toUpperCase()), y: Hh - tickH / 2, height: tickH, speed: Math.round(W * 0.09), bar: c.accent, color: c.dark, size: Math.round(tickH * 0.42) });
+    add('tpl_overlay', { id: 'Grain', kind: 'grain', amount: 14 }); add('tpl_overlay', { id: 'Vignette', kind: 'vignette', amount: 30 });
   } else if (a.kind === 'destination_series') {
     const n = a.files.length, per = 3.1, endLen = 1.5; duration = duration ?? n * per + endLen;
     for (const [i, file] of a.files.entries()) {
