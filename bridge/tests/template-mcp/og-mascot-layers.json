@@ -154,25 +154,20 @@
     "White object (bottom centre)": "Face",
     "White object (bottom centre) 2": "Collar",
     "Black object (bottom centre)": "Shoulders",
-    "Black object (bottom centre) 2": "Lapel"
+    "Black object (bottom centre) 2": "Lapel",
+    "Person · dark grey (bottom centre)": "Lapel",
+    "Person · white (bottom centre)": "Face"
    },
-   "only": [
-    "Background",
-    "Magenta object (middle right)",
-    "Red part (top right)",
-    "Red part (middle left)",
-    "Red object (bottom left)",
-    "Red object (bottom left) 2",
-    "Red object (middle left)",
-    "Red part (middle left) 2",
-    "Red object (bottom left) 3",
-    "Black object (centre)",
-    "Black object (bottom centre)",
-    "Black object (bottom centre) 2",
-    "White object (bottom centre)",
-    "White object (bottom centre) 2",
-    "Hat"
-   ]
+   "exclude": [
+    "Head cap remnant",
+    "Black object (top centre)",
+    "Black part (centre)",
+    "Red object (centre)",
+    "Hat · black (top centre)",
+    "Hat · red (centre)",
+    "Hat · black (centre)"
+   ],
+   "details": true
   }
  },
  {
@@ -272,7 +267,7 @@
     "Lapel",
     "Head top",
     "Face",
-    "Collar",
+    "Line art and details",
     "Mouth"
    ],
    "x": 540,

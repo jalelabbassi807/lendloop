@@ -49,7 +49,10 @@ export async function describePicture(file) {
     const ids = await model.generate({ ...inputs, max_new_tokens: 20 });
     return proc.batch_decode(ids, { skip_special_tokens: true })[0].replace(/<loc_\d+>/g, '').trim();
   };
-  return { caption, region, objects: od.labels.map((label, i) => { const [x0, y0, x1, y1] = od.bboxes[i]; return { label, bbox: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } }; }) };
+  // Text in the picture, with where it sits (OCR with regions).
+  const ocr = await run('<OCR_WITH_REGION>');
+  const texts = (ocr?.labels ?? []).map((t, i) => { const q = ocr.quad_boxes[i]; const xs = [q[0], q[2], q[4], q[6]], ys = [q[1], q[3], q[5], q[7]]; return { text: t.replace(/<\/?s>/g, '').trim(), quad: q, bbox: { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) } }; }).filter((t) => t.text.replace(/[^\p{L}\p{N}]/gu, '').length >= 2 && t.bbox.width >= 4 && t.bbox.height >= 4); // one letter is usually a shape (an eye, an O-mouth); a dot-sized box is noise
+  return { caption, region, texts, objects: od.labels.map((label, i) => { const [x0, y0, x1, y1] = od.bboxes[i]; return { label, bbox: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } }; }) };
 }
 
 /** Name `doc.layers` (from readLayers) by meaning, in place. Keeps the old name as `description`. */
@@ -91,9 +94,9 @@ export async function nameLayers(doc, outDir, { vocab = VOCAB, useClip = false }
     l.description = l.description ?? l.name;
     l.name = name; l.label = label; l.labelledBy = how; l.labelScore = Math.round(score * 100) / 100;
   }
-  doc.caption = pic.caption; doc.objects = pic.objects;
+  doc.caption = pic.caption; doc.objects = pic.objects; doc.texts = pic.texts;
   // parents point at names: keep them in step
   const byOld = new Map(doc.layers.map((l) => [l.description ?? l.name, l.name]));
-  for (const l of doc.layers) if (l.parent && byOld.has(l.parent)) l.parent = byOld.get(l.parent);
+  for (const l of doc.layers) { if (l.parent && byOld.has(l.parent)) l.parent = byOld.get(l.parent); if (l.holder && byOld.has(l.holder)) l.holder = byOld.get(l.holder); }
   return doc;
 }

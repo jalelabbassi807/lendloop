@@ -125,14 +125,14 @@ export const TRACE_PRESETS = {
  * Read a file as layers. Writes layers.json, one SVG + PNG per layer and sheet.png into outDir.
  * @returns the layers document (also in layers.json).
  */
-export async function readLayers(file, { outDir, ffmpeg, trace = 'logo', minArea = 0.004, method = 'auto', semantic = true } = {}) {
+export async function readLayers(file, { outDir, ffmpeg, trace = 'logo', minArea = 0.004, method = 'auto', semantic = true, maxLayers = 0, fold = false } = {}) {
   const ext = path.extname(file).toLowerCase();
   fs.mkdirSync(outDir, { recursive: true });
   for (const f of fs.readdirSync(outDir)) if (/^layer-|^sheet\.png$|^layers\.json$|^traced\.svg$/.test(f)) fs.rmSync(path.join(outDir, f));
   let doc;
   const sam = await import('./sam-layers.mjs');
   if (ext === '.psd' || ext === '.psb') doc = readPsdLayers(file, outDir, ffmpeg);
-  else if (ext !== '.svg' && method !== 'trace' && fs.existsSync(path.join(sam.samModelDir(), 'vision_encoder_quantized.onnx'))) doc = await samDoc(file, outDir, ffmpeg, sam, trace);
+  else if (ext !== '.svg' && method !== 'trace' && fs.existsSync(path.join(sam.samModelDir(), 'vision_encoder_quantized.onnx'))) doc = await samDoc(file, outDir, ffmpeg, sam, trace, maxLayers, fold);
   else {
     let svgText, source;
     if (ext === '.svg') { svgText = fs.readFileSync(file, 'utf8'); source = 'svg'; }
@@ -241,8 +241,8 @@ function writeSheet(doc, file, ffmpeg) {
 }
 
 // ── flat picture → layers with Segment Anything (+ Depth Anything when installed) ─
-async function samDoc(file, outDir, ffmpeg, sam, trace) {
-  const r = await sam.samLayers(file, { ffmpeg });
+async function samDoc(file, outDir, ffmpeg, sam, trace, maxLayers, fold) {
+  const r = await sam.samLayers(file, { ffmpeg, maxLayers, fold });
   const { img } = r, W = img.W0, H = img.H0, layers = [], used = new Map();
   for (const L of r.layers) {
     // The layer's own pixels (hidden part filled), cropped to its bounds, traced to vector.
@@ -250,7 +250,7 @@ async function samDoc(file, outDir, ffmpeg, sam, trace) {
     const crop = new Uint8Array(bw * bh * 4);
     for (let y = 0; y < bh; y++) crop.set(L.rgba.subarray(((by + y) * img.w + bx) * 4, ((by + y) * img.w + bx + bw) * 4), y * bw * 4);
     const cname = colourName(L.colour ?? '#000000'), cx = L.bbox.x + L.bbox.width / 2, cy = L.bbox.y + L.bbox.height / 2;
-    let name = L.details ? 'Line art and details' : L.background ? 'Background' : `${cname[0].toUpperCase() + cname.slice(1)} ${L.part ? 'part' : 'object'} (${where(cx, cy, W, H)})`;
+    let name = L.details ? 'Line art and details' : L.base ? 'Base' : L.background ? 'Background' : `${cname[0].toUpperCase() + cname.slice(1)} ${L.part ? 'part' : 'object'} (${where(cx, cy, W, H)})`;
     used.set(name, (used.get(name) ?? 0) + 1); if (used.get(name) > 1) name += ` ${used.get(name)}`;
     const id = `layer-${String(layers.length + 1).padStart(2, '0')}-${slug(name)}`;
     sam.writePng(path.join(outDir, `${id}.png`), bw, bh, crop, ffmpeg);
@@ -267,14 +267,15 @@ async function samDoc(file, outDir, ffmpeg, sam, trace) {
       layers.push({ id, name, z: layers.length, type: 'vector', source: 'sam', bbox: round(L.bbox), center: { x: r2(cx), y: r2(cy) }, area: 1, visibleShare: r2(L.visible), colour: L.colour, colourName: cname, fill: { type: 'gradient', kind: 'linear', stops: stops.map((c, k) => ({ offset: k / 2, color: c })) }, opacity: 1, blendMode: 'normal', visible: true, ...(L.depth != null ? { depth: r4(L.depth) } : {}), svg: `${id}.svg`, png: `${id}.png` });
       continue;
     }
-    const traced = await vectorize(fs.readFileSync(path.join(outDir, `${id}.png`)), { colorMode: ColorMode.Color, hierarchical: Hierarchical.Stacked, mode: PathSimplifyMode.Spline, maxIterations: 10, pathPrecision: 2, ...(TRACE_PRESETS[L.photo ? 'detailed' : L.details ? 'poster' : trace] ?? TRACE_PRESETS.logo), ...(L.details ? { filterSpeckle: 1 } : {}) });
+    const traced = await vectorize(fs.readFileSync(path.join(outDir, `${id}.png`)), { colorMode: ColorMode.Color, hierarchical: Hierarchical.Stacked, mode: PathSimplifyMode.Spline, maxIterations: 10, pathPrecision: 2, ...(TRACE_PRESETS[L.photo ? 'detailed' : L.details || L.hasDetail ? 'poster' : trace] ?? TRACE_PRESETS.logo), ...(L.details ? { filterSpeckle: 1 } : {}) });
     const paths = traced.replace(/<\?xml[^>]*>|<!--[^>]*-->/g, '').replace(/<\/?svg[^>]*>/g, '');
     const svg = svgDoc(W, H, `<g transform="translate(${L.bbox.x},${L.bbox.y}) scale(${1 / img.k})">${paths}</g>`);
     fs.writeFileSync(path.join(outDir, `${id}.svg`), svg);
     layers.push({ id, name, z: layers.length, type: 'vector', source: 'sam', bbox: round(L.bbox), center: { x: r2(cx), y: r2(cy) }, area: r4(L.area), visibleShare: r2(L.visible), colour: L.colour, colourName: cname,
       fill: { type: L.photo ? 'photo' : 'solid', color: L.colour }, ...(L.details ? { details: true } : {}), opacity: 1, blendMode: 'normal', visible: true, ...(L.depth != null ? { depth: r4(L.depth) } : {}),
-      ...(L.part ? { part: true, parent: r.layers.find((p) => p.index === L.parentIndex)?.z } : {}), ...(L.iou ? { confidence: r2(L.iou) } : {}), svg: `${id}.svg`, png: `${id}.png` });
+      ...(L.part ? { part: true, parent: r.layers.find((p) => p.index === L.parentIndex)?.z } : {}), ...(L.iou ? { confidence: r2(L.iou) } : {}), ...(L.pivot ? { pivot: { x: r2(L.pivot[0]), y: r2(L.pivot[1]), kind: L.pivotKind } } : {}), ...(L.holder ? { holderZ: L.holder.z } : {}), svg: `${id}.svg`, png: `${id}.png` });
   }
+  for (const l of layers) if (l.holderZ != null) { l.holder = layers.find((x) => x.z === l.holderZ)?.name; delete l.holderZ; }
   // parent: z of the parent layer → its name
   for (const l of layers) if (l.part && l.parent != null) l.parent = layers[l.parent]?.name;
   return { source: 'sam', width: W, height: H, depth: r.depthUsed ? 'Depth Anything V2 Small (1 = near)' : 'not installed: z from stacking', segmentation: `SlimSAM-77, ${r.sam.clicks} grid clicks, ${r.sam.objects} objects, ${r.sam.parts} parts`, layers };
@@ -307,7 +308,7 @@ async function tracePng(pngFile, bbox, k, W, H, trace) {
  */
 export async function splitLayer(outDir, name, polygon, newName, { ffmpeg, trace = 'logo' }) {
   const file = path.join(outDir, 'layers.json'), doc = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const L = doc.layers.find((l) => l.name === name);
+  const L = findLayer(doc, name);
   if (!L) throw new Error(`No layer "${name}". Layers: ${doc.layers.map((l) => l.name).join(', ')}`);
   if (doc.layers.some((l) => l.name === newName)) throw new Error(`A layer "${newName}" exists already.`);
   const { decodeRgba, writePng } = await import('./sam-layers.mjs');
@@ -342,3 +343,6 @@ export async function splitLayer(outDir, name, polygon, newName, { ffmpeg, trace
   fs.writeFileSync(file, JSON.stringify(doc, null, 1));
   return { doc, part, kept: nOut ? L : null };
 }
+
+/** A layer by its name, or by the description it had before it was named by meaning (recipes keep working). */
+export function findLayer(doc, name) { return doc.layers.find((l) => l.name === name) ?? doc.layers.find((l) => l.description === name); }

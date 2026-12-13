@@ -1,0 +1,27 @@
+[
+  {"tool":"tpl_open_pack","args":{"name":"Layer Control Tests"}},
+  {"tool":"tpl_delete_template","args":{"name":"Tux Rig","missingOk":true}},
+  {"tool":"tpl_new","args":{"name":"Tux Rig","duration":4,"width":1080,"height":1080,"background":"#7DD3FC"}},
+  {"tool":"tpl_import_layers","args":{"file":"E:\\AI\\template-pack\\tests\\web\\mascot-tux.png","rig":true,"details":true,
+    "rename":{"Yellow object (bottom left)":"Left foot","Yellow object (bottom right)":"Right foot"}}},
+  {"tool":"tpl_layer_info","args":{"id":"Left foot"}},
+  {"tool":"tpl_loop","args":{"id":"Penguin","motion":"sway","speed":0.9,"amount":6}},
+  {"tool":"tpl_loop","args":{"id":"Left foot","motion":"sway","speed":1.8,"amount":14}},
+  {"tool":"tpl_loop","args":{"id":"Right foot","motion":"sway","speed":1.8,"amount":-14}},
+  {"tool":"tpl_save","args":{}},
+  {"tool":"tpl_filmstrip","args":{"cells":6}},
+
+  {"tool":"tpl_delete_template","args":{"name":"Poster Text","missingOk":true}},
+  {"tool":"tpl_new","args":{"name":"Poster Text","duration":3,"width":1080,"height":1350}},
+  {"tool":"tpl_import_layers","args":{"file":"E:\\AI\\template-pack\\tests\\web\\poster-wpa-work-pays.png","editableText":true}},
+  {"tool":"tpl_fill","args":{"values":{"Text 1":"Premation Pays Off"}}},
+  {"tool":"tpl_save","args":{}},
+  {"tool":"tpl_preview","args":{"at":1,"size":900}},
+
+  {"tool":"tpl_delete_template","args":{"name":"Cat Parallax","missingOk":true}},
+  {"tool":"tpl_new","args":{"name":"Cat Parallax","duration":5,"width":1920,"height":1080}},
+  {"tool":"tpl_import_layers","args":{"file":"E:\\AI\\template-pack\\tests\\web\\photo-cat.png","details":true}},
+  {"tool":"tpl_parallax","args":{"strength":900,"move":"drift_parallax","duration":5}},
+  {"tool":"tpl_save","args":{}},
+  {"tool":"tpl_filmstrip","args":{"cells":6}}
+]

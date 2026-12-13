@@ -235,6 +235,22 @@ One model for every source, on established tools and the models Premation itself
   loaded once per process — 16–38 s per picture with naming, from 40–60 s without.
 - Bounds, areas and colours are measured on what **resvg** draws.
 
+**Structure** (read): every layer has a **holder** (the smallest layer containing it, or the larger one it attaches to — an arm
+beside a body) and a **pivot** (where it touches its holder, else its centre); a transparent picture's leftover opaque layer
+is its **Base** (Tux's body) and holds parts. **Text**: Florence-2 OCR with regions (`texts` in layers.json).
+`fold: true` folds outlines / details into the layer they sit on; `maxLayers` caps busy photos.
+
+**Control**:
+- `tpl_import_layers(..., rig: true)` — anchors on pivots, parts parented to holders (folded details): move the body,
+  everything follows; rotate a foot, it turns on its joint.
+- `tpl_import_layers(..., editableText: true)` — the text's ink is cut out of the details layer and replaced by real
+  text layers (template fields "Text 1…") in the ink colour.
+- `tpl_layer_info(id?)` — an imported layer in template coordinates: box, centre, pivot, depth, holder, label.
+- `tpl_parallax(strength?, move?)` — 2.5D parallax from the measured depth: layers into 3D, scale compensated by
+  measuring what the engine draws, then a camera move.
+- Recipes survive renaming: layers are found by name or by the colour/position description they had; `exclude`
+  ignores names that do not exist; `tpl_group` skips missing children.
+
 Gallery test (`bridge/tests/template-mcp/layers-gallery.mjs`): reads every picture of
 `template-pack/tests/web` (Wikimedia Commons, licences in sources.json) + the brand and PSD / SVG samples,
 rebuilds each from its layers alone and reports the rebuild error. Current: 0.8–7.9 % for all 12. `method: "trace"` = Image Trace only.

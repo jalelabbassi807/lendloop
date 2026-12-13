@@ -121,14 +121,14 @@ export async function samProposals(img, { grid = 24, minIou = 0.8, minStability 
   const step = Math.max(w, h) / grid, nx = Math.max(1, Math.round(w / step)), ny = Math.max(1, Math.round(h / step));
   const f = Math.min(1, 160 / Math.max(w, h)), fw = Math.max(1, Math.round(w * f)), fh = Math.max(1, Math.round(h * f));
   const found = [];
-  // Point pruning: a click on a spot already covered by two stable masks (two granularities) would only
+  // Point pruning: a click on a spot already covered by three stable masks (part, object, whole) would only
   // answer the same masks again — skipped. Clicks go coarse-to-fine (every other point first) so early
   // masks cover the big regions.
   const cover = new Uint8Array(fw * fh); let skipped = 0;
   const order = []; for (let pass = 0; pass < 2; pass++) for (let gy = 0; gy < ny; gy++) for (let gx = 0; gx < nx; gx++) if (((gx + gy) % 2 === 0) === (pass === 0)) order.push([gx, gy]);
   for (const [gx, gy] of order) {
     const p = [(gx + 0.5) * w / nx, (gy + 0.5) * h / ny];
-    if (prune && cover[Math.min(fh - 1, Math.floor(p[1] * f)) * fw + Math.min(fw - 1, Math.floor(p[0] * f))] >= 2) { skipped++; continue; }
+    if (prune && cover[Math.min(fh - 1, Math.floor(p[1] * f)) * fw + Math.min(fw - 1, Math.floor(p[0] * f))] >= 3) { skipped++; continue; }
     for (const c of await S.decode([p])) {
       if (c.iou < minIou) continue;
       // Stability (SAM's automatic mask generator): the mask barely changes between logit thresholds −1 and +1.
@@ -311,7 +311,7 @@ async function redraw(S2, mask, w, h) {
 }
 
 // ── layers ───────────────────────────────────────────────────────────────────
-export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, parts = true, crops = false, details = true }) {
+export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, parts = true, crops = false, details = true, maxLayers = 0, fold = false }) {
   const img = decodeRgba(file, ffmpeg);
   const { w, h, rgba } = img, n = w * h;
   const tm = {}; let tmark = Date.now(); const lap = (k) => { const t = Date.now(); tm[k] = (tm[k] ?? 0) + t - tmark; tmark = t; };
@@ -337,6 +337,8 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
     const a = meanLab((p) => o.mask[p]), b = meanLab((p) => !o.mask[p] && outD[p] >= 3 && outD[p] <= 8);
     return !a || !b || Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) >= 10;
   });
+  // Layer cap (busy photos): keep the largest objects; the rest melt into what lies under them.
+  if (maxLayers && objs.length > maxLayers) objs = [...objs].sort((a, b) => b.area - a.area).slice(0, maxLayers).sort((a, b) => b.area - a.area);
   // Wholes and their pieces, as a layer stack: a piece (≥ 85 % inside a larger mask) lies on it; tiny sub-bits
   // (under 5 % of the whole) go; a whole its pieces cover (under 15 % of it left showing) goes.
   const inside = (a, b) => { let i = 0, c = 0; for (let p = 0; p < n; p++) if (a.mask[p]) { c++; if (b.mask[p]) i++; } return c ? i / c : 0; };
@@ -462,7 +464,11 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
       const d = Math.abs(comp[p * 3] - rgba[p * 4]) + Math.abs(comp[p * 3 + 1] - rgba[p * 4 + 1]) + Math.abs(comp[p * 3 + 2] - rgba[p * 4 + 2]);
       if (d > 150) { det[p * 4] = rgba[p * 4]; det[p * 4 + 1] = rgba[p * 4 + 1]; det[p * 4 + 2] = rgba[p * 4 + 2]; det[p * 4 + 3] = 255; cnt++; }
     }
-    if (cnt > 0.0005 * n) {
+    if (cnt > 0.0005 * n && fold) {
+      // Folded: each detail pixel (an outline, an eye, a highlight) joins the layer it sits on, so it moves with it.
+      const top = new Int32Array(n).fill(-1); layers.forEach((l, i) => { for (let p = 0; p < n; p++) if (l.rgba[p * 4 + 3]) top[p] = i; });
+      for (let p = 0; p < n; p++) if (det[p * 4 + 3] && top[p] >= 0) { const L = layers[top[p]]; L.rgba[p * 4] = det[p * 4]; L.rgba[p * 4 + 1] = det[p * 4 + 1]; L.rgba[p * 4 + 2] = det[p * 4 + 2]; L.hasDetail = true; }
+    } else if (cnt > 0.0005 * n) {
       let x0 = w, y0 = h, x1 = -1, y1 = -1, cr = 0, cg = 0, cb = 0;
       for (let p = 0; p < n; p++) if (det[p * 4 + 3]) { const x = p % w, y = (p - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; cr += det[p * 4]; cg += det[p * 4 + 1]; cb += det[p * 4 + 2]; }
       layers.push({ background: false, details: true, rgba: det, bbox: { x: x0 / img.k, y: y0 / img.k, width: (x1 - x0 + 1) / img.k, height: (y1 - y0 + 1) / img.k }, visible: 1, area: cnt / n,
@@ -470,6 +476,45 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
     }
   }
   layers.forEach((l, z) => { l.z = z; });
+  // Structure: each layer's holder (the smallest layer below it that contains it) and its pivot — where it
+  // touches its holder (a hat on a head, an arm on a body), or its own centre when it lies wholly inside.
+  // Who shows at each pixel (the stack's top layer there).
+  // In a transparent picture the leftover opaque layer is the subject's base (Tux's body), not a backdrop: it can hold parts.
+  const transparentPic = opaqueCount < 0.98 * n;
+  for (const l of layers) if (l.background && transparentPic) l.base = true;
+  const visOwner = new Int32Array(n).fill(-1);
+  layers.forEach((l, i) => { if (l.details) return; for (let p = 0; p < n; p++) if (l.rgba[p * 4 + 3]) visOwner[p] = i; });
+  for (const [i, l] of layers.entries()) {
+    if (l.background || l.details) continue;
+    let best = null, bestArea = Infinity;
+    for (let j = 0; j < i; j++) { const H = layers[j]; if (H.details || H.area <= l.area) continue; if (held(l, H) || H.background) { const a = H.background ? 2 : H.area; if (a < bestArea) { bestArea = a; best = H; } } }
+    l.holder = best && (!best.background || best.base) ? best : null;
+    if (!l.holder) {
+      // Attached, not contained (an arm beside a body): the larger layer it shares the most border with.
+      const counts = new Map(); let edge = 0;
+      for (let p = 0; p < n; p++) {
+        if (visOwner[p] !== i) continue;
+        const x = p % w; let isEdge = false;
+        for (const q of [p - 1, p + 1, p - w, p + w]) { if (q < 0 || q >= n || (q === p - 1 && x === 0) || (q === p + 1 && x === w - 1)) continue; const o = visOwner[q]; if (o !== i) { isEdge = true; if (o >= 0 && (!layers[o].background || layers[o].base) && !layers[o].details && layers[o].area > l.area) counts.set(o, (counts.get(o) ?? 0) + 1); } }
+        if (isEdge) edge++;
+      }
+      const top = [...counts].sort((a, b) => b[1] - a[1])[0];
+      if (top && top[1] >= 0.08 * edge) { l.holder = layers[top[0]]; l.attached = true; }
+    }
+    // contact: the layer's pixels with a pixel of the holder (not of the layer) within 2 px
+    let cx = 0, cy = 0, c = 0, mx = 0, my = 0, m = 0;
+    for (let p = 0; p < n; p++) {
+      if (!l.rgba[p * 4 + 3]) continue;
+      const x = p % w, y = (p - x) / w; mx += x; my += y; m++;
+      if (!l.holder) continue;
+      let touch = false;
+      for (let dy = -2; dy <= 2 && !touch; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const q = yy * w + xx; if (!l.rgba[q * 4 + 3] && l.holder.rgba[q * 4 + 3]) { touch = true; break; } }
+      if (touch) { cx += x; cy += y; c++; }
+    }
+    const inside = !l.holder || c < 0.02 * m;
+    l.pivot = inside ? [(mx / m + 0.5) / img.k, (my / m + 0.5) / img.k] : [(cx / c + 0.5) / img.k, (cy / c + 0.5) / img.k];
+    l.pivotKind = !l.holder ? 'centre' : l.attached && !inside ? 'joint (where it attaches)' : inside ? 'centre (inside its holder)' : 'joint (where it touches its holder)';
+  }
   lap('assemble');
   return { img, layers, depthUsed: !!depth, sam: { timings: tm, skipped: sam.skipped, model: S2 ? 'SlimSAM-77 proposals, SAM 2.1 tiny masks' : S.model, redrawn, clicks: sam.clicks, objects: sam.masks.length, cropParts, parts: partCount, encoderMs: S.encMs } };
 }
