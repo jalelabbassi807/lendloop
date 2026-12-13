@@ -318,6 +318,18 @@ Choices are seeded by the content, so the same picture and music always give the
 - `tpl_matte_reveal`: a layer revealed through a growing circle, rect or word.
 - `tpl_depth_stack`: cut-outs from different pictures layered by depth in parallax.
 
+**Checks before a render** (`checks.mjs`, tested in `bridge/tests/template-mcp/checks.test.mjs`). `tpl_check(name?, platform?, ad?, motion?)` reads the template's recipe and measures its text with real font metrics:
+- text inside the platform's safe zone (`generic`, `youtube`, `reels`, `tiktok`, `shorts`), not too small to read on a phone, and not on top of other text;
+- no transition style twice in a row, no camera move three times in a row;
+- sound present, media slots filled;
+- with `ad`: a hook by 1.5 s and a call to action that stays to the end.
+
+It then samples small frames from Premation and lists any stretch that stands still for a second or more (about 2 s for a 30 s film). Every kit runs the plan checks when it builds and reports them in its answer. Kits take `platform`; the vertical product layout sits inside that platform's safe band.
+
+**Font metrics** (`fonts.mjs`, tested against Premation's own renders in `fonts.test.mjs`). `measure`, `capBox`, `fitSize` and `yForCapCentre` read the shipped font files (fontkit), so the kits size and place text from real widths, not guesses. Left-aligned text sits on its baseline at `y`; centred text has its baseline at `y + size × (asc − desc) / (2 × (asc + desc))`; tracking is px per letter.
+
+**Licences:** `node bridge/template-mcp/asset-manifest.mjs --write` regenerates `ASSETS.json`: each font file's embedded licence, each library's declared licence, the model folders (to confirm at source) and the test-asset records (never shipped). It exits non-zero if a font or library has no licence.
+
 **Music:** `tpl_music(media, at, in, duration, level, fades)` places a track and returns Premation's beat analysis on the template's clock. The analysis is cached per track, and `analyse: false` places the track only. `tpl_sfx(media)` places imported sound files. `tpl_profile` times every Premation round trip.
 
 **Reading video** — `tpl_read_video(file)` reads a clip in code (ffmpeg filters, no model): duration, brightness,

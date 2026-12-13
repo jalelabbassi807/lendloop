@@ -105,6 +105,7 @@ const ICONS = {
   trophy: '<path d="M28 10h44v10h18v10c0 14-10 24-22 26-4 8-10 12-14 13v13h14v8H32v-8h14V69c-4-1-10-5-14-13C20 54 10 44 10 30V20h18zm-10 18v2c0 8 5 14 11 16-1-5-1-11-1-18zm64 0h-10c0 7 0 13-1 18 6-2 11-8 11-16z"/>',
   controller: '<path d="M26 30h48c12 0 20 10 22 24l2 14c1 10-9 16-16 9l-10-11H28L18 77c-7 7-17 1-16-9l2-14c2-14 10-24 22-24zm2 12v8h-8v6h8v8h6v-8h8v-6h-8v-8zm40 4a4 4 0 100 8 4 4 0 000-8zm-8 8a4 4 0 100 8 4 4 0 000-8z"/>',
   subscribe: '<rect x="4" y="20" width="92" height="60" rx="16"/><path d="M40 36v28l24-14z" fill="#FFFFFF"/>',
+  pin: '<path fill-rule="evenodd" d="M50 6C31 6 16 21 16 40c0 24 34 54 34 54s34-30 34-54C84 21 69 6 50 6zm0 47a13 13 0 1 1 0-26 13 13 0 0 1 0 26z"/>',
 };
 
 // ── animation presets ────────────────────────────────────────────────────────
@@ -458,6 +459,7 @@ H.tpl_text = async (args) => {
 };
 
 H.tpl_icon = async (a) => {
+  if (!ICONS[a.icon]) throw new Error(`No icon "${a.icon}". Icons: ${Object.keys(ICONS).join(', ')}.`);
   await ensureUnique(a.id);
   const size = a.size ?? 100;
   const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100"><g fill="${a.color ?? '#FFFFFF'}">${ICONS[a.icon]}</g></svg>`;
@@ -1414,7 +1416,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
 // in another pack — all without code.
 const NOT_RECORDED = new Set(['tpl_open_pack', 'tpl_new', 'tpl_select', 'tpl_delete_template', 'tpl_list', 'tpl_preview', 'tpl_filmstrip',
   'tpl_save', 'tpl_export', 'tpl_batch', 'tpl_fill', 'tpl_reset', 'tpl_fields', 'tpl_info', 'tpl_timeline', 'tpl_library', 'tpl_sounds',
-  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_read_layers', 'tpl_read_video', 'tpl_profile', 'tpl_split_layer', 'tpl_layer_info', 'tpl_photo_kit', 'tpl_techniques', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
+  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_read_layers', 'tpl_read_video', 'tpl_profile', 'tpl_check', 'tpl_split_layer', 'tpl_layer_info', 'tpl_photo_kit', 'tpl_techniques', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
 const RECIPE_DIR = path.join(OUT_DIR, 'recipes');
 const recipeFile = (key) => path.join(RECIPE_DIR, 'packs', `${key.replace(/[\\/:*?"<>|]+/g, '_')}.json`);
 function readRecipe(key) { try { return JSON.parse(fs.readFileSync(recipeFile(key), 'utf8')); } catch { return null; } }
@@ -1951,6 +1953,8 @@ function kitRecipe(kind, o) {
       });
       add('tpl_text_fx', { id: 'Title', effect: 'words_in', at: 0, duration: 0.5 });
       add('tpl_expose', { id: 'Title', label: 'Title', kind: 'text' });
+      items.forEach((_, i) => { add('tpl_expose', { id: `Year ${i + 1}`, label: `Step ${i + 1} year`, kind: 'text' }); add('tpl_expose', { id: `Label ${i + 1}`, label: `Step ${i + 1} label`, kind: 'text' }); });
+      add('tpl_expose', { id: 'Title', label: 'Title colour', kind: 'color' }); add('tpl_expose', { id: 'Dot 1', label: 'Dot colour', kind: 'color' });
       break;
     }
     case 'comparison': {
@@ -1972,6 +1976,9 @@ function kitRecipe(kind, o) {
       add('tpl_screen_shake', { id: 'Hit', at: 0.75, duration: 0.3, amount: R(14) });
       add('tpl_expose', { id: 'Left title', label: 'Left title', kind: 'text' });
       add('tpl_expose', { id: 'Right title', label: 'Right title', kind: 'text' });
+      L.forEach((_, i) => add('tpl_expose', { id: `Left list ${i + 1}`, label: `Left point ${i + 1}`, kind: 'text' }));
+      Rt.forEach((_, i) => add('tpl_expose', { id: `Right list ${i + 1}`, label: `Right point ${i + 1}`, kind: 'text' }));
+      add('tpl_expose', { id: 'Left title', label: 'Left colour', kind: 'color' }); add('tpl_expose', { id: 'Right title', label: 'Right colour', kind: 'color' });
       break;
     }
     case 'testimonial': {
@@ -2117,6 +2124,8 @@ function kitRecipe(kind, o) {
         add('tpl_animate', { id: `Item ${i + 1}`, preset: 'pulse', at: 1.2 + i * 0.45, duration: 0.3, amount: 1.04 });
       });
       add('tpl_expose', { id: 'Title', label: 'Title', kind: 'text' });
+      items.forEach((_, i) => add('tpl_expose', { id: `Item ${i + 1}`, label: `Item ${i + 1}`, kind: 'text' }));
+      add('tpl_expose', { id: 'Backdrop', label: 'Background', kind: 'color' });
       break;
     }
     case 'agenda': {
@@ -2126,6 +2135,8 @@ function kitRecipe(kind, o) {
       add('tpl_bullets', { id: 'Items', items: o.items?.length ? o.items : ['Welcome and intros', 'Product roadmap', 'Live demo', 'Q&A'], x: R(170), y: R(330), size: R(56), bullet: 'number', bulletColor: c.secondary, at: 0.5, step: 0.18 });
       add('tpl_text_fx', { id: 'Heading', effect: 'words_in', at: 0, duration: 0.4 });
       add('tpl_expose', { id: 'Heading', label: 'Heading', kind: 'text' });
+      (o.items?.length ? o.items : [1, 2, 3, 4]).forEach((_, i) => add('tpl_expose', { id: `Items ${i + 1}`, label: `Item ${i + 1}`, kind: 'text' }));
+      add('tpl_expose', { id: 'Rule', label: 'Accent', kind: 'color', prop: 'stroke' });
       break;
     }
     case 'cinematic_opener': {
@@ -2474,7 +2485,7 @@ H.tpl_kit = async (a) => {
   const { failed } = await buildFromRecipe(recipe, { name: a.name });
   writeRecipe(await keyOf(a.name), recipe);
   await call('save_project').catch(() => {});
-  return ok(`Kit "${a.kind}" built as "${a.name}" (${width}×${height}, ${duration}s, ${calls.length} steps).${skipped(failed)}`);
+  return ok(`Kit "${a.kind}" built as "${a.name}" (${width}×${height}, ${duration}s, ${calls.length} steps).${skipped(failed)}${await planCheckLine(recipe, { platform: a.platform })}`);
 };
 
 // ── annotations and screen effects ───────────────────────────────────────────
@@ -3537,7 +3548,7 @@ H.tpl_map_pin = async (a) => {
   await H.tpl_keys({ id: a.id, prop: 'y', keys: [{ t: at, value: a.y - s * 0.5 - 300, easing: 'easeIn' }, { t: at + 0.35, value: a.y - s * 0.5, easing: 'overshoot' }, { t: at + 0.6, value: a.y - s * 0.5 }] });
   await H.tpl_animate({ id: a.id, preset: 'fade_in', at, duration: 0.15 });
   if (a.label) {
-    await H.tpl_badge({ id: `${a.id} label`, kind: 'pill', x: a.x, y: a.y - s * 1.35, width: Math.max(160, a.label.length * s * 0.22), height: s * 0.45, color: '#111827', text: a.label, textColor: '#FFFFFF' });
+    await H.tpl_badge({ id: `${a.id} label`, kind: 'pill', x: a.x, y: a.y - s * 1.35, width: Math.max(160, Math.round(textWidth(await fontMetrics(), a.label, 'Inter', s * 0.45 * 0.42, 900) + s * 0.5)), height: s * 0.45, color: '#111827', text: a.label, textColor: '#FFFFFF' });
     await H.tpl_animate({ id: `${a.id} label`, preset: 'pop_in', at: at + 0.4, duration: 0.3 });
     await H.tpl_animate({ id: `${a.id} label text`, preset: 'pop_in', at: at + 0.45, duration: 0.3 });
   }
@@ -3938,6 +3949,40 @@ H.tpl_depth_stack = async (a) => {
   return ok(`Depth stack "${a.id}": ${made.length} layers from ${a.layers.length} pictures, ${a.move ?? 'slide'} parallax ${t0}–${t1.toFixed(2)}s.`);
 };
 
+// ── checks before a render (checks.mjs) ─────────────────────────────────────────────────────────────────────────
+const PLATFORMS = ['generic', 'youtube', 'reels', 'tiktok', 'shorts'];
+/** The plan checks of a recipe as one line for a kit's answer. */
+async function planCheckLine(recipe, o = {}) {
+  try { const { checkRecipe } = await import('./checks.mjs'), r = checkRecipe(recipe, o);
+    return r.problems.length ? ` CHECKS: ${r.problems.length} problem(s) — ${r.problems.join('; ')}.` : ` Checks passed (${r.notes.join('; ')}).`; }
+  catch (e) { return ` Checks could not run: ${e.message}.`; }
+}
+tools.push({ name: 'tpl_check', description: 'Check a template BEFORE its full render. Plan checks from its recipe with real font metrics (text inside the platform safe zone — ' + PLATFORMS.join(', ') +
+    ' — text size, overlapping texts, a transition or camera move repeated, sound present, media slots filled; ad: hook by 1.5 s and a call to action to the end), ' +
+    'then a motion check on small frames (motion: false skips it): any stretch that stands still for a second or more is listed.',
+  inputSchema: { type: 'object', properties: { name: STR, platform: { type: 'string', enum: PLATFORMS, default: 'generic' }, ad: { type: 'boolean' }, motion: { type: 'boolean', default: true },
+    floor: { type: 'number', default: 0.35, description: 'Mean frame difference (0–255, on a 48 px frame) under which a stretch counts as still.' } } } });
+H.tpl_check = async (a = {}) => {
+  const { checkRecipe, motionCheck } = await import('./checks.mjs');
+  if (a.name) await H.tpl_select({ name: a.name });
+  const comp = await activeComp(), recipe = readRecipe(await keyOf(a.name));
+  const out = [], problems = [];
+  if (recipe) { const r = checkRecipe(recipe, { platform: a.platform ?? 'generic', ad: !!a.ad }); problems.push(...r.problems); out.push(...r.notes); }
+  else out.push('no recipe recorded for this template: plan checks skipped');
+  if (a.motion !== false) {
+    const sharp = (await import('sharp')).default, T = comp.durationSeconds, frames = [], times = [];
+    for (let t = 0; t < T - 1e-6; t += 0.5) {
+      const r = await raw('render_frame', { time: +t.toFixed(3), maxSize: 160 }), im = (r.content ?? []).find((x) => x.type === 'image');
+      if (!im) continue;
+      frames.push(new Uint8Array(await sharp(Buffer.from(im.data, 'base64')).greyscale().resize(48, 27, { fit: 'fill' }).raw().toBuffer())); times.push(t);
+    }
+    const m = motionCheck(frames, times.slice(1), { floor: a.floor ?? 0.35 });
+    for (const [s, e] of m.still) problems.push(`nothing moves from ${s}s to ${e}s`);
+    out.push(`motion mean ${m.mean} (${frames.length} frames; lowest ${Math.min(...m.motion).toFixed(2)})`);
+  }
+  return ok(`${comp.name}: ${problems.length ? `${problems.length} PROBLEM(S)\n- ${problems.join('\n- ')}` : 'all checks passed'}\n${out.join('; ')}.`);
+};
+
 tools.push({ name: 'tpl_profile', description: 'Where the time went since the last call: Premation round trips by tool (count, total ms), then resets.', inputSchema: { type: 'object', properties: {} } });
 H.tpl_profile = async () => { const rows = [...PROFILE.entries()].sort((p, q) => q[1].ms - p[1].ms), tot = rows.reduce((p, [, v]) => p + v.ms, 0), n = rows.reduce((p, [, v]) => p + v.n, 0);
   PROFILE.clear(); return ok(`${n} round trips, ${(tot / 1000).toFixed(1)} s\n` + rows.map(([k, v]) => `${k}: ${v.n} × ${(v.ms / v.n).toFixed(0)} ms = ${(v.ms / 1000).toFixed(1)} s`).join('\n')); };
@@ -3951,7 +3996,7 @@ tools.push({ name: 'tpl_photo_kit', description: 'A complete, designed template 
     'action_reel — a FOOTAGE edit on a beat grid (bpm): cold-open hook, whip / flash / glitch quick cuts, the title as a window onto a clip that the camera flies through, split screen, a cut-out athlete photo (file 1) over blurred footage with a stat counter, a one-beat burst, end card; sound on every hit. clips: video files (or {file, in}). ' +
     'image_story — ONE picture → a 30 s film cut on the music (music: an audio file, musicIn): iris open, a camera tour of what the reader finds in it (focus brackets + names), the subject in depth with the title behind it, light (leak, glints, a crossing flare), a pull back under the end title. look: a grade (warm…), font / font2. ' +
     'texts: eyebrow, title, subtitle, specs, price, cta, place, region, date, stat, statLabel; items: callout labels (product) or "PLACE|REGION" per photo (series). Every step is a recipe step (tpl_edit_step, tpl_retheme…).',
-  inputSchema: { type: 'object', required: ['kind', 'name', 'files'], properties: { kind: { type: 'string', enum: PHOTO_KITS }, name: STR, files: { type: 'array', items: STR, minItems: 0, maxItems: 8 }, clips: { type: 'array', items: {}, maxItems: 16, description: 'Video files (path, or {file, in: seconds}).' }, bpm: { type: 'number', default: 120 }, music: STR, musicIn: NUM, look: STR, font: STR, font2: STR,
+  inputSchema: { type: 'object', required: ['kind', 'name', 'files'], properties: { kind: { type: 'string', enum: PHOTO_KITS }, name: STR, files: { type: 'array', items: STR, minItems: 0, maxItems: 8 }, clips: { type: 'array', items: {}, maxItems: 16, description: 'Video files (path, or {file, in: seconds}).' }, bpm: { type: 'number', default: 120 }, music: STR, musicIn: NUM, look: STR, font: STR, font2: STR, platform: { type: 'string', enum: ['generic', 'youtube', 'reels', 'tiktok', 'shorts'], description: 'Safe zone the checks use.' },
     texts: { type: 'object', properties: { eyebrow: STR, title: STR, subtitle: STR, specs: STR, price: STR, cta: STR, place: STR, region: STR, date: STR, stat: STR, statLabel: STR } }, items: { type: 'array', items: STR },
     colors: { type: 'object', properties: { accent: COLOR, dark: COLOR, light: COLOR } }, depth: { type: 'boolean' }, width: { type: 'integer', default: 1920 }, height: { type: 'integer', default: 1080 }, duration: NUM } } });
 
@@ -3986,6 +4031,11 @@ async function subjectAxis(dir, layer, doc) {
   // along the axis from its upper-left end
   const [p0, p1] = [P(lo), P(hi)]; return p0[0] + p0[1] <= p1[0] + p1[1] ? [p0, p1] : [p1, p0];
 }
+
+/** Font metrics from the shipped font files (fonts.mjs): real widths and cap boxes, never a guess. */
+let FM = null;
+async function fontMetrics() { return (FM ??= await import('./fonts.mjs')); }
+const textWidth = (F, text, font, size, weight = 400, tracking = 0) => { try { return F.measure(text, { font, size, weight, tracking }).width; } catch { return [...String(text)].length * size * 0.55; } };
 
 // ── direction shared by every kit (director.mjs): music plan, seeded choices, transitions with their sound ─────────
 const musicCacheFile = (asset) => path.join(OUT_DIR, 'cache', `music-${asset.name.replace(/[^\w.-]+/g, '_')}-${asset.duration ?? 'x'}.json`);
@@ -4023,14 +4073,15 @@ function applyTransitions(add, trans, pal, prefix = 'Cut') {
 /** Where a title can sit BEHIND the lead subject and stay legible: candidate spots scored by how much of the title box the
  *  subject's real cut-out covers (about a quarter reads as "behind", the first and last letters stay clear). front: no
  *  spot works (the subject fills the frame) — the title then goes in front, low, with a shadow. */
-async function titleSpot(L, lead, W, Hh, text, size = Hh * 0.3) {
+async function titleSpot(L, lead, W, Hh, text, size = Hh * 0.3, font = 'Anton') {
+  const F = await fontMetrics();
   let best = { x: W / 2, y: Hh * 0.35, d: Infinity };
   if (lead) {
     const { decodeRgba } = await import('./sam-layers.mjs');
     const img = await decodeRgba(path.join(L.dir, lead.png), FFMPEG(), 100000), k = img.w / lead.bbox.width;
     const covered = (cx, cy, bw, bh) => { let c = 0, n = 0; for (let y = cy - bh / 2; y < cy + bh / 2; y += 4) for (let x = cx - bw / 2; x < cx + bw / 2; x += 4) { n++; const [ux, uy] = [(x - L.T(0, 0)[0]) / L.s, (y - L.T(0, 0)[1]) / L.s]; const ix = Math.floor((ux - lead.bbox.x) * k), iy = Math.floor((uy - lead.bbox.y) * k); if (ix >= 0 && iy >= 0 && ix < img.w && iy < img.h && img.rgba[(iy * img.w + ix) * 4 + 3] > 128) c++; } return n ? c / n : 0; };
     // the title box at the size it will render (Anton caps ≈ 0.5 × size wide each, 0.86 × size tall), kept inside title-safe
-    const bw = Math.min(W * 0.8, text.length * size * 0.5), bh = size * 0.9;
+    const bw = Math.min(W * 0.8, textWidth(F, text, font, size, 400, 6)), bh = F.measure('H', { font, size }).capHeight;
     for (const cy of [0.24, 0.32, 0.4, 0.48, 0.56].map((f) => f * Hh).filter((y) => y - bh / 2 >= Hh * 0.08)) for (const cx of [0.32, 0.5, 0.68].map((f) => f * W)) {
       const cov = covered(cx, cy, bw, bh), edges = (covered(cx - bw * 0.4, cy, bw * 0.2, bh) + covered(cx + bw * 0.4, cy, bw * 0.2, bh)) / 2;
       const d = Math.abs(cov - 0.22) + edges * 6 + Math.abs(cx - W / 2) / W * 0.15 + (cy / Hh) * 0.05;
@@ -4041,6 +4092,7 @@ async function titleSpot(L, lead, W, Hh, text, size = Hh * 0.3) {
   return front ? { x: W / 2, y: Hh * 0.8, front } : { x: best.x, y: best.y, front };
 }
 H.tpl_photo_kit = async (a) => {
+  const F = await fontMetrics();
   const W = a.width ?? 1920, Hh = a.height ?? 1080, t = a.texts ?? {}, c = { accent: '#C9A96E', dark: '#0B0B0A', light: '#F5F1EA', ...(a.colors ?? {}) };
   const calls = [], add = (tool, args) => calls.push({ tool, args });
   let duration = a.duration, note = '';
@@ -4059,52 +4111,58 @@ H.tpl_photo_kit = async (a) => {
     duration = duration ?? 8;
     const probe = await photoLayout(a.files[0], 'subject', W, Hh, { width: W, x: W / 2, y: Hh / 2 });
     const subj = probe.doc.layers.filter((l) => !(l.name === 'Background')).sort((p, q) => q.area - p.area)[0];
-    // the product's own box fitted into the right-hand region (the text column keeps the left 40 %)
-    const reg = { x0: W * 0.47, x1: W * 0.96, y0: Hh * 0.12, y1: Hh * 0.9 };
-    const sFit = subj ? Math.min((reg.x1 - reg.x0) / subj.bbox.width, (reg.y1 - reg.y0) / subj.bbox.height) : 1;
-    const place = subj ? { width: probe.doc.width * sFit, x: (reg.x0 + reg.x1) / 2 - (subj.bbox.x + subj.bbox.width / 2 - probe.doc.width / 2) * sFit, y: (reg.y0 + reg.y1) / 2 - (subj.bbox.y + subj.bbox.height / 2 - probe.doc.height / 2) * sFit } : { width: W * 0.755, x: W * 0.615, y: Hh * 0.52 };
+    if (!subj) throw new Error(`No product found in ${a.files[0]} (Florence-2 detected: ${(probe.doc.objects ?? []).map((o) => o.label).join(', ') || 'nothing'}).`);
+    // Layout by aspect: wide frames put the product right of a text column; tall and square frames put it above a
+    // centred text block. Sizes follow Us (the frame height when wide, most of the width when tall).
+    // (tall frames lay everything out inside the platform's safe band: under a phone app's header, above its caption and buttons)
+    const { SAFE } = await import('./checks.mjs'), sz = SAFE[a.platform] ?? SAFE.generic, band = (f) => sz.top + (1 - sz.top - sz.bottom) * f;
+    const wide = W > Hh * 1.15, Us = wide ? Hh : W * 0.85 * Math.min(1, (1 - sz.top - sz.bottom) / 0.82), safe = Math.max(sz.left, sz.right);
+    const reg = wide ? { x0: W * 0.47, x1: W * 0.96, y0: Hh * 0.12, y1: Hh * 0.9 } : { x0: W * (safe + 0.04), x1: W * (1 - safe - 0.04), y0: Hh * band(0.14), y1: Hh * band(0.5) }; /* room above the product for the callout label row */
+    const sFit = Math.min((reg.x1 - reg.x0) / subj.bbox.width, (reg.y1 - reg.y0) / subj.bbox.height);
+    const place = { width: probe.doc.width * sFit, x: (reg.x0 + reg.x1) / 2 - (subj.bbox.x + subj.bbox.width / 2 - probe.doc.width / 2) * sFit, y: (reg.y0 + reg.y1) / 2 - (subj.bbox.y + subj.bbox.height / 2 - probe.doc.height / 2) * sFit };
     const L = await photoLayout(a.files[0], 'subject', W, Hh, place);
-    if (!subj) throw new Error(`No product found in ${a.files[0]} (Florence-2 detected: ${(L.doc.objects ?? []).map((o) => o.label).join(', ') || 'nothing'}).`);
     const [e0, e1] = await subjectAxis(L.dir, subj, L.doc), at = (f) => L.T(e0[0] + (e1[0] - e0[0]) * f, e0[1] + (e1[1] - e0[1]) * f);
-    add('tpl_background', { id: 'Backdrop', colors: ['#2B2A28', c.dark], kind: 'radial', centerX: 60, centerY: 48, radius: 110 });
+    add('tpl_background', { id: 'Backdrop', colors: ['#2B2A28', c.dark], kind: 'radial', centerX: wide ? 60 : 50, centerY: wide ? 48 : 32, radius: 110 });
     add('tpl_overlay', { id: 'Paper', kind: 'grain', amount: 10 });
     add('tpl_import_layers', { file: a.files[0], mode: 'subject', only: [subj.name], rename: { [subj.name]: 'Product' }, ...place });
     add('tpl_style', { id: 'Product', style: 'shadow', color: '#000000', opacity: 0.7, distance: 26, size: 38, angle: 120 });
-    const px = place.x + (subj.bbox.x + subj.bbox.width / 2 - probe.doc.width / 2) * sFit; // the layer's own centre
-    add('tpl_keys', { id: 'Product', prop: 'x', keys: [{ t: 0, value: px + W * 0.2, easing: 'easeOut' }, { t: 1.3, value: px - 24, easing: 'linear' }, { t: duration, value: px - 50 }] });
-    add('tpl_keys', { id: 'Product', prop: 'rotation', keys: [{ t: 0, value: 9, easing: 'easeOut' }, { t: 1.3, value: 0 }] });
+    // the product arrives from its own side (right when wide, below when tall) and keeps drifting to the last frame
+    const px = (reg.x0 + reg.x1) / 2, py = (reg.y0 + reg.y1) / 2; // the layer's own centre
+    if (wide) add('tpl_keys', { id: 'Product', prop: 'x', keys: [{ t: 0, value: px + W * 0.2, easing: 'easeOut' }, { t: 1.3, value: px - 24, easing: 'linear' }, { t: duration, value: px - 50 }] });
+    else add('tpl_keys', { id: 'Product', prop: 'y', keys: [{ t: 0, value: py + Hh * 0.14, easing: 'easeOut' }, { t: 1.3, value: py + 12, easing: 'linear' }, { t: duration, value: py - 14 }] });
+    add('tpl_keys', { id: 'Product', prop: 'rotation', keys: [{ t: 0, value: wide ? 9 : -6, easing: 'easeOut' }, { t: 1.3, value: 0 }] });
     add('tpl_animate', { id: 'Product', preset: 'fade_in', at: 0, duration: 0.5 });
     add('tpl_shine', { id: 'Product', at: 1.5, duration: 1.1, width: 180, intensity: 80, angle: 35 });
-    const x0 = W * 0.0625;
-    add('tpl_text', { id: 'Eyebrow', text: t.eyebrow ?? 'NEW', x: x0, y: Hh * 0.433, size: Math.round(Hh * 0.022), font: 'DM Sans', weight: 700, color: c.accent, tracking: 7, align: 'left' });
-    add('tpl_text', { id: 'Title', text: t.title ?? 'Product', x: x0 - 4, y: Hh * 0.567, size: Math.round(Hh * 0.128), font: 'Playfair Display', weight: 700, color: c.light, align: 'left' });
-    add('tpl_fit_text', { id: 'Title', maxWidth: W * 0.36, minSize: 48 });
-    add('tpl_shape', { id: 'Rule', shape: 'rect', x: x0 + 40, y: Hh * 0.639, width: 80, height: 3, fill: c.accent });
-    if (t.specs) { add('tpl_text', { id: 'Specs', text: t.specs, x: x0, y: Hh * 0.683, size: Math.round(Hh * 0.026), font: 'DM Sans', weight: 500, color: '#B9B4AC', align: 'left' }); add('tpl_fit_text', { id: 'Specs', maxWidth: W * 0.4, minSize: 16 }); }
-    if (t.price) add('tpl_text', { id: 'Price', text: t.price, x: x0, y: Hh * 0.778, size: Math.round(Hh * 0.059), font: 'Playfair Display', weight: 700, color: c.accent, align: 'left' });
-    if (t.cta) add('tpl_badge', { id: 'CTA', kind: 'pill', x: x0 + W * 0.162, y: Hh * 0.765, width: Math.max(220, t.cta.length * 18 + 80), height: 58, color: c.accent, text: t.cta, textColor: c.dark, size: 22, weight: 800 });
+    add('tpl_shine', { id: 'Product', at: +(duration - 1.9).toFixed(2), duration: 0.9, width: 140, intensity: 60, angle: 35 });
+    // the text block: a left column when wide, centred under the product when tall
+    const x0 = wide ? W * 0.0625 : W / 2, al = wide ? { align: 'left' } : {}, ty = wide ? { eyebrow: 0.433, title: 0.567, rule: 0.639, specs: 0.683, price: 0.778, cta: 0.765 } : { eyebrow: band(0.56), title: band(0.665), rule: band(0.725), specs: band(0.775), price: band(0.87), cta: band(0.955) };
+    add('tpl_text', { id: 'Eyebrow', text: t.eyebrow ?? 'NEW', x: x0, y: Hh * ty.eyebrow, size: Math.max(Math.round(Us * 0.022), Math.round(Math.min(W, Hh) * 0.024)), font: 'DM Sans', weight: 700, color: c.accent, tracking: 7, ...al });
+    add('tpl_text', { id: 'Title', text: t.title ?? 'Product', x: wide ? x0 - 4 : x0, y: Hh * ty.title, size: Math.round(Us * 0.128), font: 'Playfair Display', weight: 700, color: c.light, ...al });
+    add('tpl_fit_text', { id: 'Title', maxWidth: wide ? W * 0.36 : W * (1 - 2 * safe - 0.04), minSize: 48 });
+    add('tpl_shape', { id: 'Rule', shape: 'rect', x: wide ? x0 + 40 : x0, y: Hh * ty.rule, width: 80, height: 3, fill: c.accent });
+    if (t.specs) { add('tpl_text', { id: 'Specs', text: t.specs, x: x0, y: Hh * ty.specs, size: Math.max(Math.round(Us * 0.026), Math.round(Math.min(W, Hh) * 0.026)), font: 'DM Sans', weight: 500, color: '#B9B4AC', ...al }); add('tpl_fit_text', { id: 'Specs', maxWidth: wide ? W * 0.4 : W * (1 - 2 * safe - 0.04), minSize: 16 }); }
+    if (t.price) add('tpl_text', { id: 'Price', text: t.price, x: x0, y: Hh * ty.price, size: Math.round(Us * 0.059), font: 'Playfair Display', weight: 700, color: c.accent, ...al });
+    if (t.cta) add('tpl_badge', { id: 'CTA', kind: 'pill', x: wide ? x0 + W * 0.162 : x0, y: Hh * ty.cta, width: Math.max(220, Math.round(textWidth(F, t.cta, 'Inter', 22, 800) + 84)), height: 58, color: c.accent, text: t.cta, textColor: c.dark, size: 22, weight: 800 });
     add('tpl_animate', { id: 'Eyebrow', preset: 'fade_in', at: 0.9, duration: 0.6 }); add('tpl_text_fx', { id: 'Eyebrow', effect: 'tracking_in', at: 0.9, duration: 1.0 });
     add('tpl_text_fx', { id: 'Title', effect: 'blur_in', at: 1.1, duration: 0.9, amount: 18 }); add('tpl_animate', { id: 'Title', preset: 'slide_in', at: 1.1, duration: 0.9, direction: 'up', distance: 30 });
     add('tpl_animate', { id: 'Rule', preset: 'grow_x', at: 1.7, duration: 0.6 });
     if (t.specs) add('tpl_animate', { id: 'Specs', preset: 'fade_in', at: 1.9, duration: 0.7 });
-    // callouts along the product's own axis, labels on the side away from the text column
-    const pts = (a.items ?? []).slice(0, 3).map((label, i) => { const [px, py] = at([0.18, 0.58, 0.92][i]); return { label, px, py, w: label.length * 13 + 52 }; });
+    // callouts along the product's own axis; their labels in one row beside the product, kept inside the safe zone and
+    // apart from each other; they arrive spread over the piece, not all at once
+    const pts = (a.items ?? []).slice(0, 3).map((label, i) => { const [qx, qy] = at([0.18, 0.58, 0.92][i]); return { label, px: qx, py: qy, w: Math.round(textWidth(F, label, 'Inter', 20, 700) + 56) }; });
     const pTop = L.T(0, subj.bbox.y)[1], pBot = L.T(0, subj.bbox.y + subj.bbox.height)[1];
-    const rowY = pTop - 46 > Hh * 0.06 ? pTop - 46 : Math.min(Hh * 0.94, pBot + 46);
-    const order = [...pts].sort((p, q) => p.px - q.px); let edge = W * 0.45;
-    for (const p of order) { p.lx = Math.max(edge + p.w / 2, Math.min(W - 40 - p.w / 2, p.px)); edge = p.lx + p.w / 2 + 24; }
-    for (let i = order.length - 1, right = W - 40; i >= 0; i--) { const p = order[i]; p.lx = Math.min(p.lx, right - p.w / 2); right = p.lx - p.w / 2 - 24; }
-    for (const [i, p] of pts.entries()) {
-      add('tpl_callout', { id: `Callout ${i + 1}`, x: p.px, y: p.py, text: p.label, labelX: p.lx, labelY: rowY, color: c.accent, textColor: c.dark, ring: c.dark, size: 20, at: 2.6 + i * 0.4 });
-    }
-    for (const [i, label] of [].entries()) {
-      const f = [0.18, 0.58, 0.92][i], [px, py] = at(f);
-      const pill = label.length * 13 + 40, dist = 150, room = { right: W - 40 - (px + dist * 0.7 + pill), left: px - dist * 0.7 - pill - W * 0.44 };
-      const side = room.right >= 0 ? 'top_right' : room.left >= 0 ? 'top_left' : 'top';
-      add('tpl_callout', { id: `Callout ${i + 1}`, x: px, y: py, text: label, side, distance: dist, color: c.accent, textColor: c.dark, ring: c.dark, size: 20, at: 2.6 + i * 0.4 });
-    }
-    if (t.price) add('tpl_animate', { id: 'Price', preset: 'slide_in', at: 4.2, duration: 0.7, direction: 'up', distance: 24 });
-    if (t.cta) { add('tpl_animate', { id: 'CTA', preset: 'pop_in', at: 4.6, duration: 0.5 }); add('tpl_animate', { id: 'CTA text', preset: 'pop_in', at: 4.6, duration: 0.5 }); }
+    const rowY = pTop - 46 > Hh * (sz.top + 0.02) ? pTop - 46 : Math.min(Hh * (1 - sz.bottom), pBot + 46);
+    const minX = wide ? W * 0.45 : W * safe, maxX = W * (1 - safe);
+    const order = [...pts].sort((p, q) => p.px - q.px); let edge = minX;
+    for (const p of order) { p.lx = Math.max(edge + p.w / 2, Math.min(maxX - p.w / 2, p.px)); edge = p.lx + p.w / 2 + 24; }
+    for (let i = order.length - 1, right = maxX; i >= 0; i--) { const p = order[i]; p.lx = Math.max(minX + p.w / 2, Math.min(p.lx, right - p.w / 2)); right = p.lx - p.w / 2 - 24; }
+    const cStep = pts.length ? Math.max(0.45, (duration - 5.6) / pts.length) : 0;
+    for (const [i, p] of pts.entries()) add('tpl_callout', { id: `Callout ${i + 1}`, x: p.px, y: p.py, text: p.label, labelX: p.lx, labelY: rowY, color: c.accent, textColor: c.dark, ring: c.dark, size: 20, at: +(2.4 + i * cStep).toFixed(2) });
+    // price, then the call to action, which keeps pulsing to the end
+    if (t.price) add('tpl_animate', { id: 'Price', preset: 'slide_in', at: +(duration - 3).toFixed(2), duration: 0.7, direction: 'up', distance: 24 });
+    if (t.cta) { const ct = +(duration - 2.5).toFixed(2);
+      add('tpl_animate', { id: 'CTA', preset: 'pop_in', at: ct, duration: 0.5 }); add('tpl_animate', { id: 'CTA text', preset: 'pop_in', at: ct, duration: 0.5 });
+      for (const q of [1.3, 0.6]) { add('tpl_animate', { id: 'CTA', preset: 'pulse', at: +(duration - q).toFixed(2), duration: 0.4, amount: 1.07 }); add('tpl_animate', { id: 'CTA text', preset: 'pulse', at: +(duration - q).toFixed(2), duration: 0.4, amount: 1.07 }); } }
     add('tpl_overlay', { id: 'Vignette', kind: 'vignette', amount: 55 });
   } else if (a.kind === 'photo_opener') {
     duration = duration ?? 6;
@@ -4153,13 +4211,13 @@ H.tpl_photo_kit = async (a) => {
     // measured on Anton: caps are 0.86 × size tall; centred text has its caps from y − 0.58·size to y + 0.28·size,
     // left-aligned text sits on y (baseline). Lines are laid out by their real cap boxes.
     const colW = col.x1 - col.x0, capH = (z) => z * 0.86, lead = (z) => z * 0.14;
-    let sizes = lines.map((ln) => Math.min(colW / (ln.length * 0.46), Hh * (wide ? 0.19 : lines.length === 1 ? 0.32 : 0.21)));
+    let sizes = lines.map((ln) => F.fitSize(ln, { font: 'Anton', maxWidth: colW, maxSize: Hh * (wide ? 0.19 : lines.length === 1 ? 0.32 : 0.21), tracking: 2 }));
     const tot = () => sizes.reduce((p, z, i) => p + capH(z) + (i ? lead(z) : 0), 0), cap = Hh * (wide ? 0.46 : Hh / W > 1.5 ? 0.36 : 0.42);
     if (tot() > cap) sizes = sizes.map((z) => (z * cap) / tot());
     sizes = sizes.map(Math.round);
     const eyeH = t.eyebrow ? Hh * 0.045 : 0;
     let y = wide ? Hh * 0.46 - (eyeH + tot() + Hh * 0.2) / 2 + eyeH : Hh * 0.075 + eyeH;
-    const boxes = lines.map((ln, i) => { if (i) y += lead(sizes[i]); const z = sizes[i], w = Math.min(colW, ln.length * 0.46 * z), top = y; y += capH(z);
+    const boxes = lines.map((ln, i) => { if (i) y += lead(sizes[i]); const z = sizes[i], w = Math.min(colW, textWidth(F, ln, 'Anton', z, 400, 2)), top = y; y += capH(z);
       return { ln, size: z, top, cy: top + capH(z) / 2, h: capH(z), w, cx: wide ? col.x0 + w / 2 : W / 2, ty: wide ? top + capH(z) : top + z * 0.58 }; });
     const headBottom = y;
     // the performer as large as possible while every headline line stays readable behind them (≤ 28 % of a line covered)
@@ -4271,7 +4329,7 @@ H.tpl_photo_kit = async (a) => {
     const mi = 4 % n, mc = clips[mi], min = pick(mi, 8 * B), muse = uses[mi]++, mt = (t.title ?? 'SEND IT').toUpperCase();
     // a vertical frame stacks the title's words, so the window onto the footage fills the frame instead of a thin strip
     const wl = vertical && mt.includes(' ') ? mt.split(/\s+/) : [mt], wlong = Math.max(...wl.map((x) => x.length));
-    mattes.push(['tpl_text_media', { id: 'Window', text: wl.join('\n'), size: Math.round(Math.min(u * (vertical ? 0.5 : 0.42), (W * 0.86) / (wlong * 0.58), (Hh * 0.8) / (wl.length * 1.05))), /* 0.58: Anton's widest caps (W, M, A) set the fit */ font: 'Anton', weight: 400, placeholder: c.accent, label: `Clip ${mi + 1} · title`, start: B_(8), end: B_(12), ...(footage ? { media: path.basename(mc.file), in: min } : {}) }]);
+    mattes.push(['tpl_text_media', { id: 'Window', text: wl.join('\n'), size: Math.min(Math.round(u * (vertical ? 0.5 : 0.42)), ...wl.map((x) => F.fitSize(x, { font: 'Anton', maxWidth: W * 0.86 })), Math.round((Hh * 0.8) / (wl.length * 1.05))), /* each word measured in Anton */ font: 'Anton', weight: 400, placeholder: c.accent, label: `Clip ${mi + 1} · title`, start: B_(8), end: B_(12), ...(footage ? { media: path.basename(mc.file), in: min } : {}) }]);
     for (const m of ['Window matte 1', 'Window matte 2']) mattes.push(['tpl_keys', { id: m, prop: 'scale', keys: [{ t: B_(8), value: 0.7, easing: 'overshoot' }, { t: B_(8) + 0.35, value: 1, easing: 'linear' }, { t: B_(11), value: 1.12, easing: 'easeIn' }, { t: B_(12), value: 22 }] }]);
     fx.push(['tpl_flash', { id: 'Hit 2', at: B_(8), duration: 0.18, color: c.accent, peak: 70 }]); if (!a.music || plan.drop != null) snd.push(['tpl_sfx', { sound: 'sfx-riser', at: B_(9.6), level: -12 }]);
     // 12–16: the same clip continues full frame (the letters opened onto it), on the drop
@@ -4323,12 +4381,12 @@ H.tpl_photo_kit = async (a) => {
     base.push(['tpl_animate', { id: 'End shade', preset: 'fade_in', at: B_(28), duration: 0.3 }]);
     fx.push(['tpl_flash', { id: 'Hit end', at: B_(28), duration: 0.3, color: c.accent, peak: 60 }]); snd.push(['tpl_sfx', { sound: 'sfx-subdrop', at: B_(28) }]);
     const ey = Hh * 0.47;
-    gfx.push(['tpl_text', { id: 'End title', text: mt, x: W / 2, y: ey, size: Math.round(Math.min(u * 0.26, (W * 0.86) / (mt.length * 0.46))), font: 'Anton', weight: 400, color: '#FFFFFF', tracking: 4, start: B_(28), end: duration }]);
+    gfx.push(['tpl_text', { id: 'End title', text: mt, x: W / 2, y: ey, size: F.fitSize(mt, { font: 'Anton', maxWidth: W * 0.86, maxSize: u * 0.26, tracking: 4 }), font: 'Anton', weight: 400, color: '#FFFFFF', tracking: 4, start: B_(28), end: duration }]);
     gfx.push(['tpl_fit_text', { id: 'End title', maxWidth: W * 0.86, minSize: 60 }]); gfx.push(['tpl_text_fx', { id: 'End title', effect: 'tracking_in', at: B_(28), duration: 0.8, amount: 120 }]); gfx.push(['tpl_animate', { id: 'End title', preset: 'fade_in', at: B_(28), duration: 0.3 }]);
     if (t.subtitle) { gfx.push(['tpl_text', { id: 'End kicker', text: t.subtitle.toUpperCase(), x: W / 2, y: ey - u * 0.2, size: Math.round(u * 0.03), font: 'DM Sans', weight: 800, color: c.accent, tracking: 14, start: B_(28), end: duration }]); gfx.push(['tpl_animate', { id: 'End kicker', preset: 'fade_in', at: B_(28.5), duration: 0.4 }]); }
     const info = [t.date, t.place].filter(Boolean).join('  ·  ');
     if (info) { gfx.push(['tpl_text', { id: 'End info', text: info.toUpperCase(), x: W / 2, y: ey + u * 0.1, size: Math.round(u * 0.034), font: 'DM Sans', weight: 700, color: '#FFFFFF', tracking: 8, start: B_(28), end: duration }]); gfx.push(['tpl_animate', { id: 'End info', preset: 'slide_in', direction: 'down', distance: 30, at: B_(29), duration: 0.4 }]); }
-    if (t.cta) { gfx.push(['tpl_badge', { id: 'End cta', kind: 'pill', x: W / 2, y: ey + u * 0.22, width: Math.max(u * 0.3, t.cta.length * u * 0.024), height: u * 0.075, color: c.accent, text: t.cta.toUpperCase(), textColor: c.dark, size: Math.round(u * 0.03), weight: 800, start: B_(29.5), end: duration }]); gfx.push(['tpl_animate', { id: 'End cta', preset: 'pop_in', at: B_(29.5), duration: 0.35 }]); snd.push(['tpl_sfx', { sound: 'sfx-pop', at: B_(29.5) }]); }
+    if (t.cta) { gfx.push(['tpl_badge', { id: 'End cta', kind: 'pill', x: W / 2, y: ey + u * 0.22, width: Math.max(u * 0.3, textWidth(F, t.cta.toUpperCase(), 'Inter', Math.round(u * 0.03), 800) + u * 0.08), height: u * 0.075, color: c.accent, text: t.cta.toUpperCase(), textColor: c.dark, size: Math.round(u * 0.03), weight: 800, start: B_(29.5), end: duration }]); gfx.push(['tpl_animate', { id: 'End cta', preset: 'pop_in', at: B_(29.5), duration: 0.35 }]); snd.push(['tpl_sfx', { sound: 'sfx-pop', at: B_(29.5) }]); }
     for (const [tool, args] of [...base, ...mattes, ...fx, ...gfx]) add(tool, args);
     add('tpl_overlay', { id: 'Grain', kind: 'grain', amount: 10 }); add('tpl_overlay', { id: 'Vignette', kind: 'vignette', amount: 28 });
     // the director's transitions + sounds on every cut, its camera hits on the hook, the quick cuts and the burst
@@ -4418,8 +4476,8 @@ H.tpl_photo_kit = async (a) => {
     if (lead) {
       const place = { width: r3(Dw * k0), x: W / 2, y: Hh / 2 };
       add('tpl_import_layers', { file, mode: 'subject', prefix: 'D ', ...place, start: S.depth.t0, end: S.depth.t1 });
-      const spot = await titleSpot(probe, lead, W, Hh, title, Hh * 0.24), tsize = Math.round(Hh * (spot.front ? 0.14 : 0.24));
-      const tc = await textColour(spot.x, spot.y, Math.min(W * 0.8, title.length * tsize * 0.5), tsize);
+      const spot = await titleSpot(probe, lead, W, Hh, title, Hh * 0.24, font), tsize = F.fitSize(title, { font, weight: painting ? 700 : 400, maxWidth: W * 0.8, maxSize: Hh * (spot.front ? 0.14 : 0.24), tracking: 6 });
+      const tc = await textColour(spot.x, spot.y, textWidth(F, title, font, tsize, painting ? 700 : 400, 6), tsize);
       add('tpl_text', { id: 'Title', text: title, x: spot.x, y: spot.y, size: tsize, font, weight: painting ? 700 : 400, color: tc.color, tracking: 6, start: S.depth.t0, end: S.depth.t1 });
       add('tpl_fit_text', { id: 'Title', maxWidth: W * 0.8, minSize: 60 });
       if (!spot.front) add('tpl_order', { id: 'Title', position: 'above', relativeTo: 'D Background' });
@@ -4511,7 +4569,7 @@ H.tpl_photo_kit = async (a) => {
   const { failed } = await buildFromRecipe(recipe, { name: a.name });
   writeRecipe(await keyOf(a.name), recipe);
   await call('save_project').catch(() => {});
-  return ok(`Photo kit "${a.kind}" built as "${a.name}" (${W}×${Hh}, ${duration}s, ${calls.length} steps from ${a.files.length} picture(s)${a.clips?.length ? ` and ${a.clips.length} clip(s)` : ''}).${note}${skipped(failed)}`);
+  return ok(`Photo kit "${a.kind}" built as "${a.name}" (${W}×${Hh}, ${duration}s, ${calls.length} steps from ${a.files.length} picture(s)${a.clips?.length ? ` and ${a.clips.length} clip(s)` : ''}).${note}${skipped(failed)}${await planCheckLine(recipe, { platform: a.platform, ad: a.kind === 'product_reveal' })}`);
 };
 
 /** Record a successful building call into the active template's recipe. */

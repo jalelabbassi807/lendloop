@@ -8,6 +8,7 @@
     "@neplex/vectorizer": "^0.1.0",
     "@resvg/resvg-js": "^2.6.2",
     "ag-psd": "^34.2.6",
+    "fontkit": "^2.0.4",
     "onnxruntime-node": "^1.31.1",
     "svg-path-bbox": "^2.1.0",
     "svgson": "^5.3.1"
