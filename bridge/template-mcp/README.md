@@ -270,6 +270,16 @@ is its **Base** (Tux's body) and holds parts. **Text**: Florence-2 OCR with regi
 - Recipes survive renaming: layers are found by name or by the colour/position description they had; `exclude`
   ignores names that do not exist; `tpl_group` skips missing children.
 
+**Photo kits** — `tpl_photo_kit(kind, name, files, texts?, items?, colors?)` builds a whole designed template
+from your photos, laid out from what the reader finds in them (every step stays an editable recipe step):
+- `product_reveal` — the product cut out (subject mode) and fitted right on a studio backdrop, light sweep,
+  callouts on the product with their labels in a row above it, title / specs / price / CTA left.
+- `photo_opener` — slide parallax with the title BEHIND the lead subject, placed where the subject covers least
+  of it; when the subject fills the frame the title goes in front, lower third, with a soft shadow.
+- `destination_series` — one scene per photo with chapter captions, light-leak transitions and an end card; the
+  first in depth only when it has one clean compact subject (`depth: false` turns it off), the rest Ken Burns.
+Example: `bridge/tests/template-mcp/photo-kits.json`.
+
 Gallery test (`bridge/tests/template-mcp/layers-gallery.mjs`): reads every picture of
 `template-pack/tests/web` (Wikimedia Commons, licences in sources.json) + the brand and PSD / SVG samples,
 rebuilds each from its layers alone and reports the rebuild error. Current: 0.8–7.9 % for all 12. `method: "trace"` = Image Trace only.

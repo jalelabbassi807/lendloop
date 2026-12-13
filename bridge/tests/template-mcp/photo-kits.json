@@ -1,0 +1,132 @@
+[
+ {
+  "tool": "tpl_open_pack",
+  "args": {
+   "name": "Showcase"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit Product",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_photo_kit",
+  "args": {
+   "kind": "product_reveal",
+   "name": "Kit Product",
+   "files": [
+    "E:\\AI\\template-pack\\tests\\web\\fp-food-romanesco.png"
+   ],
+   "texts": {
+    "eyebrow": "SEASONAL FARM BOX",
+    "title": "Romanesco",
+    "specs": "Organic  ·  Harvested this week  ·  Local",
+    "price": "€6.50",
+    "cta": "ADD TO BOX"
+   },
+   "items": [
+    "FRACTAL FLORETS",
+    "CRISP LEAVES",
+    "GROWN 20 KM AWAY"
+   ],
+   "colors": {
+    "accent": "#B8D86B"
+   }
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_export",
+  "args": {
+   "format": "mp4",
+   "fileName": "Kit Product"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit Opener",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_photo_kit",
+  "args": {
+   "kind": "photo_opener",
+   "name": "Kit Opener",
+   "files": [
+    "E:\\AI\\template-pack\\tests\\web\\fp-bird-rhea.png"
+   ],
+   "texts": {
+    "title": "RHEA",
+    "subtitle": "WILDLIFE OF THE PAMPAS",
+    "place": "EPISODE 03  ·  THE GRASSLANDS"
+   },
+   "colors": {
+    "accent": "#E8B04A"
+   }
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_export",
+  "args": {
+   "format": "mp4",
+   "fileName": "Kit Opener"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit Series",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_photo_kit",
+  "args": {
+   "kind": "destination_series",
+   "name": "Kit Series",
+   "files": [
+    "E:\\AI\\template-pack\\tests\\web\\fp-mountain-shasta.png",
+    "E:\\AI\\template-pack\\tests\\web\\fp-city-rotterdam.png",
+    "E:\\AI\\template-pack\\tests\\web\\fp-city-copenhagen-evening.png"
+   ],
+   "items": [
+    "MOUNT SHASTA|CALIFORNIA, USA",
+    "ROTTERDAM|NETHERLANDS",
+    "COPENHAGEN|DENMARK"
+   ],
+   "texts": {
+    "subtitle": "NORTHBOUND",
+    "cta": "A ROAD-TRIP SERIES  ·  SUNDAYS AT 8"
+   }
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 8
+  }
+ },
+ {
+  "tool": "tpl_export",
+  "args": {
+   "format": "mp4",
+   "fileName": "Kit Series"
+  }
+ }
+]

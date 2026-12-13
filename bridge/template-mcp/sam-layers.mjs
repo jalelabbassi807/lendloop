@@ -396,7 +396,7 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
   const subjectMasks = [];
   // Top-level detections only: a box lying in a larger detected box (a face in a person, a wheel in a bicycle) is a part of it.
   const inBox = (a, b) => { const x0 = Math.max(a.x, b.x), y0 = Math.max(a.y, b.y), x1 = Math.min(a.x + a.width, b.x + b.width), y1 = Math.min(a.y + a.height, b.y + b.height); return (Math.max(0, x1 - x0) * Math.max(0, y1 - y0)) / (a.width * a.height || 1); };
-  const tops = subjects.filter((b) => b.bbox.width * b.bbox.height < 0.9 * img.W0 * img.H0).filter((b, i, all) => !all.some((o, j) => j !== i && o.bbox.width * o.bbox.height > b.bbox.width * b.bbox.height && inBox(b.bbox, o.bbox) >= 0.85));
+  const tops = subjects.filter((b) => b.bbox.width * b.bbox.height < 0.98 * img.W0 * img.H0) /* a close-up fills the frame: only a box over all of it is not a subject */.filter((b, i, all) => !all.some((o, j) => j !== i && o.bbox.width * o.bbox.height > b.bbox.width * b.bbox.height && inBox(b.bbox, o.bbox) >= 0.85));
   for (const b of tops) {
     const k = img.k, pts = [[b.bbox.x * k, b.bbox.y * k, 2], [(b.bbox.x + b.bbox.width) * k, (b.bbox.y + b.bbox.height) * k, 3]];
     const Sx = S2early ?? S, cands = await Sx.decode(S2early ? pts : [[(b.bbox.x + b.bbox.width / 2) * k, (b.bbox.y + b.bbox.height / 2) * k, 1]]);

@@ -1335,7 +1335,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
 // in another pack — all without code.
 const NOT_RECORDED = new Set(['tpl_open_pack', 'tpl_new', 'tpl_select', 'tpl_delete_template', 'tpl_list', 'tpl_preview', 'tpl_filmstrip',
   'tpl_save', 'tpl_export', 'tpl_batch', 'tpl_fill', 'tpl_reset', 'tpl_fields', 'tpl_info', 'tpl_timeline', 'tpl_library', 'tpl_sounds',
-  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_read_layers', 'tpl_split_layer', 'tpl_layer_info', 'tpl_techniques', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
+  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_read_layers', 'tpl_split_layer', 'tpl_layer_info', 'tpl_photo_kit', 'tpl_techniques', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
 const RECIPE_DIR = path.join(OUT_DIR, 'recipes');
 const recipeFile = (key) => path.join(RECIPE_DIR, 'packs', `${key.replace(/[\\/:*?"<>|]+/g, '_')}.json`);
 function readRecipe(key) { try { return JSON.parse(fs.readFileSync(recipeFile(key), 'utf8')); } catch { return null; } }
@@ -2413,7 +2413,7 @@ tools.push(
   { name: 'tpl_ticker', description: 'A news-style ticker: a bar across the frame at y with text scrolling forever (items joined by a separator).',
     inputSchema: { type: 'object', required: ['id', 'items', 'y'], properties: { id: ID, items: { type: 'array', items: STR, minItems: 1 }, y: NUM, height: { type: 'number', default: 70 }, speed: { type: 'number', default: 160, description: 'px per second' }, bar: COLOR, color: COLOR, size: NUM, separator: { type: 'string', default: '  •  ' }, ...TIMING } } },
   { name: 'tpl_callout', description: 'Point at something: a dot at the target x/y, a line that draws out to a label pill with text. side = where the label sits.',
-    inputSchema: { type: 'object', required: ['id', 'x', 'y', 'text'], properties: { id: ID, x: NUM, y: NUM, text: STR, side: { type: 'string', enum: ['left', 'right', 'top', 'bottom', 'top_left', 'top_right', 'bottom_left', 'bottom_right'], default: 'top_right' }, distance: { type: 'number', default: 180 }, ring: { type: 'string', description: 'Ring round the dot: a colour or "none" (default white).' }, color: COLOR, textColor: COLOR, size: { type: 'number', default: 36 }, at: { type: 'number', default: 0 } } } },
+    inputSchema: { type: 'object', required: ['id', 'x', 'y', 'text'], properties: { id: ID, x: NUM, y: NUM, text: STR, side: { type: 'string', enum: ['left', 'right', 'top', 'bottom', 'top_left', 'top_right', 'bottom_left', 'bottom_right'], default: 'top_right' }, distance: { type: 'number', default: 180 }, labelX: { type: 'number', description: 'Put the label centre exactly here (with labelY) instead of side + distance.' }, labelY: NUM, ring: { type: 'string', description: 'Ring round the dot: a colour or "none" (default white).' }, color: COLOR, textColor: COLOR, size: { type: 'number', default: 36 }, at: { type: 'number', default: 0 } } } },
   { name: 'tpl_highlight', description: 'Draw a circle or box around a spot (it draws itself on).',
     inputSchema: { type: 'object', required: ['id', 'x', 'y', 'width', 'height'], properties: { id: ID, x: NUM, y: NUM, width: NUM, height: NUM, shape: { type: 'string', enum: ['circle', 'box'], default: 'circle' }, color: COLOR, strokeWidth: { type: 'number', default: 8 }, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 0.5 } } } },
   { name: 'tpl_spotlight', description: 'Darken everything except a round area around x/y (draw the eye to it).',
@@ -2505,13 +2505,15 @@ H.tpl_callout = async (a) => {
   const dx = side.includes('left') ? -1 : side.includes('right') ? 1 : 0;
   const dy = side.includes('top') ? -1 : side.includes('bottom') ? 1 : 0;
   const n = Math.hypot(dx, dy) || 1;
-  const lx = a.x + (dx / n) * d, ly = a.y + (dy / n) * d;
+  // labelX / labelY: the label exactly there (a tidy row of labels); else side + distance
+  const lx = a.labelX ?? a.x + (dx / n) * d, ly = a.labelY ?? a.y + (dy / n) * d;
   const color = a.color ?? '#FFCF2E';
   await H.tpl_shape({ id: `${a.id} dot`, shape: 'ellipse', x: a.x, y: a.y, width: 22, height: 22, fill: color, stroke: a.ring ?? '#FFFFFF', strokeWidth: a.ring === 'none' ? 0 : 3 }); // the ring reads on dark and light pictures; ring: 'none' or a colour
   await H.tpl_line({ id: `${a.id} line`, x1: a.x, y1: a.y, x2: lx, y2: ly, color, width: 5, drawAt: at + 0.15, drawDuration: 0.3 });
   const size = a.size ?? 36;
-  const tx = dx < 0 ? lx - 24 : dx > 0 ? lx + 24 : lx, align = dx < 0 ? 'right' : dx > 0 ? 'left' : 'center';
-  const ty = dy < 0 && dx === 0 ? ly - size : dy > 0 && dx === 0 ? ly + size : ly;
+  const placed = a.labelX != null && a.labelY != null;
+  const tx = placed ? lx : dx < 0 ? lx - 24 : dx > 0 ? lx + 24 : lx, align = placed ? 'center' : dx < 0 ? 'right' : dx > 0 ? 'left' : 'center';
+  const ty = placed ? ly : dy < 0 && dx === 0 ? ly - size : dy > 0 && dx === 0 ? ly + size : ly;
   await H.tpl_shape({ id: `${a.id} pill`, shape: 'rect', x: tx, y: ty, width: 200, height: size * 1.9, cornerRadius: size * 0.95, fill: color });
   await H.tpl_text({ id: a.id, text: a.text, x: tx, y: ty + 2, size, weight: 900, color: a.textColor ?? '#14213D', align });
   await H.tpl_fit_box({ box: `${a.id} pill`, text: a.id, padX: size * 0.7, keep: true });
@@ -3747,6 +3749,183 @@ async function cameraParallax({ strength = 900, move = 'drift_parallax', at = 0,
   let k = strength, got = await shift();
   for (let i = 0; i < 2 && got < minShift && near !== far; i++) { k = Math.min(k * Math.min(4, minShift / Math.max(0.002, got)), 6000); await place(k); got = await shift(); }
   return ok(`Parallax: ${all.length} layer(s) in depth (z 0…${Math.round(k)}), ${move} ${at}s → ${end.toFixed(2)}s. Near / far layers drift apart by ${(got * 100).toFixed(1)} % of the frame width${got < minShift ? ' (the camera move is gentle; try orbit_reveal or arc_around)' : ''}. Parts ride on their holders.`);
+};
+
+// ── photo kits: complete templates from your own pictures, laid out from what the picture holds ─
+const PHOTO_KITS = ['product_reveal', 'photo_opener', 'destination_series'];
+tools.push({ name: 'tpl_photo_kit', description: 'A complete, designed template from your own photo(s), laid out from what the reader finds in them: ' +
+    'product_reveal — the product cut out on a studio backdrop, a light sweep, callouts placed along the product\'s own axis, title / specs / price / call to action; ' +
+    'photo_opener — depth parallax with the title BEHIND the subject, kicker and place line; ' +
+    'destination_series — one scene per photo (the first in depth if it has one clean compact subject — depth:false turns it off — the rest Ken Burns), chapter captions, light-leak transitions, end card. ' +
+    'texts: eyebrow, title, subtitle, specs, price, cta, place, region; items: callout labels (product) or "PLACE|REGION" per photo (series). Every step is a recipe step (tpl_edit_step, tpl_retheme…).',
+  inputSchema: { type: 'object', required: ['kind', 'name', 'files'], properties: { kind: { type: 'string', enum: PHOTO_KITS }, name: STR, files: { type: 'array', items: STR, minItems: 1, maxItems: 8 },
+    texts: { type: 'object', properties: { eyebrow: STR, title: STR, subtitle: STR, specs: STR, price: STR, cta: STR, place: STR, region: STR } }, items: { type: 'array', items: STR },
+    colors: { type: 'object', properties: { accent: COLOR, dark: COLOR, light: COLOR } }, depth: { type: 'boolean' }, width: { type: 'integer', default: 1920 }, height: { type: 'integer', default: 1080 }, duration: NUM } } });
+
+/** A picture's layers and their placement in a W×H frame (x, y = picture centre; width = picture width in the frame). */
+async function photoLayout(file, mode, W, H, place) {
+  const { readLayers } = await layerReader();
+  const dir = layersDir(file) + (mode === 'subject' ? '-subject' : mode === 'flat' ? '-flat' : ''), saved = path.join(dir, 'layers.json');
+  const doc = fs.existsSync(saved) && JSON.parse(fs.readFileSync(saved, 'utf8')).file === file ? JSON.parse(fs.readFileSync(saved, 'utf8')) : await readLayers(file, { outDir: dir, ffmpeg: FFMPEG(), mode });
+  const s = place.width / doc.width, ox = place.x - (doc.width * s) / 2, oy = place.y - (doc.height * s) / 2;
+  return { doc, dir, s, T: (x, y) => [ox + x * s, oy + y * s] };
+}
+/** The main axis of a cut-out (from its alpha): two far points along it, in picture px. */
+async function subjectAxis(dir, layer, doc) {
+  const { decodeRgba } = await import('./sam-layers.mjs');
+  const img = decodeRgba(path.join(dir, layer.png), FFMPEG(), 100000), k = img.w / layer.bbox.width;
+  let n = 0, mx = 0, my = 0; const pts = [];
+  for (let y = 0; y < img.h; y += 2) for (let x = 0; x < img.w; x += 2) if (img.rgba[(y * img.w + x) * 4 + 3] > 128) { pts.push([x, y]); mx += x; my += y; n++; }
+  mx /= n; my /= n; let sxx = 0, syy = 0, sxy = 0; for (const [x, y] of pts) { sxx += (x - mx) ** 2; syy += (y - my) ** 2; sxy += (x - mx) * (y - my); }
+  const a = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(a), uy = Math.sin(a);
+  let lo = Infinity, hi = -Infinity; for (const [x, y] of pts) { const t = (x - mx) * ux + (y - my) * uy; if (t < lo) lo = t; if (t > hi) hi = t; }
+  const P = (t) => [layer.bbox.x + (mx + ux * t) / k, layer.bbox.y + (my + uy * t) / k];
+  // along the axis from its upper-left end
+  const [p0, p1] = [P(lo), P(hi)]; return p0[0] + p0[1] <= p1[0] + p1[1] ? [p0, p1] : [p1, p0];
+}
+
+H.tpl_photo_kit = async (a) => {
+  const W = a.width ?? 1920, Hh = a.height ?? 1080, t = a.texts ?? {}, c = { accent: '#C9A96E', dark: '#0B0B0A', light: '#F5F1EA', ...(a.colors ?? {}) };
+  const calls = [], add = (tool, args) => calls.push({ tool, args });
+  let duration = a.duration;
+  const block = (n, total, place, region, t0, t1) => { const p = `S${n} `; return [
+    ['tpl_shape', { id: `${p}Scrim`, shape: 'ellipse', x: W * 0.17, y: Hh * 0.935, width: W * 0.78, height: Hh * 0.57, fill: '#000000', opacity: 60, start: t0, end: t1 }],
+    ['tpl_effect', { id: `${p}Scrim`, type: 'gaussian-blur', params: { blurriness: 140 } }],
+    ['tpl_text', { id: `${p}No`, text: `${String(n).padStart(2, '0')}  /  ${String(total).padStart(2, '0')}`, x: W * 0.05, y: Hh * 0.804, size: Math.round(Hh * 0.022), font: 'DM Sans', weight: 700, color: '#FFFFFF', tracking: 6, align: 'left', start: t0, end: t1 }],
+    ['tpl_shape', { id: `${p}Rule`, shape: 'rect', x: W * 0.05 + 40, y: Hh * 0.826, width: 80, height: 3, fill: c.accent, start: t0, end: t1 }],
+    ['tpl_text', { id: `${p}Place`, text: place, x: W * 0.048, y: Hh * 0.88, size: Math.round(Hh * 0.078), font: 'Anton', weight: 400, color: '#FFFFFF', tracking: 4, align: 'left', start: t0, end: t1 }],
+    ['tpl_text', { id: `${p}Region`, text: region, x: W * 0.05, y: Hh * 0.935, size: Math.round(Hh * 0.022), font: 'DM Sans', weight: 600, color: '#F2EEE7', tracking: 6, align: 'left', start: t0, end: t1 }],
+    ['tpl_animate', { id: `${p}No`, preset: 'fade_in', at: t0 + 0.4, duration: 0.5 }], ['tpl_animate', { id: `${p}Rule`, preset: 'grow_x', at: t0 + 0.5, duration: 0.5 }],
+    ['tpl_animate', { id: `${p}Place`, preset: 'slide_in', at: t0 + 0.55, duration: 0.7, direction: 'up', distance: 40 }], ['tpl_animate', { id: `${p}Region`, preset: 'fade_in', at: t0 + 0.8, duration: 0.6 }]]; };
+
+  if (a.kind === 'product_reveal') {
+    duration = duration ?? 8;
+    const probe = await photoLayout(a.files[0], 'subject', W, Hh, { width: W, x: W / 2, y: Hh / 2 });
+    const subj = probe.doc.layers.filter((l) => !(l.name === 'Background')).sort((p, q) => q.area - p.area)[0];
+    // the product's own box fitted into the right-hand region (the text column keeps the left 40 %)
+    const reg = { x0: W * 0.47, x1: W * 0.96, y0: Hh * 0.12, y1: Hh * 0.9 };
+    const sFit = subj ? Math.min((reg.x1 - reg.x0) / subj.bbox.width, (reg.y1 - reg.y0) / subj.bbox.height) : 1;
+    const place = subj ? { width: probe.doc.width * sFit, x: (reg.x0 + reg.x1) / 2 - (subj.bbox.x + subj.bbox.width / 2 - probe.doc.width / 2) * sFit, y: (reg.y0 + reg.y1) / 2 - (subj.bbox.y + subj.bbox.height / 2 - probe.doc.height / 2) * sFit } : { width: W * 0.755, x: W * 0.615, y: Hh * 0.52 };
+    const L = await photoLayout(a.files[0], 'subject', W, Hh, place);
+    if (!subj) throw new Error(`No product found in ${a.files[0]} (Florence-2 detected: ${(L.doc.objects ?? []).map((o) => o.label).join(', ') || 'nothing'}).`);
+    const [e0, e1] = await subjectAxis(L.dir, subj, L.doc), at = (f) => L.T(e0[0] + (e1[0] - e0[0]) * f, e0[1] + (e1[1] - e0[1]) * f);
+    add('tpl_background', { id: 'Backdrop', colors: ['#2B2A28', c.dark], kind: 'radial', centerX: 60, centerY: 48, radius: 110 });
+    add('tpl_overlay', { id: 'Paper', kind: 'grain', amount: 10 });
+    add('tpl_import_layers', { file: a.files[0], mode: 'subject', only: [subj.name], rename: { [subj.name]: 'Product' }, ...place });
+    add('tpl_style', { id: 'Product', style: 'shadow', color: '#000000', opacity: 0.7, distance: 26, size: 38, angle: 120 });
+    add('tpl_keys', { id: 'Product', prop: 'x', keys: [{ t: 0, value: place.x + W * 0.2, easing: 'easeOut' }, { t: 1.3, value: place.x - 24, easing: 'linear' }, { t: duration, value: place.x - 50 }] });
+    add('tpl_keys', { id: 'Product', prop: 'rotation', keys: [{ t: 0, value: 9, easing: 'easeOut' }, { t: 1.3, value: 0 }] });
+    add('tpl_animate', { id: 'Product', preset: 'fade_in', at: 0, duration: 0.5 });
+    add('tpl_shine', { id: 'Product', at: 1.5, duration: 1.1, width: 180, intensity: 80, angle: 35 });
+    const x0 = W * 0.0625;
+    add('tpl_text', { id: 'Eyebrow', text: t.eyebrow ?? 'NEW', x: x0, y: Hh * 0.433, size: Math.round(Hh * 0.022), font: 'DM Sans', weight: 700, color: c.accent, tracking: 7, align: 'left' });
+    add('tpl_text', { id: 'Title', text: t.title ?? 'Product', x: x0 - 4, y: Hh * 0.567, size: Math.round(Hh * 0.128), font: 'Playfair Display', weight: 700, color: c.light, align: 'left' });
+    add('tpl_fit_text', { id: 'Title', maxWidth: W * 0.36, minSize: 48 });
+    add('tpl_shape', { id: 'Rule', shape: 'rect', x: x0 + 40, y: Hh * 0.639, width: 80, height: 3, fill: c.accent });
+    if (t.specs) { add('tpl_text', { id: 'Specs', text: t.specs, x: x0, y: Hh * 0.683, size: Math.round(Hh * 0.026), font: 'DM Sans', weight: 500, color: '#B9B4AC', align: 'left' }); add('tpl_fit_text', { id: 'Specs', maxWidth: W * 0.4, minSize: 16 }); }
+    if (t.price) add('tpl_text', { id: 'Price', text: t.price, x: x0, y: Hh * 0.778, size: Math.round(Hh * 0.059), font: 'Playfair Display', weight: 700, color: c.accent, align: 'left' });
+    if (t.cta) add('tpl_badge', { id: 'CTA', kind: 'pill', x: x0 + W * 0.162, y: Hh * 0.765, width: Math.max(220, t.cta.length * 18 + 80), height: 58, color: c.accent, text: t.cta, textColor: c.dark, size: 22, weight: 800 });
+    add('tpl_animate', { id: 'Eyebrow', preset: 'fade_in', at: 0.9, duration: 0.6 }); add('tpl_text_fx', { id: 'Eyebrow', effect: 'tracking_in', at: 0.9, duration: 1.0 });
+    add('tpl_text_fx', { id: 'Title', effect: 'blur_in', at: 1.1, duration: 0.9, amount: 18 }); add('tpl_animate', { id: 'Title', preset: 'slide_in', at: 1.1, duration: 0.9, direction: 'up', distance: 30 });
+    add('tpl_animate', { id: 'Rule', preset: 'grow_x', at: 1.7, duration: 0.6 });
+    if (t.specs) add('tpl_animate', { id: 'Specs', preset: 'fade_in', at: 1.9, duration: 0.7 });
+    // callouts along the product's own axis, labels on the side away from the text column
+    const pts = (a.items ?? []).slice(0, 3).map((label, i) => { const [px, py] = at([0.18, 0.58, 0.92][i]); return { label, px, py, w: label.length * 13 + 52 }; });
+    const pTop = L.T(0, subj.bbox.y)[1], pBot = L.T(0, subj.bbox.y + subj.bbox.height)[1];
+    const rowY = pTop - 46 > Hh * 0.06 ? pTop - 46 : Math.min(Hh * 0.94, pBot + 46);
+    const order = [...pts].sort((p, q) => p.px - q.px); let edge = W * 0.45;
+    for (const p of order) { p.lx = Math.max(edge + p.w / 2, Math.min(W - 40 - p.w / 2, p.px)); edge = p.lx + p.w / 2 + 24; }
+    for (let i = order.length - 1, right = W - 40; i >= 0; i--) { const p = order[i]; p.lx = Math.min(p.lx, right - p.w / 2); right = p.lx - p.w / 2 - 24; }
+    for (const [i, p] of pts.entries()) {
+      add('tpl_callout', { id: `Callout ${i + 1}`, x: p.px, y: p.py, text: p.label, labelX: p.lx, labelY: rowY, color: c.accent, textColor: c.dark, ring: c.dark, size: 20, at: 2.6 + i * 0.4 });
+    }
+    for (const [i, label] of [].entries()) {
+      const f = [0.18, 0.58, 0.92][i], [px, py] = at(f);
+      const pill = label.length * 13 + 40, dist = 150, room = { right: W - 40 - (px + dist * 0.7 + pill), left: px - dist * 0.7 - pill - W * 0.44 };
+      const side = room.right >= 0 ? 'top_right' : room.left >= 0 ? 'top_left' : 'top';
+      add('tpl_callout', { id: `Callout ${i + 1}`, x: px, y: py, text: label, side, distance: dist, color: c.accent, textColor: c.dark, ring: c.dark, size: 20, at: 2.6 + i * 0.4 });
+    }
+    if (t.price) add('tpl_animate', { id: 'Price', preset: 'slide_in', at: 4.2, duration: 0.7, direction: 'up', distance: 24 });
+    if (t.cta) { add('tpl_animate', { id: 'CTA', preset: 'pop_in', at: 4.6, duration: 0.5 }); add('tpl_animate', { id: 'CTA text', preset: 'pop_in', at: 4.6, duration: 0.5 }); }
+    add('tpl_overlay', { id: 'Vignette', kind: 'vignette', amount: 55 });
+  } else if (a.kind === 'photo_opener') {
+    duration = duration ?? 6;
+    const place = { width: W, x: W / 2, y: Hh * 0.52 };
+    const L = await photoLayout(a.files[0], 'subject', W, Hh, place);
+    const subs = L.doc.layers.filter((l) => l.name !== 'Background' && l.depth != null).sort((p, q) => q.depth - p.depth), lead = subs[0];
+    const bg = L.doc.layers.find((l) => l.name === 'Background');
+    add('tpl_import_layers', { file: a.files[0], mode: 'subject', ...place });
+    // the title sits a third into the subject from its top, so the subject passes in front of it
+    // Where the title goes: candidate positions scored by how much of the title box the subject's real cut-out covers —
+    // about a quarter reads as "behind the subject" and stays legible.
+    let best = { x: W / 2, y: Hh * 0.35, d: Infinity };
+    if (lead) {
+      const { decodeRgba } = await import('./sam-layers.mjs');
+      const img = decodeRgba(path.join(L.dir, lead.png), FFMPEG(), 100000), k = img.w / lead.bbox.width;
+      const covered = (cx, cy, bw, bh) => { let c = 0, n = 0; for (let y = cy - bh / 2; y < cy + bh / 2; y += 4) for (let x = cx - bw / 2; x < cx + bw / 2; x += 4) { n++; const [ux, uy] = [(x - L.T(0, 0)[0]) / L.s, (y - L.T(0, 0)[1]) / L.s]; const ix = Math.floor((ux - lead.bbox.x) * k), iy = Math.floor((uy - lead.bbox.y) * k); if (ix >= 0 && iy >= 0 && ix < img.w && iy < img.h && img.rgba[(iy * img.w + ix) * 4 + 3] > 128) c++; } return n ? c / n : 0; };
+      const bw = Math.min(W * 0.7, (t.title ?? 'TITLE').length * Hh * 0.16), bh = Hh * 0.22;
+      for (const cy of [0.24, 0.32, 0.4, 0.48, 0.56].map((f) => f * Hh)) for (const cx of [0.32, 0.5, 0.68].map((f) => f * W)) {
+        // overlap belongs in the middle of the word: its first and last letters must stay clear (legibility)
+        const cov = covered(cx, cy, bw, bh), edges = (covered(cx - bw * 0.4, cy, bw * 0.2, bh) + covered(cx + bw * 0.4, cy, bw * 0.2, bh)) / 2;
+        const d = Math.abs(cov - 0.22) + edges * 6 + Math.abs(cx - W / 2) / W * 0.15 + (cy / Hh) * 0.05;
+        if (d < best.d) best = { x: cx, y: cy, d, cov, edges };
+      }
+    }
+    // When no position keeps the word legible behind the subject (a close-up fills the frame), the title comes in
+    // front, in the lower band, with a soft shadow — legibility first.
+    const front = !lead || best.cov > 0.35 || (best.edges ?? 0) > 0.06;
+    if (front) best = { x: W / 2, y: Hh * 0.8 };
+    add('tpl_text', { id: 'Title', text: t.title ?? 'TITLE', x: best.x, y: best.y, size: Math.round(Hh * (front ? 0.16 : 0.3)), font: 'Anton', weight: 400, color: '#FFFFFF', tracking: 6 });
+    add('tpl_fit_text', { id: 'Title', maxWidth: W * 0.7, minSize: 80 });
+    // directly on the background plate: behind every subject layer (or on top when it has to stay in front)
+    if (lead && !front) add('tpl_order', { id: 'Title', position: 'above', relativeTo: 'Background' });
+    if (front) add('tpl_style', { id: 'Title', style: 'shadow', color: '#000000', opacity: 0.45, distance: 6, size: 30 });
+    add('tpl_parallax', { style: 'slide', direction: 'left', amount: 0.04, push: 0.07, duration, ...(front ? {} : { insert: { Title: lead && bg ? ((bg.depth ?? 0.1) + lead.depth) / 2 : 0.4 } }) });
+    add('tpl_animate', { id: 'Title', preset: 'fade_in', at: 0.3, duration: 0.9 });
+    if (t.subtitle) { add('tpl_text', { id: 'Kicker', text: t.subtitle, x: W * 0.24, y: Hh * 0.09, size: Math.round(Hh * 0.03), font: 'DM Sans', weight: 700, color: '#FFFFFF', tracking: 10, align: 'left' }); add('tpl_shape', { id: 'Accent', shape: 'rect', x: W * 0.24 + 60, y: Hh * 0.12, width: 120, height: 5, fill: c.accent }); add('tpl_text_fx', { id: 'Kicker', effect: 'tracking_in', at: 0.8, duration: 1.0 }); add('tpl_animate', { id: 'Kicker', preset: 'fade_in', at: 0.8, duration: 0.6 }); add('tpl_animate', { id: 'Accent', preset: 'grow_x', at: 1.2, duration: 0.6 }); }
+    if (t.place) { add('tpl_text', { id: 'Place', text: t.place, x: W * 0.05, y: Hh * 0.926, size: Math.round(Hh * 0.028), font: 'DM Sans', weight: 700, color: '#FFFFFF', tracking: 6, align: 'left' }); add('tpl_animate', { id: 'Place', preset: 'slide_in', at: 1.4, duration: 0.7, direction: 'left', distance: 60 }); }
+    add('tpl_grade', { id: 'Grade', look: 'punchy', amount: 25 }); add('tpl_overlay', { id: 'Vignette', kind: 'vignette', amount: 40 });
+  } else if (a.kind === 'destination_series') {
+    const n = a.files.length, per = 3.1, endLen = 1.5; duration = duration ?? n * per + endLen;
+    for (const [i, file] of a.files.entries()) {
+      const [place, region] = (a.items?.[i] ?? `PLACE ${i + 1}|`).split('|'), t0 = i * per, t1 = i === n - 1 ? n * per + 0.2 : (i + 1) * per + 0.25;
+      // the first picture in depth when it has a subject; the others Ken Burns
+      let deep = false;
+      if (i === 0) { const L = await photoLayout(file, 'subject', W, Hh, { width: W, x: W / 2, y: Hh / 2 }); const subs = L.doc.layers.filter((l) => l.name !== 'Background'); const lead0 = subs.sort((p, q) => q.depth - p.depth)[0], b0 = lead0?.bbox, D = L.doc, m = 4;
+        // depth only for a clean, compact subject: wide scenery (trees, crowds touching the sides) reveals inpaint mush when it slides
+        const sides = b0 ? [b0.x < m, b0.y < m, b0.x + b0.width > D.width - m].filter(Boolean).length : 9;
+        if (subs.length && a.depth !== false && sides === 0 && b0.width * b0.height < 0.45 * D.width * D.height) {
+        deep = true; const lead = lead0, bg = L.doc.layers.find((l) => l.name === 'Background');
+        add('tpl_import_layers', { file, mode: 'subject', width: W, y: Hh / 2, start: t0, end: t1 });
+        if (t.title) { add('tpl_text', { id: 'S1 Title', text: t.title, x: W / 2, y: Math.max(Hh * 0.3, Math.min(Hh * 0.62, L.T(0, lead.bbox.y + lead.bbox.height * 0.18)[1])), size: Math.round(Hh * 0.28), font: 'Anton', weight: 400, color: '#FFFFFF', tracking: 20, start: t0, end: t1 }); add('tpl_fit_text', { id: 'S1 Title', maxWidth: W * 0.75, minSize: 80 }); add('tpl_order', { id: 'S1 Title', position: 'above', relativeTo: 'Background' }); }
+        add('tpl_parallax', { style: 'slide', direction: 'right', amount: 0.05, push: 0.07, at: t0, duration: t1 - t0, ...(t.title ? { insert: { 'S1 Title': ((bg?.depth ?? 0.1) + lead.depth) / 2 } } : {}) });
+        if (t.title) { add('tpl_animate', { id: 'S1 Title', preset: 'fade_in', at: t0 + 0.2, duration: 0.9 }); add('tpl_text_fx', { id: 'S1 Title', effect: 'tracking_in', at: t0 + 0.2, duration: 1.6, amount: 90 }); }
+      } }
+      if (!deep) {
+        const pfx = `P${i + 1} `;
+        add('tpl_import_layers', { file, mode: 'flat', prefix: pfx, width: W, y: Hh / 2, start: t0, end: t1 });
+        add('tpl_ken_burns', { id: `${pfx}Picture`, ...[{ from: 1.06, to: 1.18 }, { from: 1.15, to: 1.15, panX: -W * 0.047 }, { from: 1.14, to: 1.03 }][i % 3], at: t0, duration: t1 - t0 });
+      }
+      for (const [tool, args] of block(i + 1, n, place, region ?? '', t0, t1)) add(tool, args);
+      if (i > 0) add('tpl_transition', { id: `Leak ${i}`, style: 'light_leak', at: t0 - 0.15, duration: 0.75, colors: ['#FF8A3D', '#F2C879', '#FF5E7E'] });
+    }
+    const e0 = n * per + 0.2;
+    add('tpl_shape', { id: 'End BG', shape: 'rect', x: W / 2, y: Hh / 2, width: W, height: Hh, fill: '#0E0D0C', start: e0, end: duration });
+    add('tpl_text', { id: 'End Title', text: t.subtitle ?? 'THE SERIES', x: W / 2, y: Hh * 0.46, size: Math.round(Hh * 0.2), font: 'Anton', weight: 400, color: c.light, tracking: 40, start: e0, end: duration });
+    add('tpl_fit_text', { id: 'End Title', maxWidth: W * 0.8, minSize: 60 });
+    add('tpl_shape', { id: 'End Rule', shape: 'rect', x: W / 2, y: Hh * 0.556, width: 120, height: 3, fill: c.accent, start: e0, end: duration });
+    if (t.cta) add('tpl_text', { id: 'End Line', text: t.cta, x: W / 2, y: Hh * 0.6, size: Math.round(Hh * 0.024), font: 'DM Sans', weight: 600, color: '#BEB8AE', tracking: 8, start: e0, end: duration });
+    add('tpl_transition', { id: 'To End', style: 'blur', at: e0 - 0.2, duration: 0.5 });
+    add('tpl_animate', { id: 'End BG', preset: 'fade_in', at: e0, duration: 0.35 });
+    add('tpl_text_fx', { id: 'End Title', effect: 'tracking_in', at: e0 + 0.1, duration: 0.7, amount: 140 }); add('tpl_animate', { id: 'End Title', preset: 'fade_in', at: e0 + 0.1, duration: 0.5 });
+    add('tpl_animate', { id: 'End Rule', preset: 'grow_x', at: e0 + 0.4, duration: 0.5 }); if (t.cta) add('tpl_animate', { id: 'End Line', preset: 'fade_in', at: e0 + 0.55, duration: 0.5 });
+    add('tpl_overlay', { id: 'Grain', kind: 'grain', amount: 12 }); add('tpl_overlay', { id: 'Vignette', kind: 'vignette', amount: 40 });
+  }
+  const recipe = { template: { name: a.name, width: W, height: Hh, fps: 60, duration, background: a.kind === 'product_reveal' ? c.dark : '#0B0B0B' }, calls };
+  const { failed } = await buildFromRecipe(recipe, { name: a.name });
+  writeRecipe(await keyOf(a.name), recipe);
+  await call('save_project').catch(() => {});
+  return ok(`Photo kit "${a.kind}" built as "${a.name}" (${W}×${Hh}, ${duration}s, ${calls.length} steps from ${a.files.length} picture(s)).${skipped(failed)}`);
 };
 
 /** Record a successful building call into the active template's recipe. */
