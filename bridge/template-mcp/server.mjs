@@ -380,6 +380,11 @@ H.tpl_delete_template = async ({ name, missingOk }) => {
   const c = (await comps()).compositions.find((x) => x.name === name);
   if (!c) { if (missingOk) return ok(`No template "${name}"; nothing to delete.`); throw new Error(`No template "${name}".`); }
   await call('delete_composition', { compIds: [c.id] });
+  // Forget what the library kept for it (fit rules, alignment, flat layers, picture imports): a new template of the same name starts clean.
+  const state = json(await call('get_app_state')), key = `${state.project?.name}/${name}`, L = lib();
+  for (const k of ['fits', 'flat', 'imports']) if (L[k]?.[key]) delete L[k][key];
+  for (const k of Object.keys(L.align ?? {})) if (k.startsWith(key + '/')) delete L.align[k];
+  saveLib(L);
   return ok(`Deleted template "${name}".`);
 };
 
@@ -904,8 +909,8 @@ async function fitBox(rule) {
 async function applyFitRules() {
   const key = await compKey();
   const rules = lib().fits[key] ?? [];
-  for (const r of rules.filter((x) => x.type === 'text')) await fitText(r);
-  for (const r of rules.filter((x) => x.type === 'box')) await fitBox(r);
+  for (const r of rules.filter((x) => x.type === 'text')) await fitText(r).catch(() => {}); // a stale rule (the layer is no longer text) does not stop the fill
+  for (const r of rules.filter((x) => x.type === 'box')) await fitBox(r).catch(() => {});
   return rules.length;
 }
 function saveRule(key, rule) {
@@ -3501,9 +3506,9 @@ tools.push(
       'Names are prefix + the layer names tpl_read_layers gives, so every part can be animated on its own (tpl_keys, tpl_animate, …). Raster PSD layers are traced to vector on the way in.',
     inputSchema: { type: 'object', required: ['file'], properties: { file: STR, prefix: { type: 'string', default: '' }, x: { type: 'number', description: 'Picture centre X in the comp (default: comp centre).' }, y: NUM, width: { type: 'number', description: 'Picture width in the comp (default: fit the comp).' },
       only: { type: 'array', items: STR, description: 'Layer names to bring in (default: all but details). Names or the colour/position descriptions they had before naming.' }, exclude: { type: 'array', items: STR, description: 'Layer names to leave out (names that do not exist are ignored).' }, details: { type: 'boolean', default: false }, rename: { type: 'object', additionalProperties: STR, description: 'Picture layer name → template layer id, e.g. {"Black shape (top centre)": "Hat crown"}.' },
-      trace: { type: 'string', enum: TRACE, default: 'logo' }, reread: { type: 'boolean', default: false, description: 'Read the picture again instead of using the layers read (and split) before.' }, rig: { type: 'boolean', default: false, description: 'Anchor every layer on its pivot (where it attaches) and parent it to its holder: move the body, its parts follow; rotate a part, it turns on its joint.' }, editableText: { type: 'boolean', default: false, description: 'Replace the text the picture holds (OCR) with real, editable text layers (template fields) over a patch of the surrounding colour.' }, ...TIMING } } },
+      trace: { type: 'string', enum: TRACE, default: 'logo' }, reread: { type: 'boolean', default: false, description: 'Read the picture again instead of using the layers read (and split) before.' }, pixels: { type: 'string', enum: ['auto', 'vector', 'raster'], default: 'auto', description: 'auto: real pixels (embedded PNG) for photographic and raster layers, vector for flat art.' }, fold: { type: 'boolean', default: false, description: 'Outlines and details inside the layer they sit on (for parallax or any motion; rig implies it).' }, rig: { type: 'boolean', default: false, description: 'Anchor every layer on its pivot (where it attaches) and parent it to its holder: move the body, its parts follow; rotate a part, it turns on its joint.' }, editableText: { type: 'boolean', default: false, description: 'Replace the text the picture holds (OCR) with real, editable text layers (template fields) over a patch of the surrounding colour.' }, ...TIMING } } },
   { name: 'tpl_layer_info', description: 'Where an imported picture layer is in the template: its box, centre, pivot (joint), depth (0 far … 1 near), holder, label. Without id: every imported layer, so you can animate by meaning.', inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'Template layer id (as tpl_import_layers named it).' } } } },
-  { name: 'tpl_parallax', description: 'Real 2.5D parallax from the picture\'s measured depth: every imported layer goes into 3D at a z from its depth (far layers further back, scaled up so the frame looks the same), then a camera move reveals the depth (the After Effects photo-parallax look).', inputSchema: { type: 'object', properties: { strength: { type: 'number', default: 900, description: 'z distance between the nearest and the farthest layer (px).' }, move: { type: 'string', enum: ['push_in', 'pull_out', 'drift_parallax', 'orbit_reveal', 'dolly_zoom', 'crane_down', 'arc_around'], default: 'drift_parallax' }, at: { type: 'number', default: 0 }, duration: NUM } } },
+  { name: 'tpl_parallax', description: 'Real 2.5D parallax from the picture\'s measured depth: every imported layer goes into 3D at a z from its depth (far layers further back, scaled up so the frame looks the same), then a camera move reveals the depth (the After Effects photo-parallax look).', inputSchema: { type: 'object', properties: { strength: { type: 'number', default: 900, description: 'z distance between the nearest and the farthest layer (px).' }, move: { type: 'string', enum: ['push_in', 'pull_out', 'drift_parallax', 'orbit_reveal', 'dolly_zoom', 'crane_down', 'arc_around'], default: 'drift_parallax' }, at: { type: 'number', default: 0 }, duration: NUM, overscan: { type: 'number', default: 1.25, description: 'Frame-filling layers are scaled this much past the frame so the camera never shows their edges.' }, minShift: { type: 'number', default: 0.04, description: 'Wanted parallax: how far near and far layers drift apart, as a share of the frame width (measured; depth is raised until it shows).' } } } },
   { name: 'tpl_split_layer', description: 'Cut one layer of a read picture in two along a polygon (picture px, from tpl_read_layers bounds): what lies inside becomes a new layer right above, the rest stays. ' +
       'For parts no model can see apart — same colour touching (a black brim on a black head). After Effects does this with a duplicate + mask.',
     inputSchema: { type: 'object', required: ['file', 'layer', 'polygon', 'name'], properties: { file: STR, layer: { type: 'string', description: 'Layer name from tpl_read_layers.' }, polygon: { type: 'array', minItems: 3, items: { type: 'array', items: NUM, minItems: 2, maxItems: 2 } }, name: { type: 'string', description: 'Name of the new layer.' }, trace: { type: 'string', enum: TRACE, default: 'logo' } } } },
@@ -3528,9 +3533,10 @@ H.tpl_import_layers = async (a) => {
   if (!fs.existsSync(a.file)) throw new Error(`Not found: ${a.file}`);
   const { readLayers, layerMarkup, traceToMarkup, splitLayer } = await layerReader();
   // A rig wants every outline inside the part it outlines (folded details), read into its own folder.
-  const dir = layersDir(a.file) + (a.rig ? '-rig' : ''), saved = path.join(dir, 'layers.json');
+  const fold = !!(a.rig || a.fold);
+  const dir = layersDir(a.file) + (fold ? '-rig' : ''), saved = path.join(dir, 'layers.json');
   // The layers already read (and maybe split) are used as they are; reread: true reads the picture again.
-  let doc = !a.reread && fs.existsSync(saved) && JSON.parse(fs.readFileSync(saved, 'utf8')).file === a.file ? JSON.parse(fs.readFileSync(saved, 'utf8')) : await readLayers(a.file, { outDir: dir, ffmpeg: FFMPEG(), trace: a.trace ?? 'logo', fold: !!a.rig });
+  let doc = !a.reread && fs.existsSync(saved) && JSON.parse(fs.readFileSync(saved, 'utf8')).file === a.file ? JSON.parse(fs.readFileSync(saved, 'utf8')) : await readLayers(a.file, { outDir: dir, ffmpeg: FFMPEG(), trace: a.trace ?? 'logo', fold });
   // Editable text: the text's ink lives in the details layer (layer fills leave it out) — cut it out there.
   const inkOf = {};
   if (a.editableText && doc.texts?.length) {
@@ -3547,13 +3553,21 @@ H.tpl_import_layers = async (a) => {
   const s = a.width ? a.width / doc.width : Math.min(comp.width / doc.width, comp.height / doc.height);
   const ox = (a.x ?? comp.width / 2) - (doc.width * s) / 2, oy = (a.y ?? comp.height / 2) - (doc.height * s) / 2;
   const known = (l, list) => list.includes(l.name) || (l.description && list.includes(l.description));
-  const pick = doc.layers.filter((l) => !(a.exclude && known(l, a.exclude)) && (a.only ? known(l, a.only) : (a.details || !l.details) && !(a.editableText && /^Text ink \d+$/.test(l.name))) && l.visible !== false);
+  // Replacing text: layers that lie mostly inside a text box are the old glyphs — left out.
+  const glyph = (l) => a.editableText && (doc.texts ?? []).some((t) => { const b = t.bbox, x0 = Math.max(b.x, l.bbox.x), y0 = Math.max(b.y, l.bbox.y), x1 = Math.min(b.x + b.width, l.bbox.x + l.bbox.width), y1 = Math.min(b.y + b.height, l.bbox.y + l.bbox.height); return Math.max(0, x1 - x0) * Math.max(0, y1 - y0) >= 0.8 * l.bbox.width * l.bbox.height && l.area < 0.02; });
+  const pick = doc.layers.filter((l) => !(a.exclude && known(l, a.exclude)) && !glyph(l) && (a.only ? known(l, a.only) : (a.details || !l.details) && !(a.editableText && /^Text ink \d+$/.test(l.name))) && l.visible !== false);
   if (a.only) { const miss = a.only.filter((n) => !doc.layers.some((l) => l.name === n || l.description === n)); if (miss.length) throw new Error(`No layer ${miss.map((m) => `"${m}"`).join(', ')}. Layers: ${doc.layers.map((l) => l.name).join(', ')}`); }
   const made = [], ids = {};
+  // A mostly photographic picture: its background keeps its pixels too.
+  const photoDoc = doc.photo || doc.layers.filter((l) => l.fill?.type === 'photo').reduce((t, l) => t + (l.area ?? 0), 0) >= 0.3;
   for (const l of pick) {
     const id = a.rename?.[l.name] ?? (l.description && a.rename?.[l.description]) ?? `${a.prefix ?? ''}${l.name}`;
     await ensureUnique(id);
-    let markup = l.type === 'raster' ? await traceToMarkup(path.join(dir, l.png), l.bbox) : layerMarkup(doc, l, dir);
+    // Real pixels (embedded PNG, drawn by Premation as is) for photographic and raster layers; vector for flat art.
+    const raster = (a.pixels ?? 'auto') === 'raster' || ((a.pixels ?? 'auto') === 'auto' && (l.type === 'raster' || l.fill?.type === 'photo' || (photoDoc && (l.kind === 'background' || l.name === 'Background'))));
+    let markup = raster && l.png && fs.existsSync(path.join(dir, l.png))
+      ? `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(l.bbox.width + 2)}" height="${Math.round(l.bbox.height + 2)}" viewBox="${l.bbox.x - 1} ${l.bbox.y - 1} ${l.bbox.width + 2} ${l.bbox.height + 2}"><image x="${l.bbox.x}" y="${l.bbox.y}" width="${l.bbox.width}" height="${l.bbox.height}" preserveAspectRatio="none" href="data:image/png;base64,${fs.readFileSync(path.join(dir, l.png)).toString('base64')}"/></svg>`
+      : l.type === 'raster' ? await traceToMarkup(path.join(dir, l.png), l.bbox) : layerMarkup(doc, l, dir);
     // Display size: the layer's own size × the picture's scale in the comp.
     markup = markup.replace(/<svg([^>]*?)\swidth="[^"]*"\s+height="[^"]*"/, `<svg$1 width="${Math.max(1, Math.round((l.bbox.width + 2) * s))}" height="${Math.max(1, Math.round((l.bbox.height + 2) * s))}"`);
     const cx = ox + l.center.x * s, cy = oy + l.center.y * s;
@@ -3584,8 +3598,33 @@ H.tpl_import_layers = async (a) => {
   const texts = [];
   if (a.editableText && doc.texts?.length) {
     const { decodeRgba } = await import('./sam-layers.mjs');
+    const { matchText, fontFaces } = await import('./text-match.mjs');
     const img = decodeRgba(a.file, FFMPEG(), 100000), k = img.w / doc.width;
+    img.k = k;
+    const faces = fontFaces(FONTS_DIR());
+    const looks = doc.texts.map((t) => { try { return matchText(img, t, faces); } catch { return null; } });
+    // A poster keeps one typeface: weak or curved matches take the picture's best straight match.
+    const sure = looks.filter((l) => l?.font && !l.curve && l.font.iou >= 0.3).sort((p, q) => q.font.iou - p.font.iou)[0]?.font;
     for (const [i, t] of doc.texts.entries()) {
+      const look = looks[i], f = look?.font && !look.curve && look.font.iou >= 0.3 ? look.font : sure;
+      if (look) {
+        const id = `${a.prefix ?? ''}Text ${i + 1}`, bx = look.box, cxp = bx.x + bx.width / 2, cyp = bx.y + bx.height / 2;
+        const color = look.ink ?? inkOf[i], family = f?.family ?? 'Poppins', weight = f?.weight ?? 800;
+        if (look.curve) {
+          const arcLen = bx.width * (1 + (8 / 3) * (look.curve.sagitta / bx.width) ** 2), size = Math.round(Math.max(8, bx.height - Math.abs(look.curve.sagitta)) * 0.9 * s);
+          const letterH = Math.max(8, Math.min(bx.height, (arcLen / Math.max(1, t.text.length)) * 1.3));
+          const apexY = look.curve.bowed === 'arch' ? bx.y + letterH / 2 : bx.y + bx.height - letterH / 2;
+          await H.tpl_text_arc({ id, text: t.text, x: ox + cxp * s, y: oy + apexY * s, radius: look.curve.radius * s, bend: look.curve.bowed, size: Math.max(8, size), fitWidth: arcLen * s * 0.96, font: family, weight, color, tracking: 0 });
+          texts.push(`${id}: "${t.text}" (arc, ${family} ${weight})`);
+        } else {
+          const size = Math.round((f?.size ?? bx.height * 0.78) * s);
+          await H.tpl_text({ id, text: t.text, x: ox + cxp * s, y: oy + cyp * s, size, weight, font: family, color, rotation: look.angle || undefined, tracking: f?.tracking ? Math.round((Math.max(-100, Math.min(600, f.tracking)) / 1000) * size * 10) / 10 : undefined }); // tpl_text tracking = letter spacing in px
+          await H.tpl_fit_text({ id, maxWidth: Math.round(bx.width * s * 1.06), keep: true }).catch(() => {});
+          await H.tpl_expose({ id, label: `Text ${i + 1}`, kind: 'text' }).catch(() => {});
+          texts.push(`${id}: "${t.text}" (${family} ${weight}${f?.iou ? `, match ${f.iou.toFixed(2)}` : ''})`);
+        }
+        continue;
+      }
       const b = t.bbox, px = [];
       for (let y = Math.max(0, Math.floor(b.y * k)); y < Math.min(img.h, Math.ceil((b.y + b.height) * k)); y++) for (let x = Math.max(0, Math.floor(b.x * k)); x < Math.min(img.w, Math.ceil((b.x + b.width) * k)); x++) { const o = (y * img.w + x) * 4; px.push([img.rgba[o], img.rgba[o + 1], img.rgba[o + 2]]); }
       if (!px.length) continue;
@@ -3609,6 +3648,40 @@ H.tpl_import_layers = async (a) => {
   return ok(`Imported ${made.length} layer(s) from ${path.basename(a.file)} (${doc.source}), picture at scale ${s.toFixed(3)}, top-left ${Math.round(ox)},${Math.round(oy)}:\n${made.join('\n')}${a.rig ? `\nRigged: anchors on pivots, ${rigged} layer(s) parented to their holders.` : ''}${texts.length ? `\nEditable text: ${texts.join('; ')}` : ''}`);
 };
 
+// ── text on an arc (Premation draws straight lines; an arc is letters set one by one along it) ─
+const FONTS_DIR = () => path.join(process.env.PREMATION_APP_DIR || (process.platform === 'win32' ? 'E:\\AI\\premation-dl\\app' : '/home/user/premation-dl/squashfs-root'), 'resources', 'fonts');
+tools.push({ name: 'tpl_text_arc', description: 'Text set along an arc (a banner, a badge, a curved title): one layer per letter, spaced with the font\'s real glyph widths, all in a group "id". arch = middle high (ends lower), smile = middle low.',
+  inputSchema: { type: 'object', required: ['id', 'text', 'x', 'y', 'radius'], properties: { id: ID, text: STR, x: { type: 'number', description: 'Centre of the line (the middle letter).' }, y: NUM, radius: NUM, bend: { type: 'string', enum: ['arch', 'smile'], default: 'arch' }, fitWidth: { type: 'number', description: 'Size the letters so the line is this long along the arc.' }, size: { type: 'number', default: 72 }, font: { type: 'string', default: 'Poppins' }, weight: { type: 'number', default: 800 }, color: COLOR, tracking: { type: 'number', default: 0, description: '1/1000 em between letters.' }, ...TIMING } } });
+H.tpl_text_arc = async (a) => {
+  const { fontFaces } = await import('./text-match.mjs');
+  const { Resvg } = (await import('node:module')).createRequire(import.meta.url)('@resvg/resvg-js');
+  const faces = fontFaces(FONTS_DIR()), weight = a.weight ?? 800;
+  let size = a.size ?? 72;
+  const face = faces.filter((f) => f.family === (a.font ?? 'Poppins')).sort((p, q) => Math.abs(p.weight - weight) - Math.abs(q.weight - weight))[0] ?? faces[0];
+  const esc = (c) => c.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  // advance of each letter = width of (prefix + letter) − width of prefix, measured on the font file
+  const width = (str) => { const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="8000" height="400"><text x="0" y="300" font-family="${face.family}" font-weight="${face.weight}" font-size="${size}" xml:space="preserve">${esc(str)}|</text></svg>`; const b = new Resvg(svg, { font: { fontFiles: [face.path], loadSystemFonts: false, defaultFontFamily: face.family } }).getBBox(); return b ? b.x + b.width : 0; };
+  const bar = width('');
+  let chars = [...a.text], adv = chars.map((c, i) => width(chars.slice(0, i + 1).join('')) - width(chars.slice(0, i).join('')));
+  // fitWidth: the size at which the line's length along the arc matches (advances scale with the size).
+  if (a.fitWidth) { const tr = ((a.tracking ?? 0) / 1000) * (chars.length - 1), L0 = adv.reduce((p, q) => p + q, 0) / size; size = Math.max(6, a.fitWidth / (L0 + tr)); adv = adv.map((v) => (v * size) / (a.size ?? 72)); }
+  const track = ((a.tracking ?? 0) / 1000) * size, total = adv.reduce((p, q) => p + q, 0) + track * (chars.length - 1);
+  const R = Math.max(size, a.radius), sign = (a.bend ?? 'arch') === 'arch' ? 1 : -1;
+  const ids = [];
+  let s0 = -total / 2;
+  for (const [i, c] of chars.entries()) {
+    const mid = s0 + adv[i] / 2; s0 += adv[i] + track;
+    if (!c.trim()) continue;
+    const th = mid / R, x = a.x + R * Math.sin(th), y = a.y + sign * R * (1 - Math.cos(th));
+    const id = `${a.id} ${i + 1}`;
+    await H.tpl_text({ id, text: c, x, y, size, weight: face.weight, font: face.family, color: a.color, rotation: sign * (th * 180) / Math.PI, start: a.start, end: a.end });
+    ids.push(id);
+  }
+  await H.tpl_group({ id: a.id, children: ids, x: a.x, y: a.y });
+  void bar;
+  return ok(`"${a.text}" on a ${a.bend ?? 'arch'} of radius ${Math.round(R)} in ${face.family} ${face.weight}, ${ids.length} letters in group "${a.id}".`);
+};
+
 function importedLayers(key) {
   const L = lib(), out = [];
   for (const m of L.imports?.[key] ?? []) {
@@ -3627,18 +3700,29 @@ H.tpl_layer_info = async ({ id }) => {
   if (id) { const one = all.find((l) => l.id === id); if (!one) throw new Error(`"${id}" is not an imported picture layer. Imported: ${all.map((l) => l.id).join(', ')}`); return ok(JSON.stringify(one, null, 1)); }
   return ok(JSON.stringify(all, null, 1));
 };
-H.tpl_parallax = async ({ strength = 900, move = 'drift_parallax', at = 0, duration }) => {
+H.tpl_parallax = async ({ strength = 900, move = 'drift_parallax', at = 0, duration, minShift = 0.04, overscan = 1.25 }) => {
   // Top-level layers go into depth; a layer parented to another (a rigged part) rides on it.
   const scene = await layers();
   const all = importedLayers(await compKey()).filter((l) => l.depth != null && !scene.find((x) => x.name === l.id)?.parent);
   if (!all.length) throw new Error('No imported layers with depth (read the picture with SAM / Depth Anything, then tpl_import_layers).');
-  const ids = all.map((l) => l.id), before = await boxes(ids, 0);
-  for (const l of all) await call('update_layer', { nodeId: (await layer(l.id)).id, threeD: true, z: Math.round((1 - l.depth) * strength) });
-  // Scale compensation, measured: the engine reports what each layer draws at its depth; scale back to the same size.
-  const after = await boxes(ids, 0), fixes = [];
-  for (const l of all) { const f = before[l.id].w / Math.max(1, after[l.id].w); if (Math.abs(f - 1) > 0.01) { await call('update_layer', { nodeId: (await layer(l.id)).id, scaleX: f, scaleY: f }); fixes.push(`${l.id} ×${f.toFixed(2)}`); } }
+  const comp = await activeComp(), ids = all.map((l) => l.id), end = at + (duration ?? comp.durationSeconds - at);
+  for (const l of all) await call('update_layer', { nodeId: (await layer(l.id)).id, threeD: false, scaleX: 1, scaleY: 1 });
+  const before = await boxes(ids, at);
+  // Depth → z, then scale compensation measured on what the engine draws (the frame looks the same at the start).
+  const place = async (k) => {
+    for (const l of all) await call('update_layer', { nodeId: (await layer(l.id)).id, threeD: true, z: Math.round((1 - l.depth) * k), scaleX: 1, scaleY: 1 });
+    const after = await boxes(ids, at);
+    // Frame-filling layers (the backdrop) are scaled a little past the frame so the move never shows their edges.
+    for (const l of all) { const b = before[l.id], fills = b.w >= 0.9 * comp.width && b.h >= 0.9 * comp.height, f = (before[l.id].w / Math.max(1, after[l.id].w)) * (fills ? overscan : 1); await call('update_layer', { nodeId: (await layer(l.id)).id, scaleX: f, scaleY: f }); }
+  };
+  await place(strength);
   await H.tpl_camera({ move, at, duration });
-  return ok(`Parallax: ${all.length} layer(s) in depth (z 0…${strength}), ${move}. Scale kept: ${fixes.join(', ') || 'no change needed'}. Parts ride on their holders.`);
+  // How much depth shows: how differently the nearest and the farthest layer travel over the move.
+  const near = all.reduce((p, q) => (q.depth > p.depth ? q : p)), far = all.reduce((p, q) => (q.depth < p.depth ? q : p));
+  const shift = async () => { const s0 = await boxes([near.id, far.id], at), s1 = await boxes([near.id, far.id], Math.max(at, end - 0.02)); const d = (id) => [s1[id].x0 + s1[id].w / 2 - (s0[id].x0 + s0[id].w / 2), s1[id].y0 + s1[id].h / 2 - (s0[id].y0 + s0[id].h / 2)]; const [a1, b1] = d(near.id), [a2, b2] = d(far.id); return Math.hypot(a1 - a2, b1 - b2) / comp.width; };
+  let k = strength, got = await shift();
+  for (let i = 0; i < 2 && got < minShift && near !== far; i++) { k = Math.min(k * Math.min(4, minShift / Math.max(0.002, got)), 6000); await place(k); got = await shift(); }
+  return ok(`Parallax: ${all.length} layer(s) in depth (z 0…${Math.round(k)}), ${move} ${at}s → ${end.toFixed(2)}s. Near / far layers drift apart by ${(got * 100).toFixed(1)} % of the frame width${got < minShift ? ' (the camera move is gentle; try orbit_reveal or arc_around)' : ''}. Parts ride on their holders.`);
 };
 
 /** Record a successful building call into the active template's recipe. */

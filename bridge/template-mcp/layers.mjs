@@ -278,7 +278,7 @@ async function samDoc(file, outDir, ffmpeg, sam, trace, maxLayers, fold) {
   for (const l of layers) if (l.holderZ != null) { l.holder = layers.find((x) => x.z === l.holderZ)?.name; delete l.holderZ; }
   // parent: z of the parent layer → its name
   for (const l of layers) if (l.part && l.parent != null) l.parent = layers[l.parent]?.name;
-  return { source: 'sam', width: W, height: H, depth: r.depthUsed ? 'Depth Anything V2 Small (1 = near)' : 'not installed: z from stacking', segmentation: `SlimSAM-77, ${r.sam.clicks} grid clicks, ${r.sam.objects} objects, ${r.sam.parts} parts`, layers };
+  return { source: 'sam', photo: !!r.photoLike, width: W, height: H, depth: r.depthUsed ? 'Depth Anything V2 Small (1 = near)' : 'not installed: z from stacking', segmentation: `SlimSAM-77, ${r.sam.clicks} grid clicks, ${r.sam.objects} objects, ${r.sam.parts} parts`, layers };
 }
 
 // ── public: a layer as standalone markup for import_svg ─────────────────────

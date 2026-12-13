@@ -449,10 +449,21 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
     if (!moved) break;
   }
   // Photographic layers (a lot of colour variation inside) are traced with more detail.
+  let photoLike = false;
+  const vis2 = new Int32Array(n).fill(-1); layers.forEach((l, i) => { for (let p = 0; p < n; p++) if (l.rgba[p * 4 + 3]) vis2[p] = i; });
   for (const l of layers) {
-    let s1 = 0, s2 = 0, c = 0; for (let p = 0; p < n; p += 3) if (l.rgba[p * 4 + 3]) { const v = rgba[p * 4] * 0.3 + rgba[p * 4 + 1] * 0.59 + rgba[p * 4 + 2] * 0.11; s1 += v; s2 += v * v; c++; }
-    l.photo = c > 50 && Math.sqrt(Math.max(0, s2 / c - (s1 / c) ** 2)) > 28;
+    // Texture: how much each pixel differs from its neighbours (photos have grain and fine detail; flat art has none).
+    let tex = 0, c = 0;
+    const L = (p) => rgba[p * 4] * 0.3 + rgba[p * 4 + 1] * 0.59 + rgba[p * 4 + 2] * 0.11;
+    for (let p = w + 1; p < n - w - 1; p += 2) { if (!l.rgba[p * 4 + 3]) continue; const x = p % w; if (x === 0 || x === w - 1) continue; const o = vis2[p]; if (o !== vis2[p - 1] || o !== vis2[p + 1] || o !== vis2[p - w] || o !== vis2[p + w] || o !== layers.indexOf(l)) continue; /* interior only: edges are not texture */ tex += Math.abs(4 * L(p) - L(p - 1) - L(p + 1) - L(p - w) - L(p + w)) / 4; c++; }
+    l.texture = c ? tex / c : 0;
+    l.photo = c > 50 && l.texture > 6;
   }
+  // The picture as a whole: the area-weighted median interior texture. A photo is photographic everywhere
+  // (smooth fur, blurred backgrounds included); flat art only where a layer is strongly textured.
+  { const ws = layers.filter((l) => !l.details && l.texture != null).map((l) => [l.texture, l.area]).sort((a, b) => a[0] - b[0]);
+    const tot = ws.reduce((t, [, a]) => t + a, 0); let acc = 0, med = 0; for (const [t, a] of ws) { acc += a; if (acc >= tot / 2) { med = t; break; } }
+    photoLike = med >= 2; for (const l of layers) if (photoLike && !l.details) l.photo = true; }
   // Line art and details: what the stacked layers do not explain (outlines, eyes, text, stars) — the pixels
   // where the rebuilt picture differs clearly from the original — become one layer on top.
   if (details) {
@@ -463,6 +474,24 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
       if (!opaque[p]) continue;
       const d = Math.abs(comp[p * 3] - rgba[p * 4]) + Math.abs(comp[p * 3 + 1] - rgba[p * 4 + 1]) + Math.abs(comp[p * 3 + 2] - rgba[p * 4 + 2]);
       if (d > 150) { det[p * 4] = rgba[p * 4]; det[p * 4 + 1] = rgba[p * 4 + 1]; det[p * 4 + 2] = rgba[p * 4 + 2]; det[p * 4 + 3] = 255; cnt++; }
+    }
+    // Solid pieces SAM did not hand out (a collar, a badge): compact, one colour, big enough — their own layers.
+    {
+      const lab = new Int32Array(n).fill(-1);
+      for (let s0 = 0; s0 < n; s0++) {
+        if (!det[s0 * 4 + 3] || lab[s0] >= 0) continue;
+        const idx = [s0]; lab[s0] = 1;
+        for (let k = 0; k < idx.length; k++) { const p = idx[k], x = p % w; for (const q of [p - 1, p + 1, p - w, p + w]) { if (q < 0 || q >= n || lab[q] >= 0 || !det[q * 4 + 3] || (q === p - 1 && x === 0) || (q === p + 1 && x === w - 1)) continue; lab[q] = 1; idx.push(q); } }
+        if (idx.length < 0.003 * n) continue;
+        const inside = new Set(idx); let per = 0; for (const p of idx) { const x = p % w; for (const q of [p - 1, p + 1, p - w, p + w]) if (q < 0 || q >= n || (q === p - 1 && x === 0) || (q === p + 1 && x === w - 1) || !inside.has(q)) { per++; break; } }
+        let m0 = [0, 0, 0], v0 = 0; for (const p of idx) for (let c = 0; c < 3; c++) m0[c] += rgba[p * 4 + c]; m0 = m0.map((v) => v / idx.length);
+        for (const p of idx) v0 += Math.abs(rgba[p * 4] - m0[0]) + Math.abs(rgba[p * 4 + 1] - m0[1]) + Math.abs(rgba[p * 4 + 2] - m0[2]); v0 /= idx.length;
+        if (idx.length / per < 2.5 || v0 > 60) continue; // line art (thin) or textured: stays a detail
+        const piece = new Uint8Array(n * 4); let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (const p of idx) { for (let c = 0; c < 4; c++) piece[p * 4 + c] = det[p * 4 + c]; det[p * 4 + 3] = 0; cnt--; const x = p % w, y = (p - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        layers.push({ background: false, promoted: true, rgba: piece, bbox: { x: x0 / img.k, y: y0 / img.k, width: (x1 - x0 + 1) / img.k, height: (y1 - y0 + 1) / img.k }, visible: 1, area: idx.length / n,
+          colour: '#' + m0.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase(), depth: depth ? (() => { const d = idx.filter((_, k) => k % 3 === 0).map((p) => depth[p]).sort((a, b) => a - b); return d[d.length >> 1]; })() : null });
+      }
     }
     if (cnt > 0.0005 * n && fold) {
       // Folded: each detail pixel (an outline, an eye, a highlight) joins the layer it sits on, so it moves with it.
@@ -516,5 +545,5 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
     l.pivotKind = !l.holder ? 'centre' : l.attached && !inside ? 'joint (where it attaches)' : inside ? 'centre (inside its holder)' : 'joint (where it touches its holder)';
   }
   lap('assemble');
-  return { img, layers, depthUsed: !!depth, sam: { timings: tm, skipped: sam.skipped, model: S2 ? 'SlimSAM-77 proposals, SAM 2.1 tiny masks' : S.model, redrawn, clicks: sam.clicks, objects: sam.masks.length, cropParts, parts: partCount, encoderMs: S.encMs } };
+  return { img, layers, photoLike, depthUsed: !!depth, sam: { timings: tm, skipped: sam.skipped, model: S2 ? 'SlimSAM-77 proposals, SAM 2.1 tiny masks' : S.model, redrawn, clicks: sam.clicks, objects: sam.masks.length, cropParts, parts: partCount, encoderMs: S.encMs } };
 }

@@ -248,6 +248,19 @@ is its **Base** (Tux's body) and holds parts. **Text**: Florence-2 OCR with regi
 - `tpl_layer_info(id?)` — an imported layer in template coordinates: box, centre, pivot, depth, holder, label.
 - `tpl_parallax(strength?, move?)` — 2.5D parallax from the measured depth: layers into 3D, scale compensated by
   measuring what the engine draws, then a camera move.
+- `tpl_import_layers(..., pixels: 'auto'|'vector'|'raster')` — photographic pictures (area-weighted interior texture,
+  measured) and raster PSD layers come in as their **real pixels** (embedded PNG, drawn by Premation as is); flat art as
+  vector. `fold: true` keeps outlines inside their layers (parallax, motion).
+- `tpl_text_arc(id, text, x, y, radius, bend?, fitWidth?, font?, weight?)` — text along an arc, letter by letter, spaced
+  with the font file's real glyph advances (Premation has no text-on-path).
+- **Text re-set** (`editableText`): per text, `text-match.mjs` finds the ink (the colour split that gives one blob per
+  letter), the angle (OCR quad), the curve (parabola fitted to the ink's centre line; arch / smile + radius), the **font**
+  (each family Premation ships rendered with resvg and compared with the ink: tolerant overlap × natural width / height),
+  size and tracking from the ink's tight box. Straight lines become fields fitted to the original width; curved lines
+  become `tpl_text_arc` sized to the original arc length; the old glyph layers are left out.
+- **Stable small pieces**: solid compact blobs left in the details layer (one colour, not line art) become layers.
+- `tpl_parallax` measures the result: near / far layers must drift apart by `minShift` (4 % of the frame) or depth is
+  raised; frame-filling layers get `overscan` (×1.25) so the move never shows their edges.
 - Recipes survive renaming: layers are found by name or by the colour/position description they had; `exclude`
   ignores names that do not exist; `tpl_group` skips missing children.
 
