@@ -125,12 +125,14 @@ export const TRACE_PRESETS = {
  * Read a file as layers. Writes layers.json, one SVG + PNG per layer and sheet.png into outDir.
  * @returns the layers document (also in layers.json).
  */
-export async function readLayers(file, { outDir, ffmpeg, trace = 'logo', minArea = 0.004 } = {}) {
+export async function readLayers(file, { outDir, ffmpeg, trace = 'logo', minArea = 0.004, method = 'auto' } = {}) {
   const ext = path.extname(file).toLowerCase();
   fs.mkdirSync(outDir, { recursive: true });
   for (const f of fs.readdirSync(outDir)) if (/^layer-|^sheet\.png$|^layers\.json$|^traced\.svg$/.test(f)) fs.rmSync(path.join(outDir, f));
   let doc;
+  const sam = await import('./sam-layers.mjs');
   if (ext === '.psd' || ext === '.psb') doc = readPsdLayers(file, outDir, ffmpeg);
+  else if (ext !== '.svg' && method !== 'trace' && fs.existsSync(path.join(sam.samModelDir(), 'vision_encoder_quantized.onnx'))) doc = await samDoc(file, outDir, ffmpeg, sam, trace);
   else {
     let svgText, source;
     if (ext === '.svg') { svgText = fs.readFileSync(file, 'utf8'); source = 'svg'; }
@@ -232,6 +234,33 @@ function writeSheet(doc, file, ffmpeg) {
   });
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SW}" height="${SH}"><defs><pattern id="chk" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#3A3A3A"/><rect width="8" height="8" fill="#4A4A4A"/><rect x="8" y="8" width="8" height="8" fill="#4A4A4A"/></pattern></defs><rect width="${SW}" height="${SH}" fill="#1E1E1E"/>${body}</svg>`;
   fs.writeFileSync(doc.sheet, new Resvg(svg, { font: { loadSystemFonts: true, defaultFontFamily: 'Arial' } }).render().asPng());
+}
+
+// ── flat picture → layers with Segment Anything (+ Depth Anything when installed) ─
+async function samDoc(file, outDir, ffmpeg, sam, trace) {
+  const r = await sam.samLayers(file, { ffmpeg });
+  const { img } = r, W = img.W0, H = img.H0, layers = [], used = new Map();
+  for (const L of r.layers) {
+    // The layer's own pixels (hidden part filled), cropped to its bounds, traced to vector.
+    const bx = Math.round(L.bbox.x * img.k), by = Math.round(L.bbox.y * img.k), bw = Math.max(1, Math.round(L.bbox.width * img.k)), bh = Math.max(1, Math.round(L.bbox.height * img.k));
+    const crop = new Uint8Array(bw * bh * 4);
+    for (let y = 0; y < bh; y++) crop.set(L.rgba.subarray(((by + y) * img.w + bx) * 4, ((by + y) * img.w + bx + bw) * 4), y * bw * 4);
+    const cname = colourName(L.colour ?? '#000000'), cx = L.bbox.x + L.bbox.width / 2, cy = L.bbox.y + L.bbox.height / 2;
+    let name = L.background ? 'Background' : `${cname[0].toUpperCase() + cname.slice(1)} ${L.part ? 'part' : 'object'} (${where(cx, cy, W, H)})`;
+    used.set(name, (used.get(name) ?? 0) + 1); if (used.get(name) > 1) name += ` ${used.get(name)}`;
+    const id = `layer-${String(layers.length + 1).padStart(2, '0')}-${slug(name)}`;
+    sam.writePng(path.join(outDir, `${id}.png`), bw, bh, crop, ffmpeg);
+    const traced = await vectorize(fs.readFileSync(path.join(outDir, `${id}.png`)), { colorMode: ColorMode.Color, hierarchical: Hierarchical.Stacked, mode: PathSimplifyMode.Spline, maxIterations: 10, pathPrecision: 2, ...(TRACE_PRESETS[trace] ?? TRACE_PRESETS.logo) });
+    const paths = traced.replace(/<\?xml[^>]*>|<!--[^>]*-->/g, '').replace(/<\/?svg[^>]*>/g, '');
+    const svg = svgDoc(W, H, `<g transform="translate(${L.bbox.x},${L.bbox.y}) scale(${1 / img.k})">${paths}</g>`);
+    fs.writeFileSync(path.join(outDir, `${id}.svg`), svg);
+    layers.push({ id, name, z: layers.length, type: 'vector', source: 'sam', bbox: round(L.bbox), center: { x: r2(cx), y: r2(cy) }, area: r4(L.area), visibleShare: r2(L.visible), colour: L.colour, colourName: cname,
+      fill: { type: 'solid', color: L.colour }, opacity: 1, blendMode: 'normal', visible: true, ...(L.depth != null ? { depth: r4(L.depth) } : {}),
+      ...(L.part ? { part: true, parent: r.layers.find((p) => p.index === L.parentIndex)?.z } : {}), ...(L.iou ? { confidence: r2(L.iou) } : {}), svg: `${id}.svg`, png: `${id}.png` });
+  }
+  // parent: z of the parent layer → its name
+  for (const l of layers) if (l.part && l.parent != null) l.parent = layers[l.parent]?.name;
+  return { source: 'sam', width: W, height: H, depth: r.depthUsed ? 'Depth Anything V2 Small (1 = near)' : 'not installed: z from stacking', segmentation: `SlimSAM-77, ${r.sam.clicks} grid clicks, ${r.sam.objects} objects, ${r.sam.parts} parts`, layers };
 }
 
 // ── public: a layer as standalone markup for import_svg ─────────────────────

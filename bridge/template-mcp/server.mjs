@@ -3491,9 +3491,9 @@ const layersDir = (file) => path.join(OUT_DIR, 'layers', path.basename(file).rep
 const TRACE = ['logo', 'poster', 'detailed', 'flat'];
 tools.push(
   { name: 'tpl_read_layers', description: 'Read a picture as separate layers and describe each one as JSON: name, z (stack order, 0 = bottom), bounds, centre, area, dominant colour, fill, opacity, blend, visibility, and its own SVG / PNG. ' +
-      'PSD/PSB: the file\'s real layers. SVG: its real groups and shapes. PNG/JPG: Image Trace (VTracer, stacked like Illustrator) grouped into layers; "details" layers are edge fringes and specks. ' +
+      'PSD/PSB: the file\'s real layers. SVG: its real groups and shapes. PNG/JPG: Segment Anything (Premation\'s Object Matte model: objects, then thin parts such as a brim) with the hidden part of each layer filled, depth from Depth Anything when installed (method "trace": Image Trace with VTracer instead). ' +
       `Also returns a contact sheet (each layer on its own). Coordinates are in the picture's pixels. trace presets: ${TRACE.join(', ')}.`,
-    inputSchema: { type: 'object', required: ['file'], properties: { file: STR, trace: { type: 'string', enum: TRACE, default: 'logo' }, minArea: { type: 'number', default: 0.004, description: 'Smallest shape kept as its own layer, as a share of the picture (traced pictures).' }, full: { type: 'boolean', default: false, description: 'Return the whole layers.json instead of the summary.' } } } },
+    inputSchema: { type: 'object', required: ['file'], properties: { file: STR, method: { type: 'string', enum: ['auto', 'trace'], default: 'auto' }, trace: { type: 'string', enum: TRACE, default: 'logo' }, minArea: { type: 'number', default: 0.004, description: 'Smallest shape kept as its own layer, as a share of the picture (traced pictures).' }, full: { type: 'boolean', default: false, description: 'Return the whole layers.json instead of the summary.' } } } },
   { name: 'tpl_import_layers', description: 'Bring a picture into the active template as separate, named layers (one template layer per picture layer, bottom → top), each placed where it sits in the picture. ' +
       'Names are prefix + the layer names tpl_read_layers gives, so every part can be animated on its own (tpl_keys, tpl_animate, …). Raster PSD layers are traced to vector on the way in.',
     inputSchema: { type: 'object', required: ['file'], properties: { file: STR, prefix: { type: 'string', default: '' }, x: { type: 'number', description: 'Picture centre X in the comp (default: comp centre).' }, y: NUM, width: { type: 'number', description: 'Picture width in the comp (default: fit the comp).' },
@@ -3501,11 +3501,11 @@ tools.push(
       trace: { type: 'string', enum: TRACE, default: 'logo' }, ...TIMING } } },
 );
 const layerSummary = (doc) => ({ file: doc.file, source: doc.source, width: doc.width, height: doc.height, json: path.join(path.dirname(doc.sheet), 'layers.json'),
-  layers: doc.layers.map((l) => ({ z: l.z, name: l.name, type: l.type, bbox: l.bbox, center: l.center, area: l.area, colour: l.colour, ...(l.fill?.type === 'gradient' ? { gradient: l.fill.stops } : {}), ...(l.details ? { details: true } : {}), ...(l.opacity !== 1 ? { opacity: l.opacity } : {}), ...(l.blendMode !== 'normal' ? { blend: l.blendMode } : {}), ...(l.visible === false ? { hidden: true } : {}), ...(l.group ? { group: l.group } : {}) })) });
-H.tpl_read_layers = async ({ file, trace = 'logo', minArea = 0.004, full = false }) => {
+  layers: doc.layers.map((l) => ({ z: l.z, name: l.name, type: l.type, bbox: l.bbox, center: l.center, area: l.area, colour: l.colour, ...(l.fill?.type === 'gradient' ? { gradient: l.fill.stops } : {}), ...(l.details ? { details: true } : {}), ...(l.opacity !== 1 ? { opacity: l.opacity } : {}), ...(l.blendMode !== 'normal' ? { blend: l.blendMode } : {}), ...(l.visible === false ? { hidden: true } : {}), ...(l.group ? { group: l.group } : {}), ...(l.depth != null ? { depth: l.depth } : {}), ...(l.part ? { part: true, parent: l.parent } : {}), ...(l.visibleShare != null && l.visibleShare < 1 ? { visibleShare: l.visibleShare } : {}) })), ...(doc.depth ? { depth: doc.depth, segmentation: doc.segmentation } : {}) });
+H.tpl_read_layers = async ({ file, trace = 'logo', minArea = 0.004, full = false, method = 'auto' }) => {
   if (!fs.existsSync(file)) throw new Error(`Not found: ${file}`);
   const { readLayers } = await layerReader();
-  const doc = await readLayers(file, { outDir: layersDir(file), ffmpeg: FFMPEG(), trace, minArea });
+  const doc = await readLayers(file, { outDir: layersDir(file), ffmpeg: FFMPEG(), trace, minArea, method });
   const text = JSON.stringify(full ? doc : layerSummary(doc), null, 1);
   return { content: [{ type: 'text', text: `${doc.layers.length} layers from ${doc.source} (${doc.width}×${doc.height}). Files: ${path.dirname(doc.sheet)}\n${text}` }, { type: 'image', data: fs.readFileSync(doc.sheet).toString('base64'), mimeType: 'image/png' }] };
 };
