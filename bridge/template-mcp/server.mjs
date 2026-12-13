@@ -1484,7 +1484,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
 // in another pack — all without code.
 const NOT_RECORDED = new Set(['tpl_open_pack', 'tpl_new', 'tpl_select', 'tpl_delete_template', 'tpl_list', 'tpl_preview', 'tpl_filmstrip',
   'tpl_save', 'tpl_export', 'tpl_batch', 'tpl_fill', 'tpl_reset', 'tpl_fields', 'tpl_info', 'tpl_timeline', 'tpl_library', 'tpl_sounds',
-  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_read_layers', 'tpl_read_video', 'tpl_profile', 'tpl_check', 'tpl_icons', 'tpl_split_layer', 'tpl_layer_info', 'tpl_photo_kit', 'tpl_techniques', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
+  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_read_layers', 'tpl_read_video', 'tpl_profile', 'tpl_check', 'tpl_pack_check', 'tpl_audio_qc', 'tpl_icons', 'tpl_split_layer', 'tpl_layer_info', 'tpl_photo_kit', 'tpl_techniques', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
 const RECIPE_DIR = path.join(OUT_DIR, 'recipes');
 const recipeFile = (key) => path.join(RECIPE_DIR, 'packs', `${key.replace(/[\\/:*?"<>|]+/g, '_')}.json`);
 function readRecipe(key) { try { return JSON.parse(fs.readFileSync(recipeFile(key), 'utf8')); } catch { return null; } }
@@ -4156,15 +4156,28 @@ async function planCheckLine(recipe, o = {}) {
 }
 tools.push({ name: 'tpl_check', description: 'Check a template BEFORE its full render. Plan checks from its recipe with real font metrics (text inside the platform safe zone — ' + PLATFORMS.join(', ') +
     ' — text size, overlapping texts, a transition or camera move repeated, sound present, media slots filled; ad: hook by 1.5 s and a call to action to the end), ' +
-    'then a motion check on small frames (motion: false skips it): any stretch that stands still for a second or more is listed.',
-  inputSchema: { type: 'object', properties: { name: STR, platform: { type: 'string', enum: PLATFORMS, default: 'generic' }, ad: { type: 'boolean' }, motion: { type: 'boolean', default: true },
+    'then a motion check on small frames (motion: false skips it): any stretch that stands still for a second or more is listed. ' +
+    'Then the TASTE gates (taste: false skips them): type families / weights / stock display faces, dated effects and presets, entrance and exit timing, stagger, linear moves, reading-time holds, camera push, ' +
+    'transition budget (2–4 per 30 s) and signature, whip length, cuts on the music\'s beats, sound hits (5–8 per 30 s, spaced, not repeated), ducking. Taste notes are listed apart; strict: true makes them problems.',
+  inputSchema: { type: 'object', properties: { name: STR, platform: { type: 'string', enum: PLATFORMS, default: 'generic' }, ad: { type: 'boolean' }, motion: { type: 'boolean', default: true }, taste: { type: 'boolean', default: true }, strict: { type: 'boolean', description: 'Taste notes count as problems.' },
+    cuts: { type: 'array', items: NUM, description: 'Hard-cut times (s) to check against the beat, on top of the transitions.' },
     floor: { type: 'number', default: 0.0008, description: 'Share of pixels (on a 160 px frame) that must change between samples for the frame to count as moving.' } } } });
 H.tpl_check = async (a = {}) => {
   const { checkRecipe, motionCheck } = await import('./checks.mjs');
   if (a.name) await H.tpl_select({ name: a.name });
   const comp = await activeComp(), recipe = readRecipe(await keyOf(a.name));
   const out = [], problems = [];
-  if (recipe) { const r = checkRecipe(recipe, { platform: a.platform ?? 'generic', ad: !!a.ad }); problems.push(...r.problems); out.push(...r.notes); }
+  let taste = [];
+  if (recipe) { const r = checkRecipe(recipe, { platform: a.platform ?? 'generic', ad: !!a.ad }); problems.push(...r.problems); out.push(...r.notes);
+    if (a.taste !== false) {
+      const { checkTaste } = await import('./checks.mjs');
+      // the beat grid of the template's music (cached analysis), moved onto the template clock
+      let beats = null; const m = recipe.calls.find((c) => c.tool === 'tpl_music');
+      if (m) try { const d = await musicSource(m.args.media); const off = (m.args.at ?? 0) - (m.args.in ?? 0); beats = (d?.beats ?? []).map((t) => t + off).filter((t) => t >= (m.args.at ?? 0) - 1e-3); } catch { /* no analysis: beats unchecked */ }
+      const t = checkTaste(recipe, { fps: comp.fps ?? recipe.template.fps ?? 30, ad: !!a.ad, beats, cuts: a.cuts ?? [] });
+      taste = t.taste; if (a.strict) problems.push(...taste);
+      out.push(`taste: ${t.stats.transitions} transition(s) in ${t.stats.families.length} famil${t.stats.families.length === 1 ? 'y' : 'ies'}, ${t.stats.sfxHits} sound hit(s)${t.stats.onBeat !== null ? `, ${t.stats.onBeat}/${t.stats.cuts} cuts on the beat` : ''}, type ${t.stats.fonts.join(' + ') || '—'}`);
+    } }
   else out.push('no recipe recorded for this template: plan checks skipped');
   if (a.motion !== false) {
     const sharp = (await import('sharp')).default, T = comp.durationSeconds, frames = [], times = [];
@@ -4177,7 +4190,30 @@ H.tpl_check = async (a = {}) => {
     for (const [s, e] of m.still) problems.push(`nothing moves from ${s}s to ${e}s`);
     out.push(`motion: ${(m.mean * 100).toFixed(1)} % of pixels change per half second on average (${frames.length} frames; lowest ${(Math.min(...m.motion) * 100).toFixed(2)} %)`);
   }
-  return ok(`${comp.name}: ${problems.length ? `${problems.length} PROBLEM(S)\n- ${problems.join('\n- ')}` : 'all checks passed'}\n${out.join('; ')}.`);
+  return ok(`${comp.name}: ${problems.length ? `${problems.length} PROBLEM(S)\n- ${problems.join('\n- ')}` : 'all checks passed'}${taste.length && !a.strict ? `\n${taste.length} TASTE NOTE(S)\n- ${taste.join('\n- ')}` : ''}\n${out.join('; ')}.`);
+};
+tools.push({ name: 'tpl_audio_qc', description: 'Check the MIX of a rendered video or audio file with Premation\'s own audio analysis (analyse_audio): overall level (an RMS proxy for LUFS — aim for about -14 to -16 dB on social, -16 to -18 for a calm piece), the loudest window, how far accents rise over the bed, silent stretches and silence at the end. file: a full path (imported for you) or an imported asset name.',
+  inputSchema: { type: 'object', required: ['file'], properties: { file: STR, target: { type: 'number', default: -14, description: 'Target level, dB.' } } } });
+H.tpl_audio_qc = async ({ file, target = -14 }) => {
+  if (fs.existsSync(file)) await H.tpl_import({ paths: [file] });
+  const asset = await assetFor(file), cf = musicCacheFile(asset);
+  if (fs.existsSync(cf)) fs.rmSync(cf); // a render changes under the same name: analyse it afresh
+  const d = await musicSource(file); if (!d?.energy?.length) return ok(`No audio analysis for "${asset.name}" (no audio track?).`);
+  const { mixReport } = await import('./checks.mjs');
+  const r = mixReport(d.energy, d.energyWindowSec ?? 0.5, { target });
+  return ok(`${asset.name}: ${r.problems.length ? `${r.problems.length} PROBLEM(S)\n- ${r.problems.join('\n- ')}` : 'mix checks passed'}\n${r.notes.join('; ')}.`);
+};
+tools.push({ name: 'tpl_pack_check', description: 'Check a whole pack for SAME-Y templates: each template\'s style fingerprint (display face, palette accent / ground, curve family, transition signature, hero layout) and every pair that differs on fewer than 3 of the 5 axes.',
+  inputSchema: { type: 'object', properties: { pack: { type: 'string', description: 'Project (pack) name; default the open one.' }, minDiff: { type: 'number', default: 3 } } } });
+H.tpl_pack_check = async (a = {}) => {
+  const { styleFingerprint, sameY } = await import('./checks.mjs');
+  const pack = a.pack ?? json(await call('get_app_state')).project?.name, pre = `${pack}/`.replace(/[\\/:*?"<>|]+/g, '_');
+  const dir = path.join(RECIPE_DIR, 'packs'), prints = {};
+  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) if (f.startsWith(pre) && f.endsWith('.json')) { try { prints[f.slice(pre.length, -5)] = styleFingerprint(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))); } catch { /* unreadable recipe */ } }
+  const n = Object.keys(prints).length; if (!n) return ok(`No recipes recorded for pack "${pack}".`);
+  const pairs = sameY(prints, { minDiff: a.minDiff ?? 3 });
+  const rows = Object.entries(prints).map(([k, p]) => `${k}: ${p.type} · ${p.palette} · ${p.curve} · ${p.transitions} · ${p.layout}`);
+  return ok(`${pack}: ${n} template(s), ${pairs.length ? `${pairs.length} SAME-Y PAIR(S)\n- ${pairs.map((q) => `${q.a} ≈ ${q.b} (same ${q.same.join(', ')})`).join('\n- ')}` : 'no same-y pairs'}\n${rows.join('\n')}`);
 };
 
 tools.push({ name: 'tpl_type_style', description: 'Set the template\'s type style: from now on any text whose call names no font takes the style\'s headline face (headline-sized text) or text face — in every tool that draws text. style: sport, tech, luxury, editorial, playful, cinematic, minimal, retro (the faces are picked per template, so two templates in one style differ); or give display / text faces yourself.',

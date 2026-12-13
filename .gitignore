@@ -70,7 +70,9 @@ Thumbs.db
 # inherit. Kept out of the repo rather than deleted from disk, so whoever uses
 # these tools keeps them locally.
 skills-lock.json
-.claude/
+.claude/*
+# except the project's own motion-design taste skills (loaded by Claude Code from .claude/skills)
+!.claude/skills/
 .agents/
 .cursor/
 .gemini/
