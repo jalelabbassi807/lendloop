@@ -74,6 +74,25 @@ Layout moves keyframed motion with the layer, so it works before or after animat
 
 Media fields also work in `tpl_fill` and `tpl_batch` (value = an imported file name).
 
+### Fitting, anchors, parts, editing
+
+| Function | What it does |
+|---|---|
+| `tpl_fit_text(id, maxWidth, maxHeight?, minSize?)` | Shrink text to fit; kept as a rule and re-applied after every fill |
+| `tpl_fit_box(box, text, padX?, padY?, axis?)` | Resize a shape around a text layer (a pill that grows with its label); re-applied after fills |
+| `tpl_anchor(id, point)` | Move the anchor (scale / rotate point) without moving the layer |
+| `tpl_progress_bar(id, x, y, width, height, track, fill, from, to, at, duration)` | Track + fill growing from the left |
+| `tpl_particles(id, snow|rain|bubbles|sparkles|stars|confetti, …)` | Full-frame particles over the layers below |
+| `tpl_burst(id, x, y, count?)` | Radial burst accent |
+| `tpl_wipe(id, bars|slide|circle, at, duration, colors, direction)` | Full-frame transition from shapes |
+| `tpl_sounds()` / `tpl_sfx(sound, at, level?)` | Built-in sound effects |
+| `tpl_info(id)` | A layer's properties and keyframes |
+| `tpl_shift_time(ids, by)` / `tpl_clear(id, props?)` | Retime / remove animation |
+| `tpl_copy_style(from, to)` | Copy fill, stroke, radius, font |
+| `tpl_duration(seconds)` | Template length |
+
+`tpl_export` and `tpl_batch` also write webm and gif.
+
 ### Using a template
 
 | Function | What it does |
@@ -89,7 +108,7 @@ design: `tpl_animate {"id":"Name bar","preset":"slide_in","at":0.1,"direction":"
 
 `bridge/tests/template-mcp/lower-third.json` builds a complete lower third
 (bars, name, subtitle, icon, in/out animation, six editable fields) from 30
-function calls; `subscribe.json` exercises every other function (palette, styles,
+function calls; `subscribe.json`, `gameplay-frame.json` and `level-up.json` exercise the other functions (palette, styles,
 layout, group, stagger, loops, reveal, line, repeater, fill and a two-row batch).
 Run one without Claude:
 

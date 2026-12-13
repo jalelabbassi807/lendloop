@@ -130,8 +130,8 @@ function keysFor(preset, l, a) {
     case 'shrink_y': return K('scaleY', [[t, 1, e ?? 'easeIn'], [t + d, 0]]);
     case 'pulse': return K('scale', [[t, 1, 'easeOut'], [t + d / 2, a.amount ?? 1.12, 'easeIn'], [t + d, 1]]);
     case 'bounce': { const h = a.distance ?? 40; return K('y', [[t, l.y, 'easeOut'], [t + d * 0.35, l.y - h, 'easeIn'], [t + d * 0.7, l.y, 'easeOut'], [t + d * 0.85, l.y - h * 0.3, 'easeIn'], [t + d, l.y]]); }
-    case 'shake': { const s = a.distance ?? 18; const n = 6; return K('x', Array.from({ length: n + 1 }, (_, i) => [t + (d * i) / n, i === n ? l.x : l.x + (i % 2 ? -s : s) * (1 - i / n), 'easeInOut'])); }
-    case 'wiggle_rotate': { const s = a.amount ?? 15; const n = 6; return K('rotation', Array.from({ length: n + 1 }, (_, i) => [t + (d * i) / n, i === n ? 0 : (i % 2 ? -s : s) * (1 - i / n), 'easeInOut'])); }
+    case 'shake': { const s = a.distance ?? 18; const n = 6; return K('x', Array.from({ length: n + 1 }, (_, i) => [t + (d * i) / n, i === 0 || i === n ? l.x : l.x + (i % 2 ? -s : s) * (1 - i / n), 'easeInOut'])); }
+    case 'wiggle_rotate': { const s = a.amount ?? 15; const n = 6; const r0 = l.rotation ?? 0; return K('rotation', Array.from({ length: n + 1 }, (_, i) => [t + (d * i) / n, i === 0 || i === n ? r0 : r0 + (i % 2 ? -s : s) * (1 - i / n), 'easeInOut'])); }
     case 'spin': return K('rotation', [[t, 0, e ?? 'easeInOut'], [t + d, a.amount ?? 360]]);
     default: throw new Error(`Unknown preset "${preset}".`);
   }
@@ -205,8 +205,8 @@ const tools = [
   { name: 'tpl_filmstrip', description: 'Render evenly spaced frames of the active template as one contact sheet, to judge the motion.',
     inputSchema: { type: 'object', properties: { cells: { type: 'integer', default: 8 } } } },
   { name: 'tpl_save', description: 'Save the pack.', inputSchema: { type: 'object', properties: {} } },
-  { name: 'tpl_export', description: `Render the active template to a file in ${OUT_DIR}: mov (ProRes 4444 with transparency, for editors), mp4, or png (one frame at \`at\`).`,
-    inputSchema: { type: 'object', properties: { format: { type: 'string', enum: ['mov', 'mp4', 'png'], default: 'mov' }, at: NUM, fileName: STR } } },
+  { name: 'tpl_export', description: `Render the active template to a file in ${OUT_DIR}: mov (ProRes 4444 with transparency, for editors), mp4, webm, gif, or png (one frame at \`at\`).`,
+    inputSchema: { type: 'object', properties: { format: { type: 'string', enum: ['mov', 'mp4', 'webm', 'gif', 'png'], default: 'mov' }, at: NUM, fileName: STR } } },
 ];
 
 const ANCHORS = ['top_left', 'top', 'top_right', 'left', 'center', 'right', 'bottom_left', 'bottom', 'bottom_right'];
@@ -247,7 +247,7 @@ tools.push(
     inputSchema: { type: 'object', required: ['values'], properties: { values: { type: 'object', description: 'field id or label → value (text, hex colour, font name, 1/0 for toggles, scale multiplier).' } } } },
   { name: 'tpl_reset', description: 'Put every editable field back to its default value.', inputSchema: { type: 'object', properties: {} } },
   { name: 'tpl_batch', description: 'Render one file per row of values (like After Effects data-driven templates): each row fills the fields, exports, then the template is reset.',
-    inputSchema: { type: 'object', required: ['rows'], properties: { rows: { type: 'array', maxItems: 100, items: { type: 'object', required: ['values'], properties: { values: { type: 'object' }, fileName: STR } } }, format: { type: 'string', enum: ['mov', 'mp4', 'png'], default: 'mp4' }, at: NUM } } },
+    inputSchema: { type: 'object', required: ['rows'], properties: { rows: { type: 'array', maxItems: 100, items: { type: 'object', required: ['values'], properties: { values: { type: 'object' }, fileName: STR } } }, format: { type: 'string', enum: ['mov', 'mp4', 'webm', 'gif', 'png'], default: 'mp4' }, at: NUM } } },
 );
 
 tools.push(
@@ -265,10 +265,41 @@ tools.push(
     inputSchema: { type: 'object', required: ['id', 'media'], properties: { id: ID, media: STR } } },
 );
 
+const POINTS = ['center', 'left', 'right', 'top', 'bottom', 'top_left', 'top_right', 'bottom_left', 'bottom_right'];
+tools.push(
+  { name: 'tpl_fit_text', description: 'Shrink a text layer\'s font so it fits maxWidth (and maxHeight) px. keep:true (default) re-applies it every time the template is filled, so long names never overflow.',
+    inputSchema: { type: 'object', required: ['id', 'maxWidth'], properties: { id: ID, maxWidth: NUM, maxHeight: NUM, minSize: { type: 'number', default: 12 }, maxSize: { type: 'number', description: 'Grow back up to this size when the text gets shorter (default: the current size).' }, keep: { type: 'boolean', default: true } } } },
+  { name: 'tpl_fit_box', description: 'Resize a shape around a text layer: the text\'s width/height plus padding, centred on the text (a pill that grows with its label). keep:true re-applies it on every fill.',
+    inputSchema: { type: 'object', required: ['box', 'text'], properties: { box: { type: 'string', description: 'The shape layer id.' }, text: { type: 'string', description: 'The text layer id.' }, padX: { type: 'number', default: 40 }, padY: { type: 'number', default: 20 }, minWidth: NUM, axis: { type: 'string', enum: ['both', 'x', 'y'], default: 'x' }, keep: { type: 'boolean', default: true } } } },
+  { name: 'tpl_anchor', description: 'Move a layer\'s anchor (the point it scales / rotates around) without moving it: center, left, right, top, bottom, top_left … So grow_x from the left edge, or spin around a corner.',
+    inputSchema: { type: 'object', required: ['id', 'point'], properties: { id: ID, point: { type: 'string', enum: POINTS } } } },
+  { name: 'tpl_progress_bar', description: 'A progress bar: a track and a fill that grows from the left edge, from `from`% to `to`% between at and at+duration.',
+    inputSchema: { type: 'object', required: ['id', 'x', 'y', 'width', 'height'], properties: { id: ID, x: NUM, y: NUM, width: NUM, height: NUM, track: COLOR, fill: COLOR, cornerRadius: NUM, from: { type: 'number', default: 0 }, to: { type: 'number', default: 100 }, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 1 }, easing: STR, ...TIMING } } },
+  { name: 'tpl_particles', description: 'Full-frame particles over everything below: snow, rain, bubbles, sparkles (glints on bright areas), stars, confetti (a burst from x/y).',
+    inputSchema: { type: 'object', required: ['id', 'kind'], properties: { id: ID, kind: { type: 'string', enum: ['snow', 'rain', 'bubbles', 'sparkles', 'stars', 'confetti'] }, color: COLOR, amount: { type: 'number', description: '0–100.' }, size: NUM, x: NUM, y: NUM, ...TIMING } } },
+  { name: 'tpl_burst', description: 'A radial burst accent (a ring of rays / a particle fan) at x/y.',
+    inputSchema: { type: 'object', required: ['id', 'x', 'y'], properties: { id: ID, x: NUM, y: NUM, count: { type: 'integer', minimum: 4, maximum: 16, default: 10 }, style: { type: 'string', enum: ['premium', 'minimal', 'bold', 'playful', 'cyberpunk'] } } } },
+  { name: 'tpl_wipe', description: 'A full-frame transition built from shapes, covering the frame at at+duration/2: bars (diagonal stripes), slide (one panel), circle (grows from the centre). Colours in order.',
+    inputSchema: { type: 'object', required: ['id', 'style', 'at'], properties: { id: ID, style: { type: 'string', enum: ['bars', 'slide', 'circle'] }, at: NUM, duration: { type: 'number', default: 1 }, colors: { type: 'array', items: COLOR }, direction: { type: 'string', enum: ['left', 'right', 'up', 'down'], default: 'right' } } } },
+  { name: 'tpl_sounds', description: 'List the built-in sound effects (whooshes, clicks, impacts, risers…).', inputSchema: { type: 'object', properties: {} } },
+  { name: 'tpl_sfx', description: 'Add a built-in sound effect at a time (id from tpl_sounds, e.g. sfx-whoosh).',
+    inputSchema: { type: 'object', required: ['sound', 'at'], properties: { sound: STR, at: NUM, level: { type: 'number', description: 'dB, 0 = as is.' } } } },
+  { name: 'tpl_info', description: 'Everything about one layer: kind, position, size, colours, text, and its keyframes.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: ID } } },
+  { name: 'tpl_shift_time', description: 'Move all of a layer\'s keyframes earlier or later by `by` seconds (retime without rebuilding).',
+    inputSchema: { type: 'object', required: ['ids', 'by'], properties: { ids: { type: 'array', items: STR }, by: NUM } } },
+  { name: 'tpl_clear', description: 'Remove a layer\'s keyframes (all, or only `props`) and its loops.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: ID, props: { type: 'array', items: STR } } } },
+  { name: 'tpl_copy_style', description: 'Copy fill, stroke, corner radius and font settings from one layer to others.',
+    inputSchema: { type: 'object', required: ['from', 'to'], properties: { from: STR, to: { type: 'array', items: STR } } } },
+  { name: 'tpl_duration', description: 'Change the active template\'s length in seconds.',
+    inputSchema: { type: 'object', required: ['seconds'], properties: { seconds: NUM } } },
+);
+
 // ── saved library: palette colours and text styles ──────────────────────────
 const LIB_FILE = path.join(OUT_DIR, 'template-library.json');
 function lib() {
-  try { return { palette: {}, styles: {}, align: {}, ...JSON.parse(fs.readFileSync(LIB_FILE, 'utf8')) }; } catch { return { palette: {}, styles: {}, align: {} }; }
+  try { return { palette: {}, styles: {}, align: {}, fits: {}, ...JSON.parse(fs.readFileSync(LIB_FILE, 'utf8')) }; } catch { return { palette: {}, styles: {}, align: {}, fits: {} }; }
 }
 function saveLib(l) { fs.mkdirSync(OUT_DIR, { recursive: true }); fs.writeFileSync(LIB_FILE, JSON.stringify(l, null, 2)); }
 /** Every "$name" string in a call's arguments becomes the palette colour. */
@@ -758,6 +789,209 @@ H.tpl_motion_blur = async ({ on, ids = [], shutterAngle = 180 }) => {
   return ok(`Motion blur ${on ? 'on' : 'off'}${ids.length ? ` (${ids.join(', ')})` : ''}.`);
 };
 
+// ── fitting text and boxes ───────────────────────────────────────────────────
+async function compKey() {
+  const state = json(await call('get_app_state'));
+  return `${state.project?.name}/${(await activeComp()).name}`;
+}
+async function fitText(rule) {
+  const l = await layer(rule.id);
+  if (l.kind !== 'text') throw new Error(`"${rule.id}" is not a text layer.`);
+  const maxSize = rule.maxSize ?? l.fontSize;
+  let size = maxSize;
+  await call('update_layer', { nodeId: l.id, fontSize: size });
+  // Text width scales ~linearly with font size: two passes settle it.
+  for (let i = 0; i < 2; i++) {
+    const b = (await boxes([rule.id]))[rule.id];
+    const k = Math.min(1, rule.maxWidth / b.w, rule.maxHeight ? rule.maxHeight / b.h : 1);
+    if (k >= 0.999) break;
+    size = Math.max(rule.minSize ?? 12, Math.floor(size * k));
+    await call('update_layer', { nodeId: l.id, fontSize: size });
+  }
+  return size;
+}
+async function fitBox(rule) {
+  const bx = await boxes([rule.text]);
+  const t = bx[rule.text];
+  const box = await layer(rule.box);
+  const axis = rule.axis ?? 'x';
+  const patch = { x: Math.round(t.x0 + t.w / 2), ...(axis !== 'y' ? { width: Math.round(Math.max(rule.minWidth ?? 0, t.w + 2 * (rule.padX ?? 40))) } : {}) };
+  if (axis !== 'x') Object.assign(patch, { y: Math.round(t.y0 + t.h / 2), height: Math.round(t.h + 2 * (rule.padY ?? 20)) });
+  const dx = patch.x - box.x;
+  delete patch.x;
+  await call('update_layer', { nodeId: box.id, ...patch });
+  await shift(rule.box, dx, 0);
+  return patch;
+}
+/** Re-apply the active template's saved fit rules (after its fields change). */
+async function applyFitRules() {
+  const key = await compKey();
+  const rules = lib().fits[key] ?? [];
+  for (const r of rules.filter((x) => x.type === 'text')) await fitText(r);
+  for (const r of rules.filter((x) => x.type === 'box')) await fitBox(r);
+  return rules.length;
+}
+function saveRule(key, rule) {
+  const L = lib();
+  const list = (L.fits[key] ?? []).filter((r) => !(r.type === rule.type && (r.id ?? r.box) === (rule.id ?? rule.box)));
+  L.fits[key] = [...list, rule];
+  saveLib(L);
+}
+H.tpl_fit_text = async ({ keep = true, ...rule }) => {
+  const l = await layer(rule.id);
+  const r = { type: 'text', ...rule, maxSize: rule.maxSize ?? l.fontSize };
+  const size = await fitText(r);
+  if (keep) saveRule(await compKey(), r);
+  return ok(`"${rule.id}" fits ${rule.maxWidth} px at ${size} px${keep ? ' (kept: re-fitted on every fill)' : ''}.`);
+};
+H.tpl_fit_box = async ({ keep = true, ...rule }) => {
+  const r = { type: 'box', ...rule };
+  const patch = await fitBox(r);
+  if (keep) saveRule(await compKey(), r);
+  return ok(`"${rule.box}" fitted around "${rule.text}" (${JSON.stringify(patch)})${keep ? ', kept' : ''}.`);
+};
+
+// ── anchors, parts, editing helpers ──────────────────────────────────────────
+H.tpl_anchor = async ({ id, point }) => {
+  const l = await layer(id);
+  const w = l.width ?? 0, h = l.height ?? 0;
+  const ax = point.includes('left') ? -w / 2 : point.includes('right') ? w / 2 : 0;
+  const ay = point.includes('top') ? -h / 2 : point.includes('bottom') ? h / 2 : 0;
+  const cur = await call('evaluate_at', { nodeId: l.id, time: 0 }).catch(() => '');
+  const prevAx = Number((cur.match(/"anchorX"\s*:\s*(-?[\d.]+)/) ?? [])[1] ?? 0);
+  const prevAy = Number((cur.match(/"anchorY"\s*:\s*(-?[\d.]+)/) ?? [])[1] ?? 0);
+  await call('update_layer', { nodeId: l.id, anchorX: ax, anchorY: ay });
+  await shift(id, Math.round(ax - prevAx), Math.round(ay - prevAy));
+  return ok(`"${id}" anchor at its ${point} (${ax}, ${ay}); the layer stays where it was.`);
+};
+
+H.tpl_progress_bar = async (a) => {
+  const r = a.cornerRadius ?? a.height / 2;
+  await H.tpl_shape({ id: `${a.id} track`, shape: 'rect', x: a.x, y: a.y, width: a.width, height: a.height, cornerRadius: r, fill: a.track ?? '#FFFFFF33', start: a.start, end: a.end });
+  await H.tpl_shape({ id: a.id, shape: 'rect', x: a.x, y: a.y, width: a.width, height: a.height, cornerRadius: r, fill: a.fill ?? '#FFCF2E', start: a.start, end: a.end });
+  await H.tpl_anchor({ id: a.id, point: 'left' });
+  const l = await layer(a.id);
+  await call('set_keyframes', { keyframes: [
+    { nodeId: l.id, prop: 'scaleX', t: a.at ?? 0, value: (a.from ?? 0) / 100, easing: a.easing ?? 'easeInOut' },
+    { nodeId: l.id, prop: 'scaleX', t: (a.at ?? 0) + (a.duration ?? 1), value: (a.to ?? 100) / 100, easing: 'easeInOut' }] });
+  return ok(`Progress bar "${a.id}" (track "${a.id} track"): ${a.from ?? 0}% → ${a.to ?? 100}% from ${a.at ?? 0}s over ${a.duration ?? 1}s.`);
+};
+
+H.tpl_particles = async (a) => {
+  await ensureUnique(a.id);
+  const comp = await activeComp();
+  await call('create_layer', { kind: 'adjustment', name: a.id, x: comp.width / 2, y: comp.height / 2, width: comp.width, height: comp.height });
+  const l = await layer(a.id);
+  const amt = a.amount ?? 50, c = a.color;
+  const fx = {
+    snow: ['snowfall', { amount: amt, ...(a.size ? { size: a.size } : {}), ...(c ? { flakeColor: c } : {}) }],
+    rain: ['rainfall', { amount: amt, ...(c ? { rainColor: c } : {}) }],
+    bubbles: ['cc-bubbles', { bubbleAmount: Math.round(amt * 3), ...(a.size ? { bubbleSize: a.size } : {}), ...(c ? { color: c } : {}) }],
+    sparkles: ['sparkle', { density: amt, ...(a.size ? { size: a.size } : {}), ...(c ? { color: c } : {}) }],
+    stars: ['star-burst', { amount: amt, ...(a.size ? { size: a.size } : {}), ...(c ? { starColor: c } : {}) }],
+    confetti: ['particle-systems', { birthRate: Math.max(1, amt), animation: 'Explosive', producerX: (a.x ?? comp.width / 2) - comp.width / 2, producerY: (a.y ?? comp.height / 2) - comp.height / 2, velocity: 900, gravity: 600, birthSize: a.size ?? 14, longevity: 2.5 }],
+  }[a.kind];
+  await call('add_effect', { nodeId: l.id, type: fx[0], params: fx[1] });
+  await setTiming(l.id, a.start, a.end);
+  return ok(`Particles "${a.id}" (${a.kind}) over the layers below it.`);
+};
+
+H.tpl_burst = async ({ id, x, y, count = 10, style }) => {
+  await ensureUnique(id);
+  const before = new Set((await layers()).map((l) => l.id));
+  await call('add_radial_burst', { x, y, count, ...(style ? { style } : {}) });
+  const made = (await layers()).filter((l) => !before.has(l.id));
+  const top = made.find((l) => !made.some((m) => m.id === l.parent)) ?? made[0];
+  if (top) await call('update_layer', { nodeId: top.id, name: id });
+  return ok(`Burst "${id}" at ${x},${y} (${count} rays).`);
+};
+
+H.tpl_wipe = async ({ id, style, at, duration = 1, colors = ['#FF7A1A', '#FFCF2E', '#FAFAF7'], direction = 'right' }) => {
+  const comp = await activeComp();
+  const W = comp.width, Hh = comp.height, mid = at + duration / 2;
+  const sx = direction === 'left' ? 1 : -1, sy = direction === 'up' ? 1 : -1;
+  const horiz = direction === 'left' || direction === 'right';
+  const names = [];
+  if (style === 'circle') {
+    const D = Math.ceil(Math.hypot(W, Hh)) + 40;
+    for (const [i, c] of colors.slice(0, 3).entries()) {
+      const n = `${id} ${i + 1}`; names.push(n);
+      await H.tpl_shape({ id: n, shape: 'ellipse', x: W / 2, y: Hh / 2, width: D, height: D, fill: c, start: at, end: at + duration });
+      const t0 = at + i * 0.06;
+      await H.tpl_keys({ id: n, prop: 'scale', keys: [{ t: t0, value: 0, easing: 'easeOut' }, { t: mid, value: 1, easing: 'hold' }, { t: mid + 0.05, value: 1, easing: 'easeIn' }, { t: at + duration - (2 - i) * 0.06, value: 0 }] });
+    }
+  } else {
+    const n = style === 'slide' ? 1 : Math.min(3, colors.length);
+    for (let i = 0; i < n; i++) {
+      const name = `${id} ${i + 1}`; names.push(name);
+      const span = style === 'slide' ? 1 : 1 / n;
+      const w = horiz ? W * 2 : W * 1.2, h = horiz ? Hh * span * 1.6 + 120 : Hh * 1.6;
+      const x0 = horiz ? W / 2 + sx * (W * 1.4) : (W * (i + 0.5)) / n, y0 = horiz ? Hh * span * (i + 0.5) : Hh / 2 + sy * (Hh * 1.4);
+      const cx = horiz ? W / 2 : x0, cy = horiz ? y0 : Hh / 2;
+      await H.tpl_shape({ id: name, shape: 'rect', x: cx, y: cy, width: horiz ? w : (style === 'slide' ? W * 1.2 : W / n + 40), height: h, fill: colors[i % colors.length], rotation: style === 'bars' ? (horiz ? -10 : 10) : 0, start: at, end: at + duration });
+      const prop = horiz ? 'x' : 'y', from = horiz ? x0 : y0, to = horiz ? W / 2 - sx * (W * 1.4) : Hh / 2 - sy * (Hh * 1.4), c = horiz ? cx : cy;
+      const t0 = at + i * 0.06;
+      await H.tpl_keys({ id: name, prop, keys: [{ t: t0, value: from, easing: 'easeOut' }, { t: mid, value: c, easing: 'hold' }, { t: mid + 0.04, value: c, easing: 'easeIn' }, { t: at + duration - (n - 1 - i) * 0.06, value: to }] });
+    }
+  }
+  return ok(`Wipe "${id}" (${style}, ${direction}): covers the frame at ${mid.toFixed(2)}s. Layers: ${names.join(', ')}.`);
+};
+
+H.tpl_sounds = async () => ok(await call('list_sfx'));
+H.tpl_sfx = async ({ sound, at, level }) => ok(await call('add_sfx', { id: sound, atSec: at, ...(level !== undefined ? { levelDb: level } : {}) }));
+
+H.tpl_info = async ({ id }) => {
+  const l = await layer(id);
+  const tracks = (l.animated ?? []).length ? (await call('read_tracks', { nodeId: l.id })).split('\n').slice(1).join('\n') : '(no keyframes)';
+  const { id: _engineId, parent, ...rest } = l;
+  return ok(`${id}: ${JSON.stringify(rest)}\nKeyframes [t, value, easing]: ${tracks}`);
+};
+
+async function tracksOf(l) {
+  if (!(l.animated ?? []).length) return [];
+  const t = json((await call('read_tracks', { nodeId: l.id })).split('\n').slice(1).join('\n'));
+  return Array.isArray(t) ? t : [];
+}
+const EASINGS = ['linear', 'step', 'ease', 'easeIn', 'easeOut', 'easeInOut', 'hold'];
+H.tpl_shift_time = async ({ ids, by }) => {
+  let n = 0;
+  for (const id of ids) {
+    const l = await layer(id);
+    let tracks = (await tracksOf(l)).filter((tr) => /^(x|y|z|scale|scaleX|scaleY|rotation|opacity|rotationX|rotationY)$/.test(tr.prop));
+    // A uniform scale reads back as identical scaleX + scaleY tracks: move it as one `scale` track.
+    const sx = tracks.find((tr) => tr.prop === 'scaleX'), sy = tracks.find((tr) => tr.prop === 'scaleY');
+    if (sx && sy && JSON.stringify(sx.keys) === JSON.stringify(sy.keys)) tracks = [...tracks.filter((tr) => tr !== sx && tr !== sy), { prop: 'scale', keys: sx.keys }];
+    if (!tracks.length) continue;
+    for (const tr of tracks) await raw('remove_keyframes', { targets: [{ nodeId: l.id, prop: tr.prop }] });
+    const keyframes = tracks.flatMap((tr) => tr.keys.map(([t, v, e]) => ({ nodeId: l.id, prop: tr.prop, t: Math.max(0, t + by), value: v, easing: EASINGS.includes(e) ? e : 'easeInOut' })));
+    await call('set_keyframes', { keyframes });
+    n += keyframes.length;
+  }
+  return ok(`Shifted ${n} keyframes by ${by > 0 ? '+' : ''}${by}s on ${ids.join(', ')}. (Text reveals keep their time.)`);
+};
+
+H.tpl_clear = async ({ id, props }) => {
+  const l = await layer(id);
+  const which = props ?? (l.animated ?? []).filter((p) => !p.startsWith('ta.') && !p.startsWith('effect.') && !p.includes('/'));
+  if (which.length) await call('remove_keyframes', { targets: which.map((prop) => ({ nodeId: l.id, prop })) });
+  if (!props) await H.tpl_loop({ id, motion: 'none' });
+  return ok(`Cleared ${which.join(', ') || 'nothing'} on "${id}".`);
+};
+
+H.tpl_copy_style = async ({ from, to }) => {
+  const src = await layer(from);
+  const patch = pick(src, ['fill', 'stroke', 'strokeWidth', 'cornerRadius', 'fontFamily', 'fontSize', 'fontWeight', 'letterSpacing']);
+  if (typeof patch.fill === 'string' && patch.fill.startsWith('rgba') || patch.fill === 'gradient') delete patch.fill;
+  for (const id of to) {
+    const l = await layer(id);
+    const p = l.kind === 'text' ? patch : pick(patch, ['fill', 'stroke', 'strokeWidth', 'cornerRadius']);
+    if (Object.keys(p).length) await call('update_layer', { nodeId: l.id, ...p });
+  }
+  return ok(`Copied ${Object.keys(patch).join(', ')} from "${from}" to ${to.join(', ')}.`);
+};
+
+H.tpl_duration = async ({ seconds }) => ok(await call('update_composition', { durationSeconds: seconds }));
+
 // ── media slots ──────────────────────────────────────────────────────────────
 H.tpl_media_slot = async (a) => {
   await ensureUnique(a.id);
@@ -830,12 +1064,14 @@ H.tpl_fill = async ({ values }) => {
     await writeField(f, value);
     done.push(`${f.label} = ${JSON.stringify(value)}`);
   }
-  return ok(`Filled: ${done.join(', ')}.`);
+  const fitted = await applyFitRules();
+  return ok(`Filled: ${done.join(', ')}.${fitted ? ` Re-fitted ${fitted}.` : ''}`);
 };
 H.tpl_reset = async () => {
   const fields = await fieldList();
   // Media slots keep their last clip: an empty slot has no source to go back to.
   for (const f of fields) if (f.kind !== 'media' && f.kind !== 'image') await writeField(f, f.default);
+  await applyFitRules();
   return ok(`Reset ${fields.length} field(s) to their defaults.`);
 };
 H.tpl_batch = async ({ rows, format = 'mp4', at }) => {
