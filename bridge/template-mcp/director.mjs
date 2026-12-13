@@ -351,3 +351,62 @@ export function resolveType(type, size, weight) {
   if (size >= (type.big ?? 60)) return { font: type.display.font, weight: type.display.weight, tracking: Math.round(((type.display.tracking ?? 0) * size) / 100) || undefined };
   return { font: type.text.font, weight: (weight ?? 400) >= 600 ? type.text.bold : type.text.weight };
 }
+
+// ── sound for a built template ───────────────────────────────────────────────────────────────────────────────────
+const MOMENT_SFX = {
+  title: ['sfx-whoosh-air', 'sfx-shimmer', 'sfx-whoosh-up', 'sfx-swipe'],
+  pop: ['sfx-pop', 'sfx-bleep', 'sfx-click', 'sfx-toggle'],
+  slide: ['sfx-swipe', 'sfx-whip', 'sfx-whoosh'],
+  impact: ['sfx-impact', 'sfx-impact-hard', 'sfx-thud', 'sfx-impact-soft'],
+  data: ['sfx-data', 'sfx-tick', 'sfx-bleep'],
+  reveal: ['sfx-shimmer', 'sfx-reverse', 'sfx-whoosh-up'],
+  end: ['sfx-braam', 'sfx-boom', 'sfx-subdrop', 'sfx-chime'],
+};
+const TRANSITION_FAMILY = (style) => Object.keys(FAMILIES).find((f) => FAMILIES[f].includes(style)) ?? (style === 'zoom_blur' || style === 'mad_zoom' ? 'zoom' : style === 'spin' || style === 'camera_roll' ? 'spin' : 'shape');
+const PRIORITY = { impact: 5, transition: 5, title: 4, end: 4, reveal: 3, data: 2, slide: 2, pop: 1 };
+
+/**
+ * Sounds for a template from its own recipe: the moments where something arrives (titles, transitions, hits, pops,
+ * counters), at least 0.35 s apart, the strongest kept (at most `max`), each from its kind's pool — never the same
+ * sound twice running — at a level by kind. A template that already places sound is left alone. Returns tpl_sfx args.
+ */
+export function soundsForRecipe(calls, T, R, { max = 7 } = {}) {
+  if (calls.some((c) => c.tool === 'tpl_sfx' || c.tool === 'tpl_music')) return [];
+  const m = [];
+  for (const c of calls) {
+    const a = c.args ?? {}, at = a.at ?? a.drawAt;
+    if (c.tool === 'tpl_transition' && a.at != null) m.push({ t: a.at + (a.duration ?? 0.8) / 2 - 0.12, kind: 'transition', family: TRANSITION_FAMILY(a.style) });
+    else if (c.tool === 'tpl_title' && a.at != null) m.push({ t: a.at, kind: 'title' });
+    else if ((c.tool === 'tpl_screen_shake' || c.tool === 'tpl_flash') && a.at != null) m.push({ t: a.at, kind: 'impact' });
+    else if ((c.tool === 'tpl_counter' || c.tool === 'tpl_stat') && at != null) m.push({ t: at, kind: 'data' });
+    else if (c.tool === 'tpl_text_fx' && at != null) m.push({ t: at, kind: ['scramble', 'typewriter'].includes(a.effect) ? 'data' : 'title' });
+    else if (c.tool === 'tpl_reveal' && at != null) m.push({ t: at, kind: 'reveal' });
+    else if (c.tool === 'tpl_animate' && at != null && /_in$|^zoom_in$/.test(a.preset ?? '')) m.push({ t: at, kind: /pop|zoom/.test(a.preset) ? 'pop' : 'slide' });
+    else if (c.tool === 'tpl_chat') (a.messages ?? []).forEach((_, i) => m.push({ t: (a.at ?? 0) + i * (a.step ?? 1.1), kind: 'pop' }));
+    else if (c.tool === 'tpl_glass_card' || c.tool === 'tpl_hud' || c.tool === 'tpl_callout' || c.tool === 'tpl_map_pin') m.push({ t: a.at ?? 0, kind: 'reveal' });
+    else if (c.tool === 'tpl_scribble' || c.tool === 'tpl_marker' || c.tool === 'tpl_highlight') m.push({ t: a.at ?? 0, kind: 'slide' });
+    else if (c.tool === 'tpl_slideshow') for (let k = 1; k < (a.count ?? 2); k++) m.push({ t: k * (a.each ?? 2.5) - 0.12, kind: 'transition', family: TRANSITION_FAMILY(a.transition ?? 'zoom_blur') });
+    else if (c.tool === 'tpl_kinetic') (a.lines ?? []).forEach((_, i) => m.push({ t: (a.at ?? 0) + i * (a.each ?? 0.9), kind: i === 0 ? 'title' : 'slide' }));
+    else if (c.tool === 'tpl_cam' && /mad_zoom|punch_zoom|bounce_zoom|whip|earthquake/.test(a.move ?? '')) m.push({ t: (a.at ?? 0) + (/mad|whip/.test(a.move) ? (a.duration ?? 1) / 2 - 0.12 : 0), kind: /earthquake|punch|bounce/.test(a.move) ? 'impact' : 'transition', family: /whip/.test(a.move) ? 'whip' : 'zoom' });
+  }
+  // nothing arrives on its own (a credit roll, a plain card): one soft open on the first text
+  if (!m.length) { const first = calls.find((c) => c.tool === 'tpl_text' || c.tool === 'tpl_title'); m.push({ t: Math.max(0.1, (first?.args.start ?? first?.args.at ?? 0) + 0.1), kind: 'reveal' }); }
+  // the last arrival late in the piece is its resolve
+  const late = m.filter((x) => x.t > T * 0.6 && x.kind !== 'transition').sort((p, q) => q.t - p.t)[0];
+  if (late && (late.kind === 'title' || late.kind === 'pop')) late.kind = 'end';
+  const keep = [];
+  for (const x of [...m].sort((p, q) => (PRIORITY[q.kind] ?? 0) - (PRIORITY[p.kind] ?? 0) || p.t - q.t)) {
+    if (x.t < 0 || x.t > T - 0.2) continue;
+    if (keep.some((k) => Math.abs(k.t - x.t) < 0.35)) continue;
+    keep.push(x); if (keep.length >= max) break;
+  }
+  keep.sort((p, q) => p.t - q.t);
+  const used = [], out = [];
+  for (const x of keep) {
+    const pool = x.kind === 'transition' ? (FAMILY_SFX[x.family] ?? MOMENT_SFX.slide).filter(Boolean) : MOMENT_SFX[x.kind];
+    const fresh = pool.filter((s) => s !== used[used.length - 1]), sound = R.pick(fresh.length ? fresh : pool);
+    used.push(sound);
+    out.push({ sound, at: r3(Math.max(0, x.t)), level: { impact: -9, end: -10, transition: -12, title: -12, reveal: -13, slide: -15, data: -15, pop: -14 }[x.kind] ?? -14 });
+  }
+  return out;
+}

@@ -42,10 +42,10 @@ test('ad timing: a late hook and a missing call to action', { skip: !have }, () 
   assert.deepEqual(ok, []);
 });
 
-test('motion: a still stretch is found, a moving one is not', () => {
-  const frame = (v) => new Uint8Array(100).fill(v), times = Array.from({ length: 11 }, (_, i) => i * 0.5);
-  const frames = [0, 10, 20, 30, 30, 30, 30, 30, 40, 50, 60].map(frame);
-  const r = motionCheck(frames, times.slice(1));
-  assert.deepEqual(r.still, [[2, 4]]);
-  assert.deepEqual(motionCheck([0, 10, 20, 30].map(frame), [0.5, 1, 1.5]).still, []);
+test('motion: a still stretch is found, a moving one is not, and a small moving element counts', () => {
+  const W = 160, H = 90, frame = (x) => { const f = new Uint8Array(W * H); for (let y = 40; y < 50; y++) for (let k = 0; k < 12; k++) f[y * W + Math.round(x) + k] = 255; return f; };
+  const times = Array.from({ length: 10 }, (_, i) => (i + 1) * 0.5);
+  const xs = [10, 12, 14, 16, 16, 16, 16, 16, 18, 20, 22];
+  assert.deepEqual(motionCheck(xs.map(frame), times).still, [[2, 4]]);
+  assert.deepEqual(motionCheck([10, 11, 12, 13].map(frame), [0.5, 1, 1.5]).still, [], 'a 12×10 px block moving 1 px is motion');
 });

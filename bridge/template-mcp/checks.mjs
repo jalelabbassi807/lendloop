@@ -32,7 +32,12 @@ export function textBoxes(recipe) {
     else if (c.tool === 'tpl_fit_text' && out.has(a.id) && a.maxWidth) { const t = out.get(a.id); try { t.size = Math.max(a.minSize ?? 8, Math.min(t.size, fitSize(t.text, { font: t.font, weight: t.weight, tracking: t.tracking, maxWidth: a.maxWidth, maxSize: t.size }))); } catch { /* unknown font: keep the size */ } }
     else if (c.tool === 'tpl_set' && out.has(a.id)) { const t = out.get(a.id); for (const k of ['x', 'y', 'size', 'text', 'font', 'weight', 'tracking', 'start', 'end']) if (a[k] !== undefined) t[k] = a[k]; }
     else if (c.tool === 'tpl_delete') for (const id of a.ids ?? []) out.delete(id);
+    else if (c.tool === 'tpl_keys' && out.has(a.id) && (a.prop === 'x' || a.prop === 'y') && a.keys?.length) out.get(a.id)[a.prop + 'Keys'] = a.keys;
   }
+  // a keyed text is checked where it SETTLES: its position at the middle of its time on screen (a masked rise starts
+  // hidden below its edge; that start is not where it is read)
+  const at = (keys, t) => { const k = [...keys].sort((p, q) => p.t - q.t); if (t <= k[0].t) return k[0].value; for (let i = 1; i < k.length; i++) if (t <= k[i].t) { const f = (t - k[i - 1].t) / Math.max(1e-6, k[i].t - k[i - 1].t); return k[i - 1].value + (k[i].value - k[i - 1].value) * f; } return k[k.length - 1].value; };
+  for (const t of out.values()) { const mid = (t.start + Math.min(t.end, T)) / 2; if (t.xKeys) t.x = at(t.xKeys, mid); if (t.yKeys) t.y = at(t.yKeys, mid); }
   return [...out.values()].map((t) => { let box = null; try { box = capBox(t.text, t.x, t.y, { font: t.font, weight: t.weight, size: t.size, tracking: t.tracking, align: t.align }); } catch { /* font not shipped */ } return { ...t, box }; });
 }
 
@@ -78,16 +83,18 @@ export function checkRecipe(recipe, { platform = 'generic', ad = false, minTextF
 }
 
 /**
- * Motion per sample from small grey frames (Uint8Array each, same size): the mean absolute difference between
- * consecutive frames, and the stretches that stand still (below `floor` for `minStill` seconds or more).
+ * Motion per sample from small grey frames (Uint8Array each, same size). Motion is the SHARE of pixels that change
+ * by more than `delta` (12: film grain alone stays under it) between consecutive frames — anything that moves, however small, changes the pixels along its
+ * edges, while a mean over the whole frame would drown a moving lower third in a still background. A stretch counts
+ * as still when under `floor` (a share, 0–1) for `minStill` seconds or more. Returns { motion, still, mean }.
  */
-export function motionCheck(frames, times, { floor = 0.35, minStill = 1.0 } = {}) {
+export function motionCheck(frames, times, { floor = 0.0008, minStill = 1.0, delta = 12 } = {}) {
   const motion = [];
-  for (let i = 1; i < frames.length; i++) { const a = frames[i - 1], b = frames[i]; let d = 0; for (let k = 0; k < a.length; k++) d += Math.abs(a[k] - b[k]); motion.push(+(d / a.length).toFixed(3)); }
+  for (let i = 1; i < frames.length; i++) { const a = frames[i - 1], b = frames[i]; let n = 0; for (let k = 0; k < a.length; k++) if (Math.abs(a[k] - b[k]) > delta) n++; motion.push(+(n / a.length).toFixed(4)); }
   const still = []; let s = null;
   for (let i = 0; i < motion.length; i++) {
     if (motion[i] < floor) { if (s === null) s = i; } else if (s !== null) { if (times[i] - times[s] >= minStill) still.push([+times[s].toFixed(2), +times[i].toFixed(2)]); s = null; }
   }
   if (s !== null && times[times.length - 1] - times[s] >= minStill) still.push([+times[s].toFixed(2), +times[times.length - 1].toFixed(2)]);
-  return { motion, still, mean: +(motion.reduce((p, q) => p + q, 0) / Math.max(1, motion.length)).toFixed(3) };
+  return { motion, still, mean: +(motion.reduce((p, q) => p + q, 0) / Math.max(1, motion.length)).toFixed(4) };
 }

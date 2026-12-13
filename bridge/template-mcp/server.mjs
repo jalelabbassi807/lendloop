@@ -178,8 +178,12 @@ const tools = [
       id: ID, text: STR, x: NUM, y: NUM, style: { type: 'string', description: 'A saved text style (tpl_text_style); explicit params override it.' }, font: { type: 'string', default: 'Inter' }, size: { type: 'number', default: 72 }, weight: { type: 'number', default: 800 },
       color: COLOR, align: { type: 'string', enum: ['left', 'center', 'right'], default: 'center' }, tracking: { type: 'number', description: 'Letter spacing in px.' },
       stroke: COLOR, strokeWidth: NUM, rotation: NUM, opacity: { type: 'number', minimum: 0, maximum: 100 }, shadow: { type: 'boolean', description: 'Soft drop shadow.' }, ...TIMING } } },
-  { name: 'tpl_icon', description: `Add a built-in icon: ${Object.keys(ICONS).join(', ')}. x/y centre, size in px.`,
-    inputSchema: { type: 'object', required: ['id', 'icon', 'x', 'y'], properties: { id: ID, icon: { type: 'string', enum: Object.keys(ICONS) }, x: NUM, y: NUM, size: { type: 'number', default: 100 }, color: COLOR, ...TIMING } } },
+  { name: 'tpl_icon', description: `Add an icon: any of the 2,000+ Lucide line icons (find names with tpl_icons; ISC licence) — drawn as strokes, and with drawAt they DRAW THEMSELVES ON, path by path — or a filled built-in: ${Object.keys(ICONS).join(', ')}. x/y centre, size in px.`,
+    inputSchema: { type: 'object', required: ['id', 'icon', 'x', 'y'], properties: { id: ID, icon: STR, x: NUM, y: NUM, size: { type: 'number', default: 100 }, color: COLOR,
+      strokeWidth: { type: 'number', default: 2, description: 'Line icons: stroke width in the 24-unit icon grid.' }, fill: { ...COLOR, description: 'Line icons: fill the closed shapes too.' },
+      drawAt: { type: 'number', description: 'Line icons: when they start drawing themselves on.' }, drawDuration: { type: 'number', default: 0.8 }, ...TIMING } } },
+  { name: 'tpl_icons', description: 'Search the bundled icons (Lucide line icons + the filled built-ins) by name or tag: returns names for tpl_icon.',
+    inputSchema: { type: 'object', required: ['search'], properties: { search: STR, limit: { type: 'number', default: 30 } } } },
   { name: 'tpl_set', description: 'Change a layer: position, size, colours, text, font, rotation, opacity, timing.',
     inputSchema: { type: 'object', required: ['id'], properties: {
       id: ID, x: NUM, y: NUM, width: NUM, height: NUM, fill: COLOR, color: { ...COLOR, description: 'Text colour (same as fill).' }, stroke: COLOR, strokeWidth: NUM, cornerRadius: NUM,
@@ -198,7 +202,7 @@ const tools = [
       direction: { type: 'string', enum: ['left', 'right', 'up', 'down'] }, distance: NUM, amount: NUM, from: NUM,
       easing: { type: 'string', enum: ['linear', 'easeIn', 'easeOut', 'easeInOut'] } } } },
   { name: 'tpl_keys', description: 'Set keyframes on one property of a layer: x, y, scale, scaleX, scaleY, rotation, opacity.',
-    inputSchema: { type: 'object', required: ['id', 'prop', 'keys'], properties: { id: ID, prop: STR, keys: { type: 'array', items: { type: 'object', required: ['t', 'value'], properties: { t: NUM, value: NUM, easing: { type: 'string', enum: ['linear', 'easeIn', 'easeOut', 'easeInOut', 'hold', 'overshoot'] } } } } } } },
+    inputSchema: { type: 'object', required: ['id', 'prop', 'keys'], properties: { id: ID, prop: STR, keys: { type: 'array', items: { type: 'object', required: ['t', 'value'], properties: { t: NUM, value: NUM, easing: { type: 'string', enum: ['linear', 'easeIn', 'easeOut', 'easeInOut', 'hold', 'overshoot', 'expoOut', 'expoIn', 'expoInOut', 'quartOut', 'quartInOut', 'smooth'] } } } } } } },
   { name: 'tpl_expose', description:
       'Make part of a layer editable by whoever uses the template (Essential Graphics): kind text (the words), color (fill, or stroke with prop "stroke"), font, toggle (show/hide), ' +
       'scale (a size slider). Several layers can share one control with alsoIds.',
@@ -457,7 +461,10 @@ H.tpl_text = async (args) => {
   const a = { ...(st ?? {}), ...args };
   if (!a.font && TYPE && resolveTypeFn) { const ty = resolveTypeFn(TYPE, a.size ?? 72, a.weight ?? 800); a.font = ty.font; a.weight = ty.weight; if (a.tracking === undefined && ty.tracking) a.tracking = ty.tracking; }
   await ensureUnique(a.id);
-  const L = lib(); L.align[await layerKey(a.id)] = a.align ?? 'center'; saveLib(L);
+  const L = lib(), lk = await layerKey(a.id); L.align[lk] = a.align ?? 'center';
+  // valign 'caps': y is where the CAPITALS are centred (text in a bar, a badge, a button) — placed with the real font metrics, kept after any re-fit
+  if (a.valign === 'caps') { (L.capCentre ??= {})[lk] = a.y; try { a.y = (await fontMetrics()).yForCapCentre(a.y, { font: a.font ?? 'Inter', weight: a.weight ?? 800, size: a.size ?? 72, align: a.align ?? 'center' }); } catch { /* unknown font: as given */ } }
+  saveLib(L);
   await call('create_layer', { kind: 'text', name: a.id, text: a.text, x: a.x, y: a.y, fill: a.color ?? '#FFFFFF', ...pick(a, ['stroke', 'strokeWidth']) });
   const l = await layer(a.id);
   const align = a.align ?? 'center';
@@ -471,8 +478,39 @@ H.tpl_text = async (args) => {
   return ok(`Text "${a.id}": "${a.text}" at ${a.x},${a.y} (${align}).`);
 };
 
+// The Lucide line icons (bridge/template-mcp/icons/lucide.json, ISC: LUCIDE-LICENSE.txt), loaded on first use.
+let LUCIDE = null;
+const lucide = () => (LUCIDE ??= JSON.parse(fs.readFileSync(path.join(here, 'icons', 'lucide.json'), 'utf8')).icons);
+const iconSearch = (q, limit = 30) => { const w = String(q).toLowerCase().split(/[\s,]+/).filter(Boolean), L = lucide();
+  const score = (name, tags) => w.reduce((s, t) => s + (name === t ? 6 : name.startsWith(t) ? 4 : name.includes(t) ? 3 : tags.some((g) => g === t) ? 2 : tags.some((g) => g.includes(t)) ? 1 : 0), 0);
+  return [...Object.keys(ICONS).map((n) => [n, score(n, [])]), ...Object.entries(L).map(([n, v]) => [n, score(n, v.tags)])].filter(([, s]) => s > 0).sort((p, q) => q[1] - p[1] || p[0].length - q[0].length).slice(0, limit).map(([n]) => n); };
+H.tpl_icons = async ({ search, limit = 30 }) => { const r = iconSearch(search, limit); return ok(r.length ? `${r.length} icon(s) for "${search}": ${r.join(', ')}` : `No icon for "${search}".`); };
 H.tpl_icon = async (a) => {
-  if (!ICONS[a.icon]) throw new Error(`No icon "${a.icon}". Icons: ${Object.keys(ICONS).join(', ')}.`);
+  if (!ICONS[a.icon] && lucide()[a.icon]) {
+    // a Lucide line icon: strokes in the 24-unit grid, scaled to size; with drawAt, every path draws itself on (trim paths)
+    await ensureUnique(a.id);
+    const size = a.size ?? 100, col = a.color ?? '#FFFFFF', sw = a.strokeWidth ?? 2;
+    const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24"><g fill="${a.fill ?? 'none'}" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${lucide()[a.icon].svg}</g></svg>`;
+    await call('import_svg', { name: a.id, markup, x: a.x, y: a.y });
+    let l = await layer(a.id);
+    if (a.drawAt !== undefined) {
+      const r = await raw('set_trim_path', { nodeId: l.id, start: 0, end: 0, convertSvg: true }), text = textOf(r);
+      if (!r.isError) {
+        const d = json(text), t0 = a.drawAt, dd = a.drawDuration ?? 0.8, n = d.trims.length, step = n > 1 ? (dd * 0.45) / (n - 1) : 0, each = dd - step * (n - 1);
+        await call('update_layer', { nodeId: d.groupId, name: a.id }).catch(() => {});
+        // the conversion does not keep the SVG's display size: scale the group so its ink matches what the icon draws at `size` (measured with resvg)
+        try { const { Resvg } = await import('@resvg/resvg-js'), img = new Resvg(markup).render(), px = img.pixels, w = img.width, h = img.height; let x0 = w, x1 = -1, y0 = h, y1 = -1;
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+          const g = (await layers()).find((x) => x.name === a.id), want = Math.max(x1 - x0 + 1, y1 - y0 + 1), got = Math.max(g?.width ?? 0, g?.height ?? 0);
+          if (want > 0 && got > 0 && Math.abs(want / got - 1) > 0.02) await call('update_layer', { nodeId: d.groupId, scaleX: +(want / got).toFixed(4), scaleY: +(want / got).toFixed(4) }); } catch { /* keep the converted size */ }
+        await call('set_keyframes', { keyframes: d.trims.flatMap((tr, i) => [{ nodeId: tr.nodeId, prop: `pathop.${tr.opId}.end`, t: +(t0 + i * step).toFixed(3), value: 0, easing: 'easeInOut' }, { nodeId: tr.nodeId, prop: `pathop.${tr.opId}.end`, t: +(t0 + i * step + each).toFixed(3), value: 100 }]) });
+        l = await layer(a.id);
+      }
+    }
+    await setTiming(l.id, a.start, a.end);
+    return ok(`Icon "${a.id}" (${a.icon}, line) at ${a.x},${a.y}, ${size}px${a.drawAt !== undefined ? `, draws on at ${a.drawAt}s` : ''}.`);
+  }
+  if (!ICONS[a.icon]) throw new Error(`No icon "${a.icon}". Closest: ${iconSearch(a.icon, 8).join(', ') || '(none)'} — tpl_icons searches all of them.`);
   await ensureUnique(a.id);
   const size = a.size ?? 100;
   const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100"><g fill="${a.color ?? '#FFFFFF'}">${ICONS[a.icon]}</g></svg>`;
@@ -534,9 +572,11 @@ H.tpl_animate = async (a) => {
   return ok(`"${a.id}": ${a.preset} at ${a.at}s over ${a.duration ?? 0.5}s (${keyframes.length} keys).`);
 };
 
+// Contemporary motion curves (cubic-bezier): fast out, long settle — the look of current motion design.
+const BEZ = { expoOut: [0.16, 1, 0.3, 1], expoIn: [0.7, 0, 0.84, 0], expoInOut: [0.87, 0, 0.13, 1], quartOut: [0.25, 1, 0.5, 1], quartInOut: [0.76, 0, 0.24, 1], smooth: [0.4, 0, 0.2, 1] };
 H.tpl_keys = async ({ id, prop, keys }) => {
   const l = await layer(id);
-  await call('set_keyframes', { keyframes: keys.map((k) => ({ nodeId: l.id, prop, t: k.t, value: k.value, ...(k.easing === 'overshoot' ? { easing: 'bezier', bezier: OVERSHOOT } : { easing: k.easing ?? 'easeInOut' }) })) });
+  await call('set_keyframes', { keyframes: keys.map((k) => ({ nodeId: l.id, prop, t: k.t, value: k.value, ...(k.easing === 'overshoot' ? { easing: 'bezier', bezier: OVERSHOOT } : BEZ[k.easing] ? { easing: 'bezier', bezier: BEZ[k.easing] } : { easing: k.easing ?? 'easeInOut' }) })) });
   return ok(`"${id}": ${keys.length} keys on ${prop}.`);
 };
 
@@ -938,6 +978,8 @@ async function fitText(rule) {
     size = Math.max(rule.minSize ?? 12, Math.floor(size * k));
     await call('update_layer', { nodeId: l.id, fontSize: size });
   }
+  const cc = lib().capCentre?.[await layerKey(rule.id)];
+  if (cc !== undefined) { try { const al = lib().align?.[await layerKey(rule.id)] ?? 'center'; await call('update_layer', { nodeId: l.id, y: (await fontMetrics()).yForCapCentre(cc, { font: l.fontFamily ?? 'Inter', weight: l.fontWeight ?? 800, size, align: al }) }); } catch { /* keep */ } }
   return size;
 }
 async function fitBox(rule) {
@@ -1220,7 +1262,7 @@ H.tpl_badge = async (a) => {
   await setTiming(l.id, a.start, a.end);
   if (a.text) {
     const ty = a.kind === 'speech_bubble' ? a.y - a.height * 0.11 : a.y;
-    await H.tpl_text({ id: `${a.id} text`, text: a.text, x: a.x, y: ty, size: a.size ?? Math.round(a.height * 0.42), weight: a.weight ?? 900, color: a.textColor ?? '#14213D', rotation: a.rotation, start: a.start, end: a.end });
+    await H.tpl_text({ id: `${a.id} text`, text: a.text, x: a.x, y: ty, valign: 'caps', size: a.size ?? Math.round(a.height * 0.42), weight: a.weight ?? 900, color: a.textColor ?? '#14213D', rotation: a.rotation, start: a.start, end: a.end });
     await H.tpl_fit_text({ id: `${a.id} text`, maxWidth: a.width * (a.kind === 'circle' || a.kind === 'starburst' || a.kind === 'shield' ? 0.62 : 0.78), keep: true });
   }
   return ok(`Badge "${a.id}" (${a.kind}) ${w}×${h} at ${a.x},${a.y}${a.text ? ` with text "${a.text}"` : ''}.`);
@@ -1437,7 +1479,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
 // in another pack — all without code.
 const NOT_RECORDED = new Set(['tpl_open_pack', 'tpl_new', 'tpl_select', 'tpl_delete_template', 'tpl_list', 'tpl_preview', 'tpl_filmstrip',
   'tpl_save', 'tpl_export', 'tpl_batch', 'tpl_fill', 'tpl_reset', 'tpl_fields', 'tpl_info', 'tpl_timeline', 'tpl_library', 'tpl_sounds',
-  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_read_layers', 'tpl_read_video', 'tpl_profile', 'tpl_check', 'tpl_split_layer', 'tpl_layer_info', 'tpl_photo_kit', 'tpl_techniques', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
+  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_read_layers', 'tpl_read_video', 'tpl_profile', 'tpl_check', 'tpl_icons', 'tpl_split_layer', 'tpl_layer_info', 'tpl_photo_kit', 'tpl_techniques', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
 const RECIPE_DIR = path.join(OUT_DIR, 'recipes');
 const recipeFile = (key) => path.join(RECIPE_DIR, 'packs', `${key.replace(/[\\/:*?"<>|]+/g, '_')}.json`);
 function readRecipe(key) { try { return JSON.parse(fs.readFileSync(recipeFile(key), 'utf8')); } catch { return null; } }
@@ -1671,10 +1713,10 @@ function kitRecipe(kind, o) {
     case 'lower_third': {
       add('tpl_shape', { id: 'Bar', shape: 'rect', x: R(420), y: Hh - R(210), width: R(640), height: R(100), cornerRadius: R(10), fill: c.primary });
       add('tpl_shape', { id: 'Tick', shape: 'rect', x: R(92), y: Hh - R(210), width: R(18), height: R(100), fill: c.secondary });
-      add('tpl_text', { id: 'Name', text: t.title ?? 'YOUR NAME', x: R(130), y: Hh - R(208), size: R(54), weight: 900, color: c.dark, align: 'left' });
+      add('tpl_text', { id: 'Name', text: t.title ?? 'YOUR NAME', x: R(130), y: Hh - R(210), valign: 'caps', size: R(54), weight: 900, color: c.dark, align: 'left' });
       add('tpl_fit_text', { id: 'Name', maxWidth: R(560), minSize: R(24) });
       add('tpl_shape', { id: 'Sub bar', shape: 'rect', x: R(370), y: Hh - R(128), width: R(540), height: R(52), cornerRadius: R(8), fill: c.dark });
-      add('tpl_text', { id: 'Subtitle', text: t.subtitle ?? 'WHAT YOU DO', x: R(130), y: Hh - R(127), size: R(30), weight: 700, color: c.light, align: 'left', tracking: 2 });
+      add('tpl_text', { id: 'Subtitle', text: t.subtitle ?? 'WHAT YOU DO', x: R(130), y: Hh - R(128), valign: 'caps', size: R(30), weight: 700, color: c.light, align: 'left', tracking: 2 });
       add('tpl_fit_text', { id: 'Subtitle', maxWidth: R(480), minSize: R(16) });
       add('tpl_animate', { id: 'Tick', preset: 'grow_y', at: 0, duration: 0.35 });
       add('tpl_animate', { id: 'Bar', preset: 'slide_in', at: 0.1, duration: 0.5, direction: 'left', distance: R(120) });
@@ -1733,7 +1775,7 @@ function kitRecipe(kind, o) {
       add('tpl_shape', { id: 'Rule', shape: 'rect', x: W / 2 - R(200), y: Hh / 2, width: R(10), height: R(240), fill: c.secondary });
       add('tpl_text', { id: 'Tag', text: t.subtitle ?? 'CHAPTER', x: W / 2 - R(150), y: Hh / 2 - R(80), size: R(38), weight: 800, color: c.primary, align: 'left', tracking: 10 });
       add('tpl_text', { id: 'Title', text: t.title ?? 'THE BEGINNING', x: W / 2 - R(150), y: Hh / 2 + R(30), size: R(110), weight: 900, color: c.light, align: 'left' });
-      add('tpl_fit_text', { id: 'Title', maxWidth: W / 2 + R(100), minSize: R(40) });
+      add('tpl_fit_text', { id: 'Title', maxWidth: W * 0.95 - (W / 2 - R(150)) - R(8), minSize: R(40) }); /* to the safe zone's right edge */
       add('tpl_animate', { id: 'Stripe', preset: 'slide_in', at: 0, duration: 0.55, direction: 'right', distance: W });
       add('tpl_animate', { id: 'Number', preset: 'zoom_in', at: 0.15, duration: 0.4, from: 1.5 });
       add('tpl_animate', { id: 'Rule', preset: 'grow_y', at: 0.3, duration: 0.4 });
@@ -1806,7 +1848,7 @@ function kitRecipe(kind, o) {
       break;
     }
     case 'facecam_frame': {
-      const fw = R(480), fh = R(270), fx = W - fw / 2 - R(40), fy = Hh - fh / 2 - R(40);
+      const fw = R(480), fh = R(270), fx = W - fw / 2 - Math.max(R(40), W * 0.05), fy = Hh - fh / 2 - Math.max(R(40), Hh * 0.05) - R(52); /* the name tag under the frame stays in the safe zone */
       add('tpl_shape', { id: 'Frame', shape: 'rect', x: fx, y: fy, width: fw + R(16), height: fh + R(16), cornerRadius: R(20), fill: c.primary });
       add('tpl_media_slot', { id: 'Facecam', x: fx, y: fy, width: fw, height: fh, fit: 'cover', label: 'Facecam', placeholder: c.deep });
       add('tpl_shape', { id: 'Name tag', shape: 'rect', x: fx, y: fy + fh / 2 + R(8), width: R(260), height: R(50), cornerRadius: R(25), fill: c.dark, stroke: c.primary, strokeWidth: R(4) });
@@ -2187,7 +2229,7 @@ function kitRecipe(kind, o) {
       add('tpl_text', { id: 'Sub', text: t.subtitle ?? 'LOADING…', x: W / 2, y: Hh / 2 + R(140), size: R(40), weight: 700, color: c.primary, tracking: 12 });
       add('tpl_text_fx', { id: 'Sub', effect: 'scramble', at: 1, duration: 0.8 });
       add('tpl_transition', { id: 'Glitch hit', style: 'glitch', at: 0.2, duration: 0.3 });
-      add('tpl_transition', { id: 'Glitch out', style: 'glitch', at: D - 0.5, duration: 0.4 });
+      add('tpl_transition', { id: 'Glitch out', style: 'pixelate', at: D - 0.5, duration: 0.4 });
       add('tpl_overlay', { id: 'Scanlines', kind: 'scanlines', amount: 60 });
       add('tpl_expose', { id: 'Title', label: 'Title', kind: 'text' });
       add('tpl_expose', { id: 'Sub', label: 'Subtitle', kind: 'text' });
@@ -2286,7 +2328,8 @@ function kitRecipe(kind, o) {
     case 'transition_pack': {
       // Transparent template of transitions, one per second, to drop over footage.
       const styles = ['zoom_blur', 'spin', 'pixelate', 'light_leak', 'blur', 'glitch', 'circle', 'bars'];
-      add('tpl_slideshow', { id: 'Preview', count: styles.length + 1, each: 1, transition: 'blur' });
+      // the preview moves under the transitions (flat placeholders would hide what each one does)
+      add('tpl_animated_bg', { id: 'Preview', style: 'blobs', colors: [c.dark, c.primary, c.secondary, c.tint], speed: 0.35 });
       styles.forEach((st, i) => add('tpl_transition', { id: `T ${st}`, style: st, at: i + 0.6, duration: 0.8, colors: [c.secondary, c.primary, c.light] }));
       break;
     }
@@ -2492,7 +2535,7 @@ tools.push({ name: 'tpl_kit', description:
     'colors: primary, secondary, dark, light. The result is an ordinary template (recipe included), so every other function can refine it.',
   inputSchema: { type: 'object', required: ['kind', 'name'], properties: {
     kind: { type: 'string', enum: KITS }, name: STR, duration: NUM, width: { type: 'integer', default: 1920 }, height: { type: 'integer', default: 1080 }, fps: { type: 'number', default: 30 },
-    style: { type: 'string', enum: STYLE_NAMES, description: 'Type and palette: the headline and text faces and the colours (picked per template when omitted; colors override the palette).' }, platform: { type: 'string', enum: ['generic', 'youtube', 'reels', 'tiktok', 'shorts'] },
+    style: { type: 'string', enum: STYLE_NAMES, description: 'Type and palette: the headline and text faces and the colours (picked per template when omitted; colors override the palette).' }, life: { type: 'boolean', default: true, description: 'false: no hold motion and no camera breath after the build.' }, sound: { type: 'boolean', default: true, description: 'false: no sound effects on its moments.' }, platform: { type: 'string', enum: ['generic', 'youtube', 'reels', 'tiktok', 'shorts'] },
     texts: { type: 'object', properties: { title: STR, subtitle: STR, number: STR, left: STR, right: STR } },
     colors: { type: 'object', properties: { primary: COLOR, secondary: COLOR, dark: COLOR, light: COLOR } },
     icon: { type: 'string', enum: Object.keys(ICONS) }, style: { type: 'string', enum: ['bars', 'slide', 'circle'] }, direction: { type: 'string', enum: ['left', 'right', 'up', 'down'] },
@@ -2513,6 +2556,11 @@ H.tpl_kit = async (a) => {
   const D = await import('./director.mjs'), type = D.typeFor(a.style, D.rng(`${a.name}|${a.kind}`));
   const calls = kitRecipe(a.kind, { ...a, width, height, duration, type });
   calls.unshift({ tool: 'tpl_type_style', args: { style: type.style, display: type.display, text: type.text, upper: type.upper, big: Math.round(Math.min(width, height) * 0.055) } });
+  // nothing stands still: after the build, every element keeps a quiet motion of its own to the last frame
+  if (a.life !== false) calls.push({ tool: 'tpl_life', args: { hold: 'auto', at: 0.8, together: true } });
+  // a slow camera breath over the whole piece (unless the kit drives a camera of its own), and sound on its own moments
+  if (a.life !== false && !calls.some((c) => ['tpl_cam', 'tpl_camera', 'tpl_3d_setup', 'tpl_carousel'].includes(c.tool))) calls.push({ tool: 'tpl_cam', args: { id: 'Breath', move: D.rng(a.name).pick(['push_in', 'float', 'push_in']), at: 0, duration, intensity: 0.25 } });
+  if (a.sound !== false) for (const sx of D.soundsForRecipe(calls, duration, D.rng(`${a.name}|sound`))) calls.push({ tool: 'tpl_sfx', args: sx });
   const recipe = { template: { name: a.name, width, height, fps: a.fps ?? 30, duration, background: a.background ?? type.palette.dark }, calls };
   const { failed } = await buildFromRecipe(recipe, { name: a.name });
   writeRecipe(await keyOf(a.name), recipe);
@@ -4034,7 +4082,7 @@ tools.push({ name: 'tpl_check', description: 'Check a template BEFORE its full r
     ' — text size, overlapping texts, a transition or camera move repeated, sound present, media slots filled; ad: hook by 1.5 s and a call to action to the end), ' +
     'then a motion check on small frames (motion: false skips it): any stretch that stands still for a second or more is listed.',
   inputSchema: { type: 'object', properties: { name: STR, platform: { type: 'string', enum: PLATFORMS, default: 'generic' }, ad: { type: 'boolean' }, motion: { type: 'boolean', default: true },
-    floor: { type: 'number', default: 0.35, description: 'Mean frame difference (0–255, on a 48 px frame) under which a stretch counts as still.' } } } });
+    floor: { type: 'number', default: 0.0008, description: 'Share of pixels (on a 160 px frame) that must change between samples for the frame to count as moving.' } } } });
 H.tpl_check = async (a = {}) => {
   const { checkRecipe, motionCheck } = await import('./checks.mjs');
   if (a.name) await H.tpl_select({ name: a.name });
@@ -4047,11 +4095,11 @@ H.tpl_check = async (a = {}) => {
     for (let t = 0; t < T - 1e-6; t += 0.5) {
       const r = await raw('render_frame', { time: +t.toFixed(3), maxSize: 160 }), im = (r.content ?? []).find((x) => x.type === 'image');
       if (!im) continue;
-      frames.push(new Uint8Array(await sharp(Buffer.from(im.data, 'base64')).greyscale().resize(48, 27, { fit: 'fill' }).raw().toBuffer())); times.push(t);
+      frames.push(new Uint8Array(await sharp(Buffer.from(im.data, 'base64')).greyscale().raw().toBuffer())); times.push(t);
     }
-    const m = motionCheck(frames, times.slice(1), { floor: a.floor ?? 0.35 });
+    const m = motionCheck(frames, times.slice(1), a.floor !== undefined ? { floor: a.floor } : {});
     for (const [s, e] of m.still) problems.push(`nothing moves from ${s}s to ${e}s`);
-    out.push(`motion mean ${m.mean} (${frames.length} frames; lowest ${Math.min(...m.motion).toFixed(2)})`);
+    out.push(`motion: ${(m.mean * 100).toFixed(1)} % of pixels change per half second on average (${frames.length} frames; lowest ${(Math.min(...m.motion) * 100).toFixed(2)} %)`);
   }
   return ok(`${comp.name}: ${problems.length ? `${problems.length} PROBLEM(S)\n- ${problems.join('\n- ')}` : 'all checks passed'}\n${out.join('; ')}.`);
 };
@@ -4059,6 +4107,15 @@ H.tpl_check = async (a = {}) => {
 tools.push({ name: 'tpl_type_style', description: 'Set the template\'s type style: from now on any text whose call names no font takes the style\'s headline face (headline-sized text) or text face — in every tool that draws text. style: sport, tech, luxury, editorial, playful, cinematic, minimal, retro (the faces are picked per template, so two templates in one style differ); or give display / text faces yourself.',
   inputSchema: { type: 'object', properties: { style: { type: 'string', enum: ['sport', 'tech', 'luxury', 'editorial', 'playful', 'cinematic', 'minimal', 'retro'] }, seed: STR,
     display: { type: 'object', properties: { font: STR, weight: NUM, tracking: NUM } }, text: { type: 'object', properties: { font: STR, weight: NUM, bold: NUM } }, big: { type: 'number', description: 'Size in px from which text counts as a headline.' } } } });
+tools.push({ name: 'tpl_clip', description: 'Clip a layer to a fixed rectangle on screen (a track matte that does NOT move with the layer): the layer is only seen inside the box — animate the layer into / out of it for masked reveals (a line of type rising from behind an edge).',
+  inputSchema: { type: 'object', required: ['id', 'x', 'y', 'width', 'height'], properties: { id: ID, x: NUM, y: NUM, width: NUM, height: NUM, ...TIMING } } });
+H.tpl_clip = async (a) => {
+  const m = `${a.id} clip`;
+  await H.tpl_shape({ id: m, shape: 'rect', x: a.x, y: a.y, width: a.width, height: a.height, fill: '#FFFFFF', start: a.start, end: a.end });
+  await call('update_layer', { nodeId: (await layer(a.id)).id, matte: { mode: 'alpha', sourceId: (await layer(m)).id } });
+  await H.tpl_order({ id: m, position: 'above', relativeTo: a.id });
+  return ok(`"${a.id}" is clipped to ${a.width}×${a.height} at ${a.x},${a.y}.`);
+};
 tools.push({ name: 'tpl_profile', description: 'Where the time went since the last call: Premation round trips by tool (count, total ms), then resets.', inputSchema: { type: 'object', properties: {} } });
 H.tpl_profile = async () => { const rows = [...PROFILE.entries()].sort((p, q) => q[1].ms - p[1].ms), tot = rows.reduce((p, [, v]) => p + v.ms, 0), n = rows.reduce((p, [, v]) => p + v.n, 0);
   PROFILE.clear(); return ok(`${n} round trips, ${(tot / 1000).toFixed(1)} s\n` + rows.map(([k, v]) => `${k}: ${v.n} × ${(v.ms / v.n).toFixed(0)} ms = ${(v.ms / 1000).toFixed(1)} s`).join('\n')); };
@@ -4654,6 +4711,98 @@ H.tpl_photo_kit = async (a) => {
   await call('save_project').catch(() => {});
   return ok(`Photo kit "${a.kind}" built as "${a.name}" (${W}×${Hh}, ${duration}s, ${calls.length} steps from ${a.files.length} picture(s)${a.clips?.length ? ` and ${a.clips.length} clip(s)` : ''}).${note}${skipped(failed)}${await planCheckLine(recipe, { platform: a.platform, ad: a.kind === 'product_reveal' })}`);
 };
+
+// ── life: nothing stands still, everything leaves ───────────────────────────────────────────────────────────────
+// A layer's life after its entrance: a HOLD (a low-amplitude move that never stops: expressions on top of whatever
+// keys it has) and an OUT (an exit that ends at its `end`). `auto` picks by what the layer is and by a seed, so
+// neighbours do not move in unison. Element tools take `hold` / `out` (LIFE_TOOLS); tpl_life applies it to any layers.
+const HOLDS = ['auto', 'drift', 'breathe', 'float', 'sway', 'none'];
+const OUTS = ['auto', 'fade', 'slide_left', 'slide_right', 'slide_up', 'slide_down', 'pop', 'shrink', 'none'];
+const LIFE_PROPS = { hold: { type: 'string', enum: HOLDS, description: 'What it does after its entrance, to its end: drift (slow growth), breathe, float, sway — auto picks by kind.' },
+  out: { type: 'string', enum: OUTS, description: 'How it leaves, ending at `end` (needs end): auto picks by kind.' } };
+// tools whose parts must keep their arrangement (a bar on its baseline, a list in its column): the hold moves them as one group
+const GROUP_LIFE = new Set(['tpl_bar_chart', 'tpl_donut_chart', 'tpl_line_chart', 'tpl_bullets', 'tpl_stat', 'tpl_chat', 'tpl_collage', 'tpl_hud', 'tpl_map_pin', 'tpl_callout', 'tpl_paragraph', 'tpl_glass_card', 'tpl_progress_bar']);
+async function applyLife(ids, { hold, out, end, at = 0, seed = '', group } = {}) {
+  if (!ids?.length || ((hold ?? 'none') === 'none' && (out ?? 'none') === 'none')) return 0;
+  if (group && (hold ?? 'none') !== 'none') {
+    // one slow move for the whole thing: a drift toward the viewer with a breath of float, on a null that carries the parts
+    const gid = `${group} life`, kids = ids.filter(Boolean);
+    try { await H.tpl_group({ id: gid, children: kids });
+      const g = await layer(gid), set = (prop, expression) => call('set_expression', { nodeId: g.id, prop, expression }).catch(() => {});
+      for (const p of ['scaleX', 'scaleY']) await set(p, `value * (1 + Math.max(0, time - ${at}) * 0.008)`);
+      await set('y', `value + Math.sin(time * 0.18 * 6.283) * 4`);
+    } catch { /* a part that cannot be parented keeps still */ }
+    hold = 'none';
+  }
+  const { rng } = await import('./director.mjs'), R = rng(`${seed}|${ids.join()}`), comp = await activeComp(), all = await layers(), u = Math.min(comp.width, comp.height);
+  let n = 0;
+  for (const [i, id] of ids.entries()) {
+    const l = all.find((x) => x.name === id);
+    if (!l || ['audio', 'adjustment', 'camera'].includes(l.kind) || /^(Cam|Breath)$/.test(l.name)) continue;
+    const big = l.kind === 'text' ? (l.fontSize ?? 0) >= u * 0.055 : Math.max(l.width ?? 0, l.height ?? 0) >= u * 0.5;
+    const set = (prop, expression) => call('set_expression', { nodeId: l.id, prop, expression }).catch(() => {});
+    // the hold: phase and pace differ per layer, amplitudes stay small (a hold is alive, not busy)
+    let h = hold ?? 'none';
+    if (h === 'auto') h = l.kind === 'text' ? (big ? 'drift' : 'float') : l.kind === 'image' || l.kind === 'video' ? 'drift' : big ? 'breathe' : R.pick(['float', 'sway', 'breathe']);
+    const ph = (R.next() * 6.283).toFixed(2), sp = (0.14 + R.next() * 0.12).toFixed(3);
+    if (h === 'drift') for (const p of ['scaleX', 'scaleY']) await set(p, `value * (1 + Math.max(0, time - ${at}) * ${big ? 0.01 : 0.014})`);
+    if (h === 'breathe') for (const p of ['scaleX', 'scaleY']) await set(p, `value * (1 + Math.sin(time * ${sp} * 6.283 + ${ph}) * ${big ? 0.018 : 0.04})`);
+    if (h === 'float') await set('y', `value + Math.sin(time * ${sp} * 6.283 + ${ph}) * ${(big ? u * 0.008 : u * 0.007).toFixed(1)}`);
+    if (h === 'sway') await set('rotation', `value + Math.sin(time * ${sp} * 6.283 + ${ph}) * ${big ? 1.2 : 3}`);
+    // the out: an exit over the last third of a second (longer for big things), then the layer ends
+    let o = out ?? 'none';
+    if (o !== 'none' && end !== undefined && end < comp.durationSeconds - 0.02) {
+      if (o === 'auto') o = l.kind === 'text' ? R.pick(big ? ['slide_down', 'fade', 'slide_left'] : ['fade', 'slide_down']) : l.kind === 'image' || l.kind === 'video' ? 'fade' : R.pick(['pop', 'shrink', 'fade']);
+      const d = big ? 0.42 : 0.3, t0 = +(end - d - i * 0.02).toFixed(3);
+      if (o === 'fade') await H.tpl_animate({ id, preset: 'fade_out', at: t0, duration: d });
+      else if (o.startsWith('slide_')) { await H.tpl_animate({ id, preset: 'slide_out', direction: o.slice(6), distance: Math.round(u * 0.06), at: t0, duration: d }); await H.tpl_animate({ id, preset: 'fade_out', at: t0, duration: d }); }
+      else if (o === 'pop') await H.tpl_animate({ id, preset: 'pop_out', at: t0, duration: d });
+      else if (o === 'shrink') await H.tpl_animate({ id, preset: l.width >= l.height ? 'shrink_x' : 'shrink_y', at: t0, duration: d });
+      await call('set_layer_timing', { items: [{ nodeId: l.id, outSec: end }] }).catch(() => {});
+    }
+    n++;
+  }
+  return n;
+}
+tools.push({ name: 'tpl_life', description: 'Give layers a life after their entrance: a hold that never stops (drift, breathe, float, sway — low amplitude, each layer at its own pace) and an exit that ends at `end`. ids omitted = every layer that is not already looping. auto picks hold and exit by what each layer is. Element tools also take hold / out directly.',
+  inputSchema: { type: 'object', properties: { ids: { type: 'array', items: STR }, skip: { type: 'array', items: STR }, hold: { type: 'string', enum: HOLDS, default: 'auto' }, out: { type: 'string', enum: OUTS, default: 'none' }, end: NUM, at: { type: 'number', default: 0, description: 'When the hold begins (drift grows from here).' }, together: { type: 'boolean', description: 'One shared float for all the layers (keeps lockups aligned) instead of a hold each.' } } } });
+H.tpl_life = async (a = {}) => {
+  const skip = new Set(a.skip ?? []), comp = await activeComp(), all = await layers();
+  // without ids: everything except full-frame layers (backgrounds, overlays: scaling them would show their edges) and layers that already loop
+  if (!a.ids) { const r = readRecipe(await keyOf()); for (const c of r?.calls ?? []) if (c.tool === 'tpl_loop' || (c.tool === 'tpl_life' && c.args.ids)) for (const id of [c.args.id, ...(c.args.ids ?? [])]) if (id) skip.add(id);
+    for (const l of all) if ((l.width ?? 0) >= comp.width * 0.95 && (l.height ?? 0) >= comp.height * 0.95) skip.add(l.name);
+    for (const l of all) if (l.parent) skip.add(l.name); }
+  const ids = (a.ids ?? all.map((l) => l.name)).filter((id) => !skip.has(id));
+  // together: one shared float (same phase, same amount) for all, so lockups (text on a bar, dots on a track) keep their alignment
+  if (a.together) { const u = Math.min(comp.width, comp.height); let n = 0;
+    for (const id of ids) { const l = all.find((x) => x.name === id); if (!l || ['audio', 'adjustment', 'camera'].includes(l.kind)) continue;
+      await call('set_expression', { nodeId: l.id, prop: 'y', expression: `value + Math.sin(Math.max(0, time - ${a.at ?? 0}) * 0.32 * 6.283) * ${(u * 0.006).toFixed(1)}` }).catch(() => {}); n++; }
+    return ok(`Life on ${n} layer(s): one shared float.`); }
+  const n = await applyLife(ids, { hold: a.hold ?? 'auto', out: a.out ?? 'none', end: a.end, at: a.at ?? 0, seed: (await activeComp()).name });
+  return ok(`Life on ${n} layer(s): hold ${a.hold ?? 'auto'}${a.out && a.out !== 'none' ? `, out ${a.out} by ${a.end}s` : ''}.`);
+};
+// every element tool takes hold / out: applied to the layers that call created (also in replayed recipes: the handlers themselves are wrapped)
+const LIFE_TOOLS = ['tpl_shape', 'tpl_text', 'tpl_icon', 'tpl_media_slot', 'tpl_line', 'tpl_badge', 'tpl_counter', 'tpl_progress_bar', 'tpl_ticker', 'tpl_callout', 'tpl_stat', 'tpl_arrow', 'tpl_paragraph', 'tpl_title',
+  'tpl_glass_card', 'tpl_scribble', 'tpl_hud', 'tpl_chat', 'tpl_map_pin', 'tpl_path', 'tpl_bar_chart', 'tpl_donut_chart', 'tpl_line_chart', 'tpl_bullets', 'tpl_burst', 'tpl_pip', 'tpl_collage', 'tpl_import_layers'];
+for (const name of LIFE_TOOLS) {
+  const orig = H[name], def = tools.find((t) => t.name === name);
+  if (!orig || !def) continue;
+  Object.assign(def.inputSchema.properties, LIFE_PROPS);
+  def.inputSchema.properties.end ??= { type: 'number', description: 'When it leaves (s): the exit ends here.' };
+  if (name === 'tpl_title') def.inputSchema.properties.length = { type: 'number', description: 'Seconds on screen: the title then holds (moving) and exits by at + length.' };
+  H[name] = async (a0 = {}) => {
+    let a = a0;
+    // a title always lives: it holds in motion, and with a length it leaves by itself
+    if (name === 'tpl_title') a = { ...a, hold: a.hold ?? 'auto', ...(a.length !== undefined && a.end === undefined ? { end: (a.at ?? 0) + a.length } : {}), ...(a.out === undefined && (a.length !== undefined || a.end !== undefined) ? { out: 'auto' } : {}) };
+    if (a.hold === undefined && a.out === undefined) return orig(a);
+    const before = new Set((await layers()).map((l) => l.name));
+    const { hold, out, length: _len, ...rest } = a, res = await orig({ ...rest });
+    if (res?.isError) return res;
+    const made = (await layers()).map((l) => l.name).filter((n) => !before.has(n));
+    await applyLife(made, { hold, out, end: a.end, at: (a.start ?? a.at ?? 0) + 0.6, seed: a.id ?? name, group: GROUP_LIFE.has(name) ? (a.id ?? name) : undefined });
+    return res;
+  };
+}
 
 /** Record a successful building call into the active template's recipe. */
 async function record(tool, args) {
