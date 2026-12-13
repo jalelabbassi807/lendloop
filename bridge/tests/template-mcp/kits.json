@@ -193,6 +193,13 @@
   }
  },
  {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit lower_third vertical",
+   "missingOk": true
+  }
+ },
+ {
   "tool": "tpl_kit",
   "args": {
    "kind": "lower_third",
