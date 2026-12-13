@@ -347,6 +347,33 @@ export function typeFor(style, R) {
 }
 
 /**
+ * Every type a style can give (each display face × each palette, the text face seeded per display face), in an order
+ * seeded by R: the first is a fine pick alone; the rest let a caller skip what a pack already uses (tpl_kit).
+ */
+export function typeCandidates(style, R) {
+  const name = STYLES[style] ? style : 'modern', s = STYLES[name], out = [];
+  for (const [df, dw, dt] of s.display) {
+    const pool = s.text.filter(([f]) => f !== df), [tf, tw] = R.pick(pool.length ? pool : s.text);
+    for (const palette of s.palettes) out.push({ style: name, display: { font: df, weight: dw, tracking: dt }, text: { font: tf, weight: tw, bold: Math.min(900, tw + 200) }, upper: s.upper, palette, _k: R.next() });
+  }
+  return out.sort((p, q) => p._k - q._k).map(({ _k, ...t }) => t);
+}
+
+/** The style a kit kind takes when none is named: its genre's voice, so a pack of kits is not one look 54 times. */
+export const KIND_STYLE = {
+  lower_third: 'modern', subscribe: 'playful', title_card: 'editorial', chapter: 'editorial', end_screen: 'modern', stinger: 'sport',
+  social_handle: 'playful', countdown: 'tech', facecam_frame: 'tech', kill_feed: 'sport', victory: 'sport', starting_soon: 'retro',
+  brb: 'playful', follower_alert: 'playful', quote: 'luxury', notification: 'minimal', poll: 'minimal', score_bug: 'sport',
+  timeline: 'editorial', comparison: 'minimal', testimonial: 'editorial', product_promo: 'modern', event: 'retro', sale: 'retro',
+  logo_intro: 'cinematic', credits: 'cinematic', checklist: 'minimal', agenda: 'modern', cinematic_opener: 'cinematic',
+  glitch_opener: 'tech', neon_sign: 'retro', typographic_promo: 'modern', instagram_story: 'playful', youtube_intro: 'sport',
+  photo_slideshow: 'editorial', text_reveal_opener: 'modern', minimal_titles: 'minimal', transition_pack: 'modern',
+  gold_title: 'luxury', chrome_title: 'tech', logo_spin_3d: 'modern', shapes_3d_opener: 'playful', product_turntable: 'minimal',
+  parallax_photo: 'cinematic', news_flash: 'editorial', documentary_opener: 'cinematic', podcast_intro: 'retro', ai_chat: 'tech',
+  hud_title: 'tech', carousel_gallery: 'modern', map_intro: 'editorial', name_card: 'luxury', mad_zoom_opener: 'sport',
+};
+
+/**
  * The face a text gets under a type style when its call names no font: headline-sized text (≥ type.big px) or heavy
  * text takes the display face at its own weight, the rest the text face (regular, or bold for a weight ≥ 600).
  */

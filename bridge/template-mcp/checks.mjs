@@ -209,7 +209,10 @@ export function styleFingerprint(recipe) {
   const trSig = tr.length ? [...new Set(tr)].sort().slice(0, 2).join('+') : 'cut';
   const cell = (v, n) => (v < n / 3 ? 0 : v < (2 * n) / 3 ? 1 : 2);
   const layout = hero ? `${['left', 'centre', 'right'][cell(hero.x, W)]}-${['top', 'middle', 'bottom'][cell(hero.y, H)]}${hero.size > Math.min(W, H) * 0.15 ? '-big' : ''}` : 'none';
-  return { type: hero?.font ?? 'none', palette: `${(accent ?? '').toUpperCase()}/${(ground ?? pal.dark ?? pal.light ?? '').toUpperCase()}`, curve, transitions: trSig, layout };
+  // the face: the template's display face (tpl_type_style) when it has one — its headline may be drawn by tpl_title /
+  // tpl_text_media, which the text boxes do not see — else the biggest text's
+  const display = calls.find((c) => c.tool === 'tpl_type_style')?.args?.display?.font;
+  return { type: display ?? hero?.font ?? 'none', palette: `${(accent ?? '').toUpperCase()}/${(ground ?? pal.dark ?? pal.light ?? '').toUpperCase()}`, curve, transitions: trSig, layout };
 }
 
 /** Pairs of templates in a pack that are "same-y": fewer than `minDiff` (3) of the five fingerprint axes differ. */

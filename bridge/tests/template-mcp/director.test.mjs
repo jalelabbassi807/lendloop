@@ -99,3 +99,15 @@ test('style packs: every face ships, a style gives different faces to different 
   assert.equal(resolveType(ty, 28, 700).weight, ty.text.bold);
   assert.equal(resolveType(null, 28, 700), null);
 });
+
+test('kit looks: each kind has a style of its own, and a style offers every face × palette in a seeded order', async () => {
+  const D = await import('../../template-mcp/director.mjs');
+  const styles = new Set(Object.values(D.KIND_STYLE));
+  assert.ok(styles.size >= 8, 'kinds spread over the styles');
+  for (const s of styles) assert.ok(D.STYLES[s], s);
+  const a = D.typeCandidates('sport', D.rng('x')), b = D.typeCandidates('sport', D.rng('x')), c = D.typeCandidates('sport', D.rng('y'));
+  assert.equal(a.length, D.STYLES.sport.display.length * D.STYLES.sport.palettes.length);
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a.map((t) => t.display.font + t.palette.primary), c.map((t) => t.display.font + t.palette.primary));
+  assert.ok(a.every((t) => t.text.font !== t.display.font));
+});

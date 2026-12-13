@@ -48,6 +48,8 @@ Every piece gets **one** signature: a hero moment the rest builds to (a type sma
 
 ## Variety across a pack
 
+`tpl_kit` already does this for kits: with no style named it takes the kind's own style (KIND_STYLE in director.mjs), then the first face × palette that is not same-y with the pack's other templates, and its result says if a kit is "still close to" one. For hand-built pieces it is your job.
+
 The fingerprint has five axes: **display face, palette (accent / ground), curve family, transition signature, hero layout**. Before building, choose values the pack has not used. Rotate the motion personality as well:
 
 - **Editorial / luxury:** expoOut, no overshoot, slow holds, serif display (Fraunces, Instrument Serif, Cormorant, Bodoni Moda), light ground.

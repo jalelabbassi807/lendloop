@@ -2621,16 +2621,72 @@ const KIT_LENGTH = { lower_third: 5, subscribe: 4, title_card: 4, chapter: 3.5, 
   cinematic_opener: 10, glitch_opener: 5, neon_sign: 5, typographic_promo: 6, instagram_story: 8, youtube_intro: 5, photo_slideshow: 12, text_reveal_opener: 5, minimal_titles: 6, transition_pack: 9,
   gold_title: 5, chrome_title: 4, logo_spin_3d: 4, shapes_3d_opener: 5, product_turntable: 8, parallax_photo: 6,
   news_flash: 6, documentary_opener: 7, podcast_intro: 6, ai_chat: 7, hud_title: 5, carousel_gallery: 8, map_intro: 6, name_card: 5, mad_zoom_opener: 6 };
+/**
+ * Every text readable on what is behind it: a text (or a bullet list) over a shape drawn before it, or over the ground,
+ * under 3:1 contrast takes whichever of the palette's ink / paper (or near-black / off-white) reads best there.
+ * A new palette must never leave a white label on a white button.
+ */
+function fixContrast(calls, pal, ground) {
+  const rgb = (h) => { const v = parseInt(String(h).replace('#', '').slice(0, 6).padEnd(6, '0'), 16); return [v >> 16, (v >> 8) & 255, v & 255]; };
+  const L = (h) => { const [r, g, b] = rgb(h).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (p, q) => { const a = L(p), b = L(q); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+  const hex = (h) => typeof h === 'string' && /^#[0-9a-f]{6}/i.test(h);
+  const bg = calls.find((c) => c.tool === 'tpl_background')?.args?.colors?.[0] ?? ground ?? '#0B0B0C';
+  const inks = [pal.light, pal.dark, '#0B0B0C', '#F5F5F4'].filter(hex), shapes = [];
+  return calls.map((c) => {
+    const a = c.args ?? {};
+    if (c.tool === 'tpl_shape' && hex(a.fill) && (a.opacity ?? 100) >= 50 && a.width && a.height) { shapes.push(a); return c; }
+    if (!['tpl_text', 'tpl_bullets'].includes(c.tool) || a.x == null || a.y == null) return c;
+    const col = a.color ?? (c.tool === 'tpl_bullets' ? '#FAFAF7' : null); if (!hex(col)) return c;
+    const px = c.tool === 'tpl_bullets' ? a.x + (a.size ?? 48) : a.x, py = a.y;
+    const on = (x) => [x.start ?? 0, x.end ?? 1e9], [t0, t1] = on(a); // a shape only counts while both are on screen (a wipe passing over does not)
+    const under = [...shapes].reverse().find((sh) => Math.abs(px - sh.x) <= sh.width / 2 && Math.abs(py - sh.y) <= sh.height / 2 && Math.min(t1, on(sh)[1]) - Math.max(t0, on(sh)[0]) > 0.5);
+    const behind = under?.fill ?? bg;
+    if (ratio(col, behind) >= 3) return c;
+    const best = [...inks].sort((p, q) => ratio(q, behind) - ratio(p, behind))[0];
+    return { ...c, args: { ...a, color: best } };
+  });
+}
+/** Pick a kit's type and palette so it is not same-y with the open pack's other templates. Returns { type, calls, alike }. */
+async function pickKitLook(a, D, buildWith, { width, height, duration }) {
+  const R = D.rng(`${a.name}|${a.kind}`), style = a.style ?? D.KIND_STYLE[a.kind] ?? 'modern';
+  const first = D.typeFor(style, D.rng(`${a.name}|${a.kind}`));
+  if (a.colors?.primary && a.style) return { type: first, calls: buildWith(first), alike: [] }; // the caller chose the look
+  const { styleFingerprint, sameY } = await import('./checks.mjs');
+  let siblings = {};
+  try {
+    const key = await keyOf(a.name), pre = key.slice(0, key.lastIndexOf('/') + 1).replace(/[\\/:*?"<>|]+/g, '_'), self = path.basename(recipeFile(key));
+    const dir = path.join(RECIPE_DIR, 'packs');
+    for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) if (f.startsWith(pre) && f.endsWith('.json') && f !== self) { try { siblings[f.slice(pre.length, -5)] = styleFingerprint(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))); } catch { /* unreadable */ } }
+  } catch { siblings = {}; }
+  if (!Object.keys(siblings).length) return { type: first, calls: buildWith(first), alike: [] };
+  // the kind's style first; with no style named, the other styles after it
+  const styles = a.style ? [style] : [style, ...STYLE_NAMES.filter((x) => x !== style)];
+  let best = null;
+  for (const st of styles) {
+    for (const t of D.typeCandidates(st, R).slice(0, 18)) {
+      const type = a.colors ? { ...t, palette: { ...t.palette, ...a.colors } } : t, calls = buildWith(type);
+      const fp = styleFingerprint({ template: { name: a.name, width, height, duration }, calls });
+      const alike = sameY({ __self: fp, ...siblings }).filter((p) => p.a === '__self' || p.b === '__self').map((p) => (p.a === '__self' ? p.b : p.a));
+      if (!best || alike.length < best.alike.length) best = { type, calls, alike };
+      if (!alike.length) return best;
+    }
+  }
+  return best;
+}
 H.tpl_kit = async (a) => {
   const vertical = a.kind === 'instagram_story';
   const width = a.width ?? (vertical ? 1080 : 1920), height = a.height ?? (vertical ? 1920 : 1080), duration = a.duration ?? KIT_LENGTH[a.kind];
   // the style (given, or picked per template name) decides the faces and the palette: no kit is Inter-on-navy by default
-  const D = await import('./director.mjs'), type = D.typeFor(a.style, D.rng(`${a.name}|${a.kind}`));
+  const D = await import('./director.mjs');
   // the kit's own build, through the modern pass (classic: true keeps the original devices)
-  const built = kitRecipe(a.kind, { ...a, width, height, duration, type });
-  const pal = { ...(type.palette ?? {}), ...(a.colors ?? {}) };
-  const calls = a.classic ? built : modernise(built, pal, type, width, height);
-  calls.unshift({ tool: 'tpl_type_style', args: { style: type.style, display: type.display, text: type.text, upper: type.upper, big: Math.round(Math.min(width, height) * 0.055) } });
+  const buildWith = (type) => { const built = kitRecipe(a.kind, { ...a, width, height, duration, type }), pal = { ...(type.palette ?? {}), ...(a.colors ?? {}) };
+    const calls = a.classic ? built : fixContrast(modernise(built, pal, type, width, height), pal, a.background ?? type.palette?.dark);
+    calls.unshift({ tool: 'tpl_type_style', args: { style: type.style, display: type.display, text: type.text, upper: type.upper, big: Math.round(Math.min(width, height) * 0.055) } });
+    return calls; };
+  // the look: the style named, or the kind's own (KIND_STYLE); then, against the pack's other templates, the first face ×
+  // palette that makes this kit look like none of them (the same-y check of tpl_pack_check), tried on the recipe alone
+  const { type, calls, alike } = await pickKitLook(a, D, buildWith, { width, height, duration });
   // nothing stands still: after the build, every element keeps a quiet motion of its own to the last frame
   if (a.life !== false) calls.push({ tool: 'tpl_life', args: { hold: 'auto', at: 0.3, together: true } });
   // a slow camera breath over the whole piece (unless the kit drives a camera of its own), and sound on its own moments
@@ -2640,7 +2696,7 @@ H.tpl_kit = async (a) => {
   const { failed } = await buildFromRecipe(recipe, { name: a.name });
   writeRecipe(await keyOf(a.name), recipe);
   await call('save_project').catch(() => {});
-  return ok(`Kit "${a.kind}" built as "${a.name}" (${width}×${height}, ${duration}s, ${calls.length} steps; style ${type.style}: ${type.display.font} + ${type.text.font}).${skipped(failed)}${await planCheckLine(recipe, { platform: a.platform })}`);
+  return ok(`Kit "${a.kind}" built as "${a.name}" (${width}×${height}, ${duration}s, ${calls.length} steps; style ${type.style}: ${type.display.font} + ${type.text.font}, accent ${type.palette?.primary ?? '—'}${alike.length ? `; still close to ${alike.join(', ')}` : ''}).${skipped(failed)}${await planCheckLine(recipe, { platform: a.platform })}`);
 };
 
 // ── annotations and screen effects ───────────────────────────────────────────
