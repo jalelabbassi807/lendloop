@@ -229,7 +229,7 @@ tools.push(
   { name: 'tpl_stagger', description: 'Run one animation preset on several layers, each starting `step` seconds after the previous.',
     inputSchema: { type: 'object', required: ['ids', 'preset', 'at'], properties: { ids: { type: 'array', items: STR }, preset: STR, at: NUM, step: { type: 'number', default: 0.08 }, duration: NUM, direction: { type: 'string', enum: ['left', 'right', 'up', 'down'] }, distance: NUM, amount: NUM, easing: STR } } },
   { name: 'tpl_loop', description: 'Continuous motion for the whole template: float (up/down), sway (rock), spin, pulse (breathe), wiggle (jitter), blink. speed = cycles per second, amount = px / degrees / scale fraction.',
-    inputSchema: { type: 'object', required: ['id', 'motion'], properties: { id: ID, motion: { type: 'string', enum: ['float', 'sway', 'spin', 'pulse', 'wiggle', 'blink', 'none'] }, speed: { type: 'number', default: 0.5 }, amount: NUM } } },
+    inputSchema: { type: 'object', required: ['id', 'motion'], properties: { id: ID, motion: { type: 'string', enum: ['float', 'sway', 'spin', 'spin_y', 'spin_x', 'turntable', 'pulse', 'wiggle', 'blink', 'none'] }, speed: { type: 'number', default: 0.5 }, amount: NUM } } },
   { name: 'tpl_reveal', description: 'Reveal a layer with an animated mask: wipe_right (left→right), wipe_left, wipe_down, wipe_up, iris (circle opening), or the reverse to hide (hide:true).',
     inputSchema: { type: 'object', required: ['id', 'style', 'at'], properties: { id: ID, style: { type: 'string', enum: ['wipe_right', 'wipe_left', 'wipe_down', 'wipe_up', 'iris'] }, at: NUM, duration: { type: 'number', default: 0.5 }, feather: { type: 'number', default: 0 }, hide: { type: 'boolean' } } } },
   { name: 'tpl_line', description: 'A straight line from (x1,y1) to (x2,y2) that can draw itself on (draw: at / duration).',
@@ -238,8 +238,8 @@ tools.push(
     inputSchema: { type: 'object', required: ['id', 'style'], properties: { id: ID, style: { type: 'string', enum: ['shadow', 'inner_shadow', 'glow', 'inner_glow', 'outline', 'bevel', 'color_overlay', 'gradient_overlay', 'satin', 'glass'] }, color: COLOR, size: NUM, opacity: { type: 'number', minimum: 0, maximum: 1 }, distance: NUM, angle: NUM, spread: NUM } } },
   { name: 'tpl_repeat', description: 'Repeat a SHAPE: copies, each offset by offsetX/offsetY px, rotation °, scale; opacity fading from startOpacity to endOpacity %. A ring: rotation = 360/copies with anchorX set.',
     inputSchema: { type: 'object', required: ['id', 'copies'], properties: { id: ID, copies: NUM, offsetX: NUM, offsetY: NUM, rotation: NUM, scale: NUM, anchorX: NUM, anchorY: NUM, startOpacity: NUM, endOpacity: NUM } } },
-  { name: 'tpl_camera', description: 'A 3D camera move over the template: push_in, pull_out, drift_parallax, whip_pan, handheld_float, orbit_reveal, crash_zoom, crane_down, shake, dolly_zoom, tilt_reveal, arc_around.',
-    inputSchema: { type: 'object', required: ['move'], properties: { move: { type: 'string', enum: ['push_in', 'pull_out', 'push_in_slow', 'crash_zoom', 'drift_parallax', 'whip_pan', 'handheld_float', 'orbit_reveal', 'pull_back_reveal', 'crane_down', 'dolly_zoom', 'tilt_reveal', 'arc_around', 'shake'] }, at: NUM, duration: NUM, style: { type: 'string', enum: ['premium', 'minimal', 'bold', 'playful', 'cyberpunk'] } } } },
+  { name: 'tpl_camera', description: 'A 3D camera move over the template: push_in, pull_out, drift_parallax, whip_pan, handheld_float, orbit_reveal, crash_zoom, crane_down, shake, dolly_zoom, tilt_reveal, arc_around. Backgrounds stay flat behind the scene; keep2d lists other layers to keep flat (overlay text, UI).',
+    inputSchema: { type: 'object', required: ['move'], properties: { keep2d: { type: 'array', items: STR }, move: { type: 'string', enum: ['push_in', 'pull_out', 'push_in_slow', 'crash_zoom', 'drift_parallax', 'whip_pan', 'handheld_float', 'orbit_reveal', 'pull_back_reveal', 'crane_down', 'dolly_zoom', 'tilt_reveal', 'arc_around', 'shake'] }, at: NUM, duration: NUM, style: { type: 'string', enum: ['premium', 'minimal', 'bold', 'playful', 'cyberpunk'] } } } },
   { name: 'tpl_motion_blur', description: 'Motion blur on (or off) for the template; optional layers to opt in.',
     inputSchema: { type: 'object', required: ['on'], properties: { on: { type: 'boolean' }, ids: { type: 'array', items: STR }, shutterAngle: { type: 'number', default: 180 } } } },
   { name: 'tpl_fields', description: 'List the active template\'s editable fields (id, label, kind, default).', inputSchema: { type: 'object', properties: {} } },
@@ -405,6 +405,7 @@ H.tpl_background = async (a) => {
   } else {
     await call('create_gradient', { name: a.id, stops: a.colors, kind: a.kind ?? 'linear', ...pick(a, ['angle', 'centerX', 'centerY', 'radius']), placement: 'bottom' });
   }
+  await markFlat(a.id);
   return ok(`Background "${a.id}" added.`);
 };
 
@@ -750,12 +751,17 @@ H.tpl_loop = async ({ id, motion, speed = 0.5, amount }) => {
   const w = `(time * ${speed} * 2 * Math.PI)`;
   const set = (prop, expression) => call('set_expression', { nodeId: l.id, prop, expression });
   if (motion === 'none') {
-    for (const p of ['y', 'rotation', 'scaleX', 'scaleY', 'x', 'opacity']) await set(p, '').catch(() => {});
+    for (const p of ['y', 'rotation', 'scaleX', 'scaleY', 'x', 'opacity', 'rotationX', 'rotationY']) await set(p, '').catch(() => {});
     return ok(`"${id}": loops removed.`);
   }
   if (motion === 'float') await set('y', `value + Math.sin(${w}) * ${amount ?? 12}`);
   if (motion === 'sway') await set('rotation', `value + Math.sin(${w}) * ${amount ?? 6}`);
   if (motion === 'spin') await set('rotation', `value + time * ${speed} * 360`);
+  // 3D: spin_y / spin_x turn the layer in depth; turntable rocks it left-right (layers must be 3D).
+  if (motion === 'spin_y' || motion === 'spin_x' || motion === 'turntable') await call('update_layer', { nodeId: l.id, threeD: true });
+  if (motion === 'spin_y') await set('rotationY', `value + time * ${speed} * 360`);
+  if (motion === 'spin_x') await set('rotationX', `value + time * ${speed} * 360`);
+  if (motion === 'turntable') await set('rotationY', `value + Math.sin(${w}) * ${amount ?? 25}`);
   // Expressions address scaleX / scaleY (not the uniform scale track).
   if (motion === 'pulse') for (const p of ['scaleX', 'scaleY']) await set(p, `value * (1 + Math.sin(${w}) * ${amount ?? 0.05})`);
   if (motion === 'wiggle') { await set('x', `wiggle(${speed * 4}, ${amount ?? 6})`); await set('y', `wiggle(${speed * 4}, ${amount ?? 6})`); }
@@ -818,8 +824,36 @@ H.tpl_repeat = async ({ id, copies, offsetX, offsetY, ...p }) => {
   return ok(await call('add_repeater', { nodeId: l.id, copies, ...(offsetX !== undefined ? { positionX: offsetX } : {}), ...(offsetY !== undefined ? { positionY: offsetY } : {}), ...pick(p, ['rotation', 'scale', 'anchorX', 'anchorY', 'startOpacity', 'endOpacity']) }));
 };
 
-H.tpl_camera = async ({ move, at, duration, style }) =>
-  ok(await call('add_camera_move', { kind: move, ...(at !== undefined ? { startSec: at } : {}), ...(duration !== undefined ? { durationSec: duration } : {}), ...(style ? { style } : {}) }));
+/** Layers that must stay flat (2D) under a camera: backgrounds, and whatever keep2d names. */
+async function markFlat(id) { const L = lib(); L.flat = L.flat ?? {}; const k = await compKey(); L.flat[k] = [...new Set([...(L.flat[k] ?? []), id])]; saveLib(L); }
+H.tpl_camera = async ({ move, at, duration, style, keep2d = [] }) => {
+  const before = new Set((await layers()).filter((l) => l.kind === 'camera').map((l) => l.id));
+  const r = await call('add_camera_move', { kind: move, ...(at !== undefined ? { startSec: at } : {}), ...(duration !== undefined ? { durationSec: duration } : {}), ...(style ? { style } : {}) });
+  const comp = await activeComp();
+  const cams = (await layers()).filter((l) => l.kind === 'camera');
+  // A move that made its own camera leaves the rig's still "Camera" competing with it: drop the still one.
+  if (cams.some((c) => !before.has(c.id))) {
+    const still = cams.filter((c) => before.has(c.id) && c.name === 'Camera' && !(c.animated ?? []).length);
+    if (still.length) await call('delete_layer', { nodeIds: still.map((c) => c.id) });
+  }
+  // Upstream bug (technique-library): some moves (drift_parallax, orbit_reveal, …) key the camera's x / y
+  // as offsets around 0, but camera positions are absolute — the camera jumps to the frame's corner.
+  // Rebase such keys onto the camera's own position.
+  for (const c of (await layers()).filter((l) => l.kind === 'camera')) {
+    for (const tr of await tracksOf(c)) {
+      if (tr.prop !== 'x' && tr.prop !== 'y') continue;
+      const base = tr.prop === 'x' ? comp.width / 2 : comp.height / 2;
+      if (!tr.keys.every(([, v]) => Math.abs(v) < base * 0.4)) continue;
+      await call('set_keyframes', { keyframes: tr.keys.map(([t, v]) => ({ nodeId: c.id, prop: tr.prop, t, value: base + v, easing: 'easeInOut' })) });
+    }
+  }
+  // The camera move turns every shape / text layer 3D; a full-frame background at z 0 would then slice
+  // through the 3D scene. Backgrounds (and keep2d) go back to 2D, so they stay behind everything.
+  const flat = [...(lib().flat?.[await compKey()] ?? []), ...keep2d];
+  const ls = await layers();
+  for (const id of flat) { const l = ls.find((x) => x.name === id); if (l) await call('update_layer', { nodeId: l.id, threeD: false }); }
+  return ok(r + (flat.length ? ` Kept flat: ${flat.join(', ')}.` : ''));
+};
 
 H.tpl_motion_blur = async ({ on, ids = [], shutterAngle = 180 }) => {
   await call('set_motion_blur', { enabled: on, shutterAngle, samples: 16 });
@@ -1450,7 +1484,7 @@ H.tpl_edit_step = async ({ step, args }) => {
 /** Layer ids a call creates (so later calls that use them go with it). */
 const CREATES = new Set(['tpl_background', 'tpl_shape', 'tpl_text', 'tpl_icon', 'tpl_media_slot', 'tpl_line', 'tpl_group', 'tpl_particles', 'tpl_burst', 'tpl_badge', 'tpl_counter', 'tpl_progress_bar', 'tpl_duplicate',
   'tpl_flash', 'tpl_glitch', 'tpl_screen_shake', 'tpl_grade', 'tpl_ticker', 'tpl_callout', 'tpl_highlight', 'tpl_spotlight', 'tpl_split_screen', 'tpl_cursor_click',
-  'tpl_stat', 'tpl_arrow', 'tpl_paragraph', 'tpl_marker', 'tpl_title', 'tpl_transition', 'tpl_slideshow', 'tpl_text_media', 'tpl_kinetic', 'tpl_overlay']);
+  'tpl_stat', 'tpl_arrow', 'tpl_paragraph', 'tpl_marker', 'tpl_title', 'tpl_transition', 'tpl_slideshow', 'tpl_text_media', 'tpl_kinetic', 'tpl_overlay', 'tpl_3d_text', 'tpl_3d_shape', 'tpl_lens_flare']);
 function createdIds(c) {
   const id = c.tool === 'tpl_duplicate' ? c.args.newId : c.args.id;
   if (!id || !CREATES.has(c.tool)) return [];
@@ -1496,7 +1530,8 @@ H.tpl_retime = async ({ factor }) => {
 const KITS = ['lower_third', 'subscribe', 'title_card', 'chapter', 'end_screen', 'stinger', 'social_handle', 'countdown',
   'facecam_frame', 'kill_feed', 'victory', 'starting_soon', 'brb', 'follower_alert', 'quote', 'notification', 'poll', 'score_bug',
   'timeline', 'comparison', 'testimonial', 'product_promo', 'event', 'sale', 'logo_intro', 'credits', 'checklist', 'agenda',
-  'cinematic_opener', 'glitch_opener', 'neon_sign', 'typographic_promo', 'instagram_story', 'youtube_intro', 'photo_slideshow', 'text_reveal_opener', 'minimal_titles', 'transition_pack'];
+  'cinematic_opener', 'glitch_opener', 'neon_sign', 'typographic_promo', 'instagram_story', 'youtube_intro', 'photo_slideshow', 'text_reveal_opener', 'minimal_titles', 'transition_pack',
+  'gold_title', 'chrome_title', 'logo_spin_3d', 'shapes_3d_opener', 'product_turntable', 'parallax_photo'];
 /** A kit's recipe for a W×H frame. Texts and colours come from the call; layout uses tpl_place so it fits any size. */
 function kitRecipe(kind, o) {
   const W = o.width, Hh = o.height, u = Math.min(W, Hh) / 1080;          // u: 1 at 1080p
@@ -2121,6 +2156,99 @@ function kitRecipe(kind, o) {
       styles.forEach((st, i) => add('tpl_transition', { id: `T ${st}`, style: st, at: i + 0.6, duration: 0.8, colors: [c.secondary, c.primary, c.light] }));
       break;
     }
+    case 'gold_title': {
+      add('tpl_background', { id: 'Backdrop', colors: ['#1A1408', '#050403'], kind: 'radial' });
+      add('tpl_3d_setup', { rig: 'dramatic', accent: '#FFD27A' });
+      add('tpl_3d_text', { id: 'Title', text: t.title ?? 'LUXURY', size: R(220), depth: R(70), bevel: R(12), material: 'gold', y: Hh / 2 - R(20) });
+      add('tpl_text', { id: 'Sub', text: t.subtitle ?? 'EST. 2026', x: W / 2, y: Hh / 2 + R(170), size: R(44), weight: 600, color: '#E9D8A6', tracking: R(18) });
+      add('tpl_animate', { id: 'Title', preset: 'zoom_in', at: 0, duration: 1.2, from: 0.7, easing: 'easeOut' });
+      add('tpl_loop', { id: 'Title', motion: 'turntable', speed: 0.25, amount: 10 });
+      add('tpl_text_fx', { id: 'Sub', effect: 'tracking_in', at: 1, duration: 1 });
+      add('tpl_particles', { id: 'Dust', kind: 'stars', amount: 25, color: '#FFE7A8' });
+      add('tpl_lens_flare', { id: 'Flare', x: W * 0.15, y: Hh * 0.25, toX: W * 0.85, toY: Hh * 0.3, brightness: 55 });
+      add('tpl_camera', { move: 'push_in', at: 0, duration: D, keep2d: ['Sub'] });
+      add('tpl_shine', { id: 'Sub', at: 2.2, duration: 0.9 });
+      add('tpl_expose', { id: 'Title', label: 'Title', kind: 'text' });
+      add('tpl_expose', { id: 'Sub', label: 'Subtitle', kind: 'text' });
+      break;
+    }
+    case 'chrome_title': {
+      add('tpl_pattern_bg', { id: 'Backdrop', pattern: 'grid', colors: ['#06070C', '#5B6B8C'], size: R(110), opacity: 22 });
+      add('tpl_3d_setup', { rig: 'neon', accent: c.primary === '#FFCF2E' ? '#22D3EE' : c.primary });
+      add('tpl_3d_text', { id: 'Title', text: t.title ?? 'CHROME', size: R(230), depth: R(60), bevel: R(14), material: 'chrome' });
+      add('tpl_keys', { id: 'Title', prop: 'rotationY', keys: [{ t: 0, value: -70, easing: 'overshoot' }, { t: 1.1, value: 0 }] });
+      add('tpl_animate', { id: 'Title', preset: 'fade_in', at: 0, duration: 0.3 });
+      add('tpl_loop', { id: 'Title', motion: 'turntable', speed: 0.3, amount: 8 });
+      add('tpl_text', { id: 'Sub', text: t.subtitle ?? 'FUTURE IS NOW', x: W / 2, y: Hh / 2 + R(190), size: R(46), weight: 800, color: '#C7D2FE', tracking: R(14) });
+      add('tpl_title', { id: 'Hit', text: ' ', style: 'slam', size: R(10), at: 1.1, duration: 0.2, accent: '#22D3EE' });
+      add('tpl_text_fx', { id: 'Sub', effect: 'scramble', at: 1.2, duration: 0.8 });
+      add('tpl_overlay', { id: 'Scan', kind: 'scanlines', amount: 25 });
+      add('tpl_expose', { id: 'Title', label: 'Title', kind: 'text' });
+      add('tpl_expose', { id: 'Sub', label: 'Subtitle', kind: 'text' });
+      break;
+    }
+    case 'logo_spin_3d': {
+      add('tpl_background', { id: 'Backdrop', colors: [c.dark, '#05070D'], kind: 'radial' });
+      add('tpl_3d_setup', { rig: 'studio', floor: true, floorColor: '#0B1020' });
+      add('tpl_media_slot', { id: 'Logo', x: W / 2, y: Hh / 2 - R(60), width: R(420), height: R(420), fit: 'contain', label: 'Logo', placeholder: c.primary });
+      add('tpl_depth', { ids: ['Logo', 'Logo frame'], z: 0 });
+      add('tpl_keys', { id: 'Logo', prop: 'rotationY', keys: [{ t: 0, value: -540, easing: 'easeOut' }, { t: 1.6, value: 0 }] });
+      add('tpl_keys', { id: 'Logo frame', prop: 'rotationY', keys: [{ t: 0, value: -540, easing: 'easeOut' }, { t: 1.6, value: 0 }] });
+      add('tpl_3d_text', { id: 'Brand', text: t.title ?? 'BRAND', size: R(110), depth: R(30), bevel: R(6), material: 'silver', y: Hh / 2 + R(250) });
+      add('tpl_animate', { id: 'Brand', preset: 'slide_in', at: 1.3, duration: 0.6, direction: 'down', distance: R(120) });
+      add('tpl_flash', { id: 'Flash', at: 1.55, duration: 0.25, peak: 50 });
+      add('tpl_camera', { move: 'arc_around', at: 0, duration: D });
+      add('tpl_expose', { id: 'Brand', label: 'Brand', kind: 'text' });
+      break;
+    }
+    case 'shapes_3d_opener': {
+      add('tpl_background', { id: 'Backdrop', colors: ['#FDF2F8', '#E0E7FF'], kind: 'radial' });
+      add('tpl_3d_setup', { rig: 'product' });
+      const shapes = [['sphere', 0.2, 0.3, 160, '#F472B6'], ['torus', 0.8, 0.28, 220, '#60A5FA'], ['cube', 0.15, 0.75, 150, '#FBBF24'], ['capsule', 0.85, 0.75, 170, '#34D399'], ['cone', 0.5, 0.15, 130, '#A78BFA']];
+      shapes.forEach(([shape, fx, fy, s, col], i) => {
+        const id = `Shape ${i + 1}`;
+        add('tpl_3d_shape', { id, shape, x: W * fx, y: Hh * fy, z: (i % 3) * R(150) - R(100), size: R(s), material: 'plastic', color: col });
+        add('tpl_animate', { id, preset: 'pop_in', at: 0.1 + i * 0.1, duration: 0.5 });
+        add('tpl_loop', { id, motion: i % 2 ? 'spin_y' : 'float', speed: 0.3 + i * 0.05, amount: R(18) });
+      });
+      add('tpl_title', { id: 'Title', text: t.title ?? 'HELLO 3D', style: 'stomp', size: R(170), at: 0.7, duration: 0.6, color: c.dark });
+      add('tpl_text', { id: 'Sub', text: t.subtitle ?? 'playful motion, real depth', x: W / 2, y: Hh / 2 + R(140), size: R(44), weight: 600, color: '#475569' });
+      add('tpl_animate', { id: 'Sub', preset: 'fade_in', at: 1.3, duration: 0.5 });
+      add('tpl_camera', { move: 'drift_parallax', at: 0, duration: D, keep2d: ['Title', 'Sub'] });
+      add('tpl_expose', { id: 'Title', label: 'Title', kind: 'text' });
+      add('tpl_expose', { id: 'Sub', label: 'Subtitle', kind: 'text' });
+      break;
+    }
+    case 'product_turntable': {
+      add('tpl_background', { id: 'Backdrop', colors: [c.light, '#CBD5E1'], kind: 'radial' });
+      add('tpl_3d_setup', { rig: 'product', floor: true, floorColor: '#E2E8F0' });
+      add('tpl_3d_shape', { id: 'Pedestal', shape: 'cylinder', x: W / 2, y: Hh / 2 + R(250), size: R(420), height: R(70), material: 'matte', color: '#F8FAFC' });
+      add('tpl_media_slot', { id: 'Product', x: W / 2, y: Hh / 2 - R(30), width: R(520), height: R(520), fit: 'contain', label: 'Product image', placeholder: '#94A3B8' });
+      add('tpl_depth', { ids: ['Product', 'Product frame'], z: 0 });
+      add('tpl_loop', { id: 'Product', motion: 'turntable', speed: 0.25, amount: 18 });
+      add('tpl_loop', { id: 'Product frame', motion: 'turntable', speed: 0.25, amount: 18 });
+      add('tpl_text', { id: 'Name', text: t.title ?? 'PRODUCT', x: R(260), y: R(200), size: R(90), weight: 900, color: c.dark, align: 'left' });
+      add('tpl_text', { id: 'Price', text: t.subtitle ?? '$199', x: R(260), y: R(300), size: R(60), weight: 800, color: c.secondary, align: 'left' });
+      add('tpl_text_fx', { id: 'Name', effect: 'words_in', at: 0.4, duration: 0.5 });
+      add('tpl_animate', { id: 'Price', preset: 'pop_in', at: 0.8, duration: 0.4 });
+      add('tpl_camera', { move: 'orbit_reveal', at: 0, duration: D, keep2d: ['Name', 'Price'] });
+      add('tpl_expose', { id: 'Name', label: 'Product name', kind: 'text' });
+      add('tpl_expose', { id: 'Price', label: 'Price', kind: 'text' });
+      break;
+    }
+    case 'parallax_photo': {
+      add('tpl_background', { id: 'Backdrop', colors: ['#000000'] });
+      add('tpl_media_slot', { id: 'Far', x: W / 2, y: Hh / 2, width: Math.round(W * 1.3), height: Math.round(Hh * 1.3), fit: 'cover', label: 'Background', placeholder: '#1E3A5F' });
+      add('tpl_media_slot', { id: 'Near', x: W / 2, y: Hh * 0.62, width: Math.round(W * 0.7), height: Math.round(Hh * 0.7), fit: 'contain', label: 'Foreground cut-out', placeholder: '#3B82F6' });
+      add('tpl_depth', { ids: ['Far', 'Far frame'], z: R(900) });
+      add('tpl_depth', { ids: ['Near', 'Near frame'], z: -R(200) });
+      add('tpl_title', { id: 'Title', text: t.title ?? 'ADVENTURE', style: 'cinematic', size: R(150), y: Hh * 0.3, at: 0.5, duration: 0.9 });
+      add('tpl_depth', { ids: ['Title'], z: R(300) });
+      add('tpl_camera', { move: 'drift_parallax', at: 0, duration: D });
+      add('tpl_overlay', { id: 'Grain', kind: 'grain', amount: 30 });
+      add('tpl_expose', { id: 'Title', label: 'Title', kind: 'text' });
+      break;
+    }
     default: throw new Error(`Unknown kit "${kind}". Kits: ${KITS.join(', ')}`);
   }
   return calls;
@@ -2140,7 +2268,8 @@ NOT_RECORDED.add('tpl_kit');
 const KIT_LENGTH = { lower_third: 5, subscribe: 4, title_card: 4, chapter: 3.5, end_screen: 10, stinger: 1.2, social_handle: 4, countdown: 4,
   facecam_frame: 10, kill_feed: 3, victory: 4, starting_soon: 10, brb: 10, follower_alert: 4, quote: 6, notification: 4, poll: 6, score_bug: 10,
   timeline: 5, comparison: 5, testimonial: 6, product_promo: 6, event: 5, sale: 5, logo_intro: 4, credits: 10, checklist: 4.5, agenda: 5,
-  cinematic_opener: 10, glitch_opener: 5, neon_sign: 5, typographic_promo: 6, instagram_story: 8, youtube_intro: 5, photo_slideshow: 12, text_reveal_opener: 5, minimal_titles: 6, transition_pack: 9 };
+  cinematic_opener: 10, glitch_opener: 5, neon_sign: 5, typographic_promo: 6, instagram_story: 8, youtube_intro: 5, photo_slideshow: 12, text_reveal_opener: 5, minimal_titles: 6, transition_pack: 9,
+  gold_title: 5, chrome_title: 4, logo_spin_3d: 4, shapes_3d_opener: 5, product_turntable: 8, parallax_photo: 6 };
 H.tpl_kit = async (a) => {
   const vertical = a.kind === 'instagram_story';
   const width = a.width ?? (vertical ? 1080 : 1920), height = a.height ?? (vertical ? 1920 : 1080), duration = a.duration ?? KIT_LENGTH[a.kind];
@@ -2509,6 +2638,7 @@ H.tpl_pattern_bg = async (a) => {
     if (a.drift) await call('set_expression', { nodeId: l.id, prop: 'x', expression: `value + ((time * ${a.drift}) % ${size})` });
   }
   await call('reorder_layer', { nodeIds: [(await layer(pid)).id], position: 'above', relativeTo: (await layer(a.id)).id });
+  await markFlat(a.id); await markFlat(pid);
   return ok(`Pattern background "${a.id}" (${a.pattern}${a.drift ? `, drifting ${a.drift}px/s` : ''}); pattern layer "${pid}".`);
 };
 
@@ -2535,6 +2665,7 @@ H.tpl_animated_bg = async (a) => {
     await call('set_expression', { nodeId: l.id, prop: 'x', expression: `value + Math.sin(time * ${sp} * 2 * Math.PI + ${i}) * ${Math.round(W * 0.08)}` });
     await call('set_expression', { nodeId: l.id, prop: 'y', expression: `value + Math.cos(time * ${sp * 0.8} * 2 * Math.PI + ${i * 2}) * ${Math.round(Hh * 0.08)}` });
     await call('reorder_layer', { nodeIds: [l.id], position: 'above', relativeTo: (await layer(below)).id });
+    await markFlat(id);
     below = id;
   }
   return ok(`Animated background "${a.id}" (4 drifting blobs).`);
@@ -2777,6 +2908,121 @@ H.tpl_overlay = async (a) => {
   }[a.kind];
   for (const [type, params] of fx) await addFx(l.id, type, Object.fromEntries(Object.entries(params).map(([p, v]) => [p, typeof v === 'number' ? Math.round(v * 10) / 10 : v])));
   return ok(`Overlay "${a.id}": ${a.kind} at ${a.amount ?? 50}%.`);
+};
+
+// ── real 3D and finishing ─────────────────────────────────────────────────────
+const MATERIALS = {
+  gold: { fill: '#D4AF37', shading: 'pbr', metal: 100, roughness: 22 },
+  silver: { fill: '#C9CED6', shading: 'pbr', metal: 100, roughness: 18 },
+  chrome: { fill: '#EDEFF2', shading: 'pbr', metal: 100, roughness: 5, reflectionIntensity: 80, reflectionSharpness: 90 },
+  copper: { fill: '#C46A3A', shading: 'pbr', metal: 100, roughness: 28 },
+  plastic: { shading: 'pbr', metal: 0, roughness: 22 },
+  clay: { shading: 'pbr', metal: 0, roughness: 85 },
+  matte: { shading: 'pbr', metal: 0, roughness: 60 },
+  glass: { shading: 'pbr', metal: 0, roughness: 4, transparency: 70, ior: 1.52, reflectionIntensity: 50 },
+  toon: { shading: 'toon', toonBands: 3 },
+};
+const RIGS = ['studio', 'sunset', 'neon', 'product', 'dramatic'];
+const PRIMITIVES = ['sphere', 'cube', 'box', 'cylinder', 'cone', 'torus', 'capsule', 'plane'];
+tools.push(
+  { name: 'tpl_3d_setup', description: `Light the active template for real 3D: ${RIGS.join(', ')} rig (key, fill, rim and an environment for reflections), an optional floor that catches shadows, and a camera to move.`,
+    inputSchema: { type: 'object', required: ['rig'], properties: { rig: { type: 'string', enum: RIGS }, floor: { type: 'boolean', default: false }, floorColor: COLOR, camera: { type: 'boolean', default: true }, accent: COLOR } } },
+  { name: 'tpl_3d_text', description: `Extruded, bevelled 3D text with a material: ${Object.keys(MATERIALS).join(', ')}. Light it with tpl_3d_setup.`,
+    inputSchema: { type: 'object', required: ['id', 'text'], properties: { id: ID, text: STR, x: NUM, y: NUM, z: { type: 'number', default: 0 }, size: { type: 'number', default: 180 }, depth: { type: 'number', default: 40 }, bevel: { type: 'number', default: 8 }, material: { type: 'string', enum: Object.keys(MATERIALS), default: 'gold' }, color: COLOR, font: STR, weight: { type: 'number', default: 900 }, rotationY: NUM, rotationX: NUM } } },
+  { name: 'tpl_3d_shape', description: `A real 3D shape (${PRIMITIVES.join(', ')}) with a material, lit and shadow-casting.`,
+    inputSchema: { type: 'object', required: ['id', 'shape', 'x', 'y'], properties: { id: ID, shape: { type: 'string', enum: PRIMITIVES }, x: NUM, y: NUM, z: { type: 'number', default: 0 }, size: { type: 'number', default: 200 }, height: { type: 'number', description: 'cylinder / cone / capsule / box height (default: size).' }, color: COLOR, material: { type: 'string', enum: Object.keys(MATERIALS), default: 'plastic' }, rotationX: NUM, rotationY: NUM } } },
+  { name: 'tpl_depth', description: 'Put layers in 3D space at a depth z (positive = further back), so camera moves give real parallax.',
+    inputSchema: { type: 'object', required: ['ids', 'z'], properties: { ids: { type: 'array', items: STR }, z: NUM } } },
+  { name: 'tpl_shine', description: 'A light sheen that sweeps across one layer (text, logo, badge) at a time.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: ID, at: { type: 'number', default: 1 }, duration: { type: 'number', default: 0.8 }, color: COLOR, angle: { type: 'number', default: 20 }, width: { type: 'number', default: 240 }, intensity: { type: 'number', default: 70 } } } },
+  { name: 'tpl_gradient_text', description: 'Fill a layer (text or shape) with a two-colour gradient.',
+    inputSchema: { type: 'object', required: ['id', 'from', 'to'], properties: { id: ID, from: COLOR, to: COLOR, angle: { type: 'number', default: 90, description: '0 = left→right, 90 = top→bottom.' } } } },
+  { name: 'tpl_long_shadow', description: 'A long flat-design shadow behind a layer.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: ID, angle: { type: 'number', default: 45 }, length: { type: 'number', default: 400 }, color: COLOR, opacity: { type: 'number', default: 40 }, fade: { type: 'number', default: 80 } } } },
+  { name: 'tpl_morph', description: 'Morph a shape\'s outline: bloat (+) / pucker (−) or zigzag, from → amount, optionally back again.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: ID, op: { type: 'string', enum: ['puckerBloat', 'zigzag'], default: 'puckerBloat' }, amount: { type: 'number', default: 35 }, from: { type: 'number', default: 0 }, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 1.2 }, pingPong: { type: 'boolean', default: false } } } },
+  { name: 'tpl_lens_flare', description: 'A lens flare at x/y that can travel to toX/toY over the template (a cinematic sun / light hit).',
+    inputSchema: { type: 'object', required: ['id', 'x', 'y'], properties: { id: ID, x: NUM, y: NUM, toX: NUM, toY: NUM, color: COLOR, brightness: { type: 'number', default: 80 }, at: { type: 'number', default: 0 }, duration: NUM } } },
+);
+
+H.tpl_3d_setup = async ({ rig, floor = false, floorColor, camera = true, accent }) => {
+  const comp = await activeComp();
+  const W = comp.width, Hh = comp.height, cx = W / 2, cy = Hh / 2;
+  const specs = {
+    studio: [['Light key', 'spot', '#FFF4E0', 120, -W * 0.3, -Hh * 0.5, -900], ['Light fill', 'ambient', '#DCE6FF', 35], ['Light rim', 'point', '#A8D8FF', 70, W * 0.35, -Hh * 0.2, 600], ['Light env', 'environment', '#FFFFFF', 55, 0, 0, 0, 'studio']],
+    sunset: [['Light key', 'parallel', '#FFB36B', 130, -W * 0.4, -Hh * 0.1, -700], ['Light fill', 'ambient', '#6B5BD6', 40], ['Light rim', 'point', '#FF6FA8', 80, W * 0.4, -Hh * 0.3, 500], ['Light env', 'environment', '#FFFFFF', 60, 0, 0, 0, 'sunset']],
+    neon: [['Light key', 'point', accent ?? '#22D3EE', 150, -W * 0.35, 0, -500], ['Light fill', 'ambient', '#1E1B4B', 30], ['Light rim', 'point', '#F472B6', 140, W * 0.35, 0, -400], ['Light env', 'environment', '#FFFFFF', 30, 0, 0, 0, 'studio']],
+    product: [['Light key', 'spot', '#FFFFFF', 110, -W * 0.2, -Hh * 0.6, -1000], ['Light fill', 'ambient', '#FFFFFF', 45], ['Light rim', 'spot', '#FFFFFF', 90, W * 0.3, -Hh * 0.4, 800], ['Light env', 'environment', '#FFFFFF', 70, 0, 0, 0, 'studio']],
+    dramatic: [['Light key', 'spot', '#FFE7C2', 160, -W * 0.25, -Hh * 0.7, -600], ['Light fill', 'ambient', '#0B1020', 15], ['Light rim', 'point', accent ?? '#FFCF2E', 110, W * 0.3, -Hh * 0.1, 700], ['Light env', 'environment', '#FFFFFF', 35, 0, 0, 0, 'studio']],
+  }[rig];
+  const existing = (await layers()).filter((l) => l.name.startsWith('Light ') || l.name === 'Camera' || l.name === 'Floor');
+  if (existing.length) await call('delete_layer', { nodeIds: existing.map((l) => l.id) });
+  for (const [name, type, color, intensity, dx = 0, dy = 0, z = 0, env] of specs) {
+    await call('create_layer', { kind: 'light', name, x: cx + dx, y: cy + dy });
+    const l = await layer(name);
+    if (z) await call('update_layer', { nodeId: l.id, z });
+    await call('set_light', { nodeId: l.id, type, color, intensity, ...(type === 'spot' || type === 'parallel' ? { pointOfInterest: { x: cx, y: cy, z: 0 }, castsShadows: true, shadowDarkness: 45, shadowDiffusion: 40, coneAngle: 90, coneFeather: 60 } : {}), ...(env ? { environment: env, environmentVisible: false } : {}) });
+  }
+  if (floor) {
+    await H.tpl_shape({ id: 'Floor', shape: 'rect', x: cx, y: cy + Hh * 0.32, width: W * 3, height: W * 3, fill: floorColor ?? '#1A1F2E' });
+    await call('update_layer', { nodeId: (await layer('Floor')).id, threeD: true, rotationX: 90, acceptsShadows: true, acceptsLights: true, shading: 'pbr', roughness: 70 });
+    await H.tpl_order({ id: 'Floor', position: 'back' });
+  }
+  if (camera) await call('create_layer', { kind: 'camera', name: 'Camera', x: cx, y: cy });
+  return ok(`3D "${rig}" rig: key, fill, rim and environment lights${floor ? ', a floor' : ''}${camera ? ', a camera (move it with tpl_camera)' : ''}.`);
+};
+
+async function material3d(nodeId, material, color) {
+  const m = { ...MATERIALS[material ?? 'plastic'] };
+  if (color) m.fill = color;
+  await call('update_layer', { nodeId, threeD: true, acceptsLights: true, castsShadows: 'on', acceptsShadows: true, ...m });
+}
+H.tpl_3d_text = async (a) => {
+  const comp = await activeComp();
+  await H.tpl_text({ id: a.id, text: a.text, x: a.x ?? comp.width / 2, y: a.y ?? comp.height / 2, size: a.size ?? 180, weight: a.weight ?? 900, font: a.font, color: a.color ?? MATERIALS[a.material ?? 'gold']?.fill ?? '#FFCF2E' });
+  const l = await layer(a.id);
+  await material3d(l.id, a.material ?? 'gold', a.color);
+  await call('update_layer', { nodeId: l.id, extrusionDepth: a.depth ?? 40, bevelDepth: a.bevel ?? 8, bevelStyle: 'convex', z: a.z ?? 0, ...pick(a, ['rotationX', 'rotationY']) });
+  return ok(`3D text "${a.id}": "${a.text}", ${a.material ?? 'gold'}, ${a.depth ?? 40}px deep${a.z ? `, z ${a.z}` : ''}.`);
+};
+H.tpl_3d_shape = async (a) => {
+  await ensureUnique(a.id);
+  const s = a.size ?? 200, prim = a.shape === 'cube' ? 'cube' : a.shape;
+  await call('create_layer', { kind: 'primitive', primitive: prim, name: a.id, x: a.x, y: a.y, radius: Math.round(s / 2), ...(['cylinder', 'cone', 'capsule', 'box'].includes(prim) ? { height: a.height ?? s } : {}), ...(prim === 'box' ? { width: s, depth: s } : {}), ...(prim === 'torus' ? { tube: Math.round(s * 0.16) } : {}) });
+  const l = await layer(a.id);
+  await material3d(l.id, a.material ?? 'plastic', a.color ?? (MATERIALS[a.material ?? 'plastic']?.fill ? undefined : '#FFCF2E'));
+  await call('update_layer', { nodeId: l.id, z: a.z ?? 0, ...pick(a, ['rotationX', 'rotationY']) });
+  return ok(`3D ${a.shape} "${a.id}" (${s}px, ${a.material ?? 'plastic'}) at ${a.x},${a.y},${a.z ?? 0}.`);
+};
+H.tpl_depth = async ({ ids, z }) => {
+  for (const id of ids) await call('update_layer', { nodeId: (await layer(id)).id, threeD: true, z });
+  return ok(`${ids.join(', ')} at depth z ${z}.`);
+};
+H.tpl_shine = async (a) => {
+  const l = await layer(a.id);
+  const fx = await addFx(l.id, 'light-sweep', { position: -100, sweepWidth: a.width ?? 240, angle: a.angle ?? 20, color: a.color ?? '#FFFFFF', intensity: a.intensity ?? 70, softness: 60, composite: 0 });
+  if (fx) await fxKeys(l.id, fx, 'position', [[a.at ?? 1, -60, 'easeInOut'], [(a.at ?? 1) + (a.duration ?? 0.8), 160]]);
+  return ok(`Shine on "${a.id}" at ${a.at ?? 1}s.`);
+};
+H.tpl_gradient_text = async ({ id, from, to, angle = 90 }) => ok(await call('apply_layer_style', { nodeId: (await layer(id)).id, styleType: 'gradient_overlay', from, to, angle, opacity: 1 }));
+H.tpl_long_shadow = async ({ id, angle = 45, length = 400, color = '#000000', opacity = 40, fade = 80 }) => {
+  await addFx((await layer(id)).id, 'long-shadow', { angle, length, color, shadowOpacity: opacity, fade });
+  return ok(`Long shadow on "${id}" (${angle}°, ${length}px).`);
+};
+H.tpl_morph = async ({ id, op = 'puckerBloat', amount = 35, from = 0, at = 0, duration = 1.2, pingPong = false }) =>
+  ok(await call('add_path_morph', { nodeId: (await layer(id)).id, op, amount, fromAmount: from, startSec: at, durationSec: duration, pingPong }));
+H.tpl_lens_flare = async (a) => {
+  await ensureUnique(a.id);
+  const comp = await activeComp();
+  await call('create_layer', { kind: 'adjustment', name: a.id, x: comp.width / 2, y: comp.height / 2, width: comp.width, height: comp.height });
+  const l = await layer(a.id);
+  const fx = await addFx(l.id, 'lens-flare', { centerX: a.x, centerY: a.y, brightness: a.brightness ?? 80, ...(a.color ? { color: a.color } : {}) });
+  if (fx && (a.toX !== undefined || a.toY !== undefined)) {
+    const t0 = a.at ?? 0, t1 = t0 + (a.duration ?? comp.durationSeconds - t0);
+    if (a.toX !== undefined) await fxKeys(l.id, fx, 'centerX', [[t0, a.x, 'easeInOut'], [t1, a.toX]]);
+    if (a.toY !== undefined) await fxKeys(l.id, fx, 'centerY', [[t0, a.y, 'easeInOut'], [t1, a.toY]]);
+  }
+  return ok(`Lens flare "${a.id}" at ${a.x},${a.y}${a.toX !== undefined ? ` → ${a.toX},${a.toY ?? a.y}` : ''}.`);
 };
 
 /** Record a successful building call into the active template's recipe. */

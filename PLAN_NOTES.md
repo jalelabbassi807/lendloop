@@ -114,13 +114,23 @@ Node 26.13, npm 11.20. `npm install`, `build:local`, `electron:compile` clean.
 
 ## Template MCP (2026-12-13)
 
-`bridge/template-mcp/` (`premation-templates` in `.mcp.json`): 107 functions (incl. tpl_kit: 38 one-call templates) to build
+`bridge/template-mcp/` (`premation-templates` in `.mcp.json`): 116 functions (incl. tpl_kit: 44 one-call templates, 6 of them real 3D) to build
 After Effects-style templates by calling functions with parameters, no code:
 shapes, text, icons, backgrounds, animation presets, editable (Essential Graphics)
 fields, preview, export (ProRes 4444 + alpha / mp4 / png). Backed by a new Premation
 tool, `set_template_fields` (replace / merge / remove). Proven by
 `bridge/tests/template-mcp/lower-third.json` (30 calls → animated lower third with
 6 fields, exported 300 frames in 18 s). Media slots: create_media_slot / fill_media_slot in Premation, tpl_media_slot / tpl_import / tpl_media in the MCP (filling needs the user to Allow the import).
+
+## Upstream bugs found while building the template MCP
+
+- `packages/technique-library` camera moves (drift_parallax, orbit_reveal and others that
+  `track(camId, 'x' | 'y', …)`) key the camera position as offsets around 0, but camera x / y
+  are absolute, so the camera jumps to the frame's corner. The template MCP rebases them; the real
+  fix is to add the comp centre in the techniques.
+- `add_camera_move` turns every shape / text layer 3D, so a full-frame background ends up at z 0
+  slicing through the 3D scene. The template MCP turns backgrounds back to 2D.
+- `inspect_layers` reports left / right-aligned text as if centred on its x.
 
 ## Next step
 

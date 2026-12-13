@@ -20,7 +20,8 @@ end_screen, stinger, social_handle, countdown**, and for gaming / streams **face
 victory, starting_soon, brb, follower_alert, quote, notification, poll, score_bug**, and general
 **timeline, comparison, testimonial, product_promo, event, sale, logo_intro, credits, checklist, agenda**, and motion-design templates **cinematic_opener,
 glitch_opener, neon_sign, typographic_promo, instagram_story (1080×1920), youtube_intro, photo_slideshow,
-text_reveal_opener, minimal_titles, transition_pack**
+text_reveal_opener, minimal_titles, transition_pack**, and real-3D **gold_title, chrome_title, logo_spin_3d,
+shapes_3d_opener, product_turntable, parallax_photo**
 (list kits take `items`, e.g. timeline `"2019|Founded"`, credits `"Role|Name"`; comparison `itemsLeft` / `itemsRight`). texts: title, subtitle (number / left / right where
 they apply); colors: primary, secondary, dark, light. A kit is an ordinary template with a recipe,
 so every function below refines it (`tpl_edit_step`, `tpl_retheme`, `tpl_copy_template` to 9:16…).
@@ -188,6 +189,21 @@ means a palette colour only in colour parameters.
 | `tpl_kinetic(id, lines, each?, styles?)` | Kinetic typography: punch, slide, rotate, rise |
 | `tpl_overlay(id, kind, amount?)` | grain, light_leaks, dust, scanlines, vignette, halation, vhs |
 
+### Real 3D and finishing (needs the GPU)
+
+| Function | What it does |
+|---|---|
+| `tpl_3d_setup(rig, floor?, camera?)` | studio, sunset, neon, product, dramatic lighting (key, fill, rim, environment) |
+| `tpl_3d_text(id, text, depth?, bevel?, material?)` | Extruded, bevelled text: gold, silver, chrome, copper, plastic, clay, matte, glass, toon |
+| `tpl_3d_shape(id, shape, x, y, z?, size?, height?, material?)` | sphere, cube, box, cylinder, cone, torus, capsule, plane |
+| `tpl_depth(ids, z)` | Layers in depth for real parallax |
+| `tpl_loop` spin_y / spin_x / turntable | 3D spins |
+| `tpl_shine`, `tpl_gradient_text`, `tpl_long_shadow`, `tpl_morph`, `tpl_lens_flare` | Sheen, gradient fill, flat long shadow, shape morph, travelling lens flare |
+
+`tpl_camera` keeps backgrounds flat (2D) behind the scene (`keep2d` for more), removes the rig's
+still camera when a move brings its own, and rebases camera x / y keys that Premation's
+technique library writes as offsets around 0 (an upstream bug, see PLAN_NOTES).
+
 ### Using a template
 
 | Function | What it does |
@@ -203,7 +219,7 @@ design: `tpl_animate {"id":"Name bar","preset":"slide_in","at":0.1,"direction":"
 
 `bridge/tests/template-mcp/lower-third.json` builds a complete lower third
 (bars, name, subtitle, icon, in/out animation, six editable fields) from 30
-function calls; `subscribe.json`, `gameplay-frame.json`, `level-up.json`, `stats-card.json`, `recipes.json`, `recipe-edits.json`, `highlights.json`, `kits.json`, `kits-gaming.json`, `explainer.json`, `kits-general.json`, `motion.json` and `kits-motion.json` exercise the other functions (palette, styles,
+function calls; `subscribe.json`, `gameplay-frame.json`, `level-up.json`, `stats-card.json`, `recipes.json`, `recipe-edits.json`, `highlights.json`, `kits.json`, `kits-gaming.json`, `explainer.json`, `kits-general.json`, `motion.json`, `kits-motion.json`, `three-d.json` and `kits-3d.json` exercise the other functions (palette, styles,
 layout, group, stagger, loops, reveal, line, repeater, fill and a two-row batch).
 Run one without Claude:
 

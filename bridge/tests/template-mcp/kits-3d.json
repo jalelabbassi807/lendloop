@@ -1,0 +1,132 @@
+[
+ {
+  "tool": "tpl_open_pack",
+  "args": {
+   "name": "Motion Templates"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit gold_title",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "gold_title",
+   "name": "Kit gold_title"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit chrome_title",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "chrome_title",
+   "name": "Kit chrome_title"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit logo_spin_3d",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "logo_spin_3d",
+   "name": "Kit logo_spin_3d"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit shapes_3d_opener",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "shapes_3d_opener",
+   "name": "Kit shapes_3d_opener"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit product_turntable",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "product_turntable",
+   "name": "Kit product_turntable"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit parallax_photo",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "parallax_photo",
+   "name": "Kit parallax_photo"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_save",
+  "args": {}
+ }
+]
