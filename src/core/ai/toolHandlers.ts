@@ -2241,6 +2241,11 @@ const setTemplateFields: AiTool['handler'] = async (input, ctx) => {
   return ok(`Template has ${fields.length} exposed field(s): ${fields.map((f) => `${f.label} (${f.kind})`).join(', ')}.`);
 };
 
+const getTemplateFields: AiTool['handler'] = async (_input, ctx) => {
+  const fields = await ctx.comp.templateFields();
+  return ok(fields.length ? JSON.stringify({ fields }) : JSON.stringify({ fields: [], note: 'This composition is not a template yet.' }));
+};
+
 const applyPreset: AiTool['handler'] = async (input, ctx) => {
   const { nodeId, preset, atTime } = input as { nodeId: string; preset: string; atTime?: number };
   if (!await ctx.scene.has(nodeId)) return fail((await unknownNode(ctx, nodeId)));
@@ -3162,6 +3167,7 @@ const HANDLERS: Record<string, AiTool['handler']> = {
   add_path_morph: addPathMorph,
   recolor_lottie_vector: recolorLottieVectorHandler,
   describe_scene: describeScene,
+  get_template_fields: getTemplateFields,
 
   read_tracks: readTracks,
   evaluate_at: evaluateAt,

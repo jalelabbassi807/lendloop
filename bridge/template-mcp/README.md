@@ -31,6 +31,47 @@ Registered in `.mcp.json` as `premation-templates`. Premation must be running
 | `tpl_preview(at)` / `tpl_filmstrip(cells)` | See a frame / the motion |
 | `tpl_save()` / `tpl_export(format)` | Save; render mov (ProRes 4444 + alpha), mp4 or png to `E:\AI\template-pack` |
 
+### Brand library (kept across sessions, in `template-library.json`)
+
+| Function | What it does |
+|---|---|
+| `tpl_palette(colors)` | Named colours; afterwards every colour parameter accepts `"$name"` |
+| `tpl_text_style(name, font, size, weight, tracking, color, …)` | Named text style for `tpl_text(style: …)` |
+| `tpl_library()` | Show saved colours and styles |
+
+### Layout
+
+| Function | What it does |
+|---|---|
+| `tpl_place(id, anchor, margin?)` | Put a layer's visible box at top_left … bottom_right / center, `margin` px in |
+| `tpl_align(ids, edge, to?, gap?)` | left / center / right / top / middle / bottom, or below / above / left_of / right_of another layer |
+| `tpl_distribute(ids, axis, gap?)` | Even spacing along x or y |
+| `tpl_order(id, front|back|above|below, relativeTo?)` | Stacking |
+| `tpl_group(id, children)` | Invisible parent: animate it to move everything together |
+
+Layout moves keyframed motion with the layer, so it works before or after animating.
+
+### Motion and look
+
+| Function | What it does |
+|---|---|
+| `tpl_stagger(ids, preset, at, step)` | One preset on many layers, offset in time |
+| `tpl_loop(id, float|sway|spin|pulse|wiggle|blink, speed, amount)` | Continuous motion |
+| `tpl_reveal(id, wipe_right|wipe_left|wipe_down|wipe_up|iris, at, duration, hide?)` | Animated mask reveal or hide |
+| `tpl_line(id, x1, y1, x2, y2, color, width, drawAt?)` | A line that draws itself on |
+| `tpl_style(id, shadow|glow|outline|bevel|…, color, size, …)` | Layer styles |
+| `tpl_repeat(id, copies, offsetX, offsetY, rotation, …)` | Repeater: rows, grids, rings |
+| `tpl_camera(move, at, duration)` | 3D camera moves (push_in, drift_parallax, whip_pan, …) |
+| `tpl_motion_blur(on, ids?)` | Motion blur |
+
+### Using a template
+
+| Function | What it does |
+|---|---|
+| `tpl_fields()` | The editable fields |
+| `tpl_fill(values)` / `tpl_reset()` | Fill fields by id or label / back to defaults |
+| `tpl_batch(rows, format)` | One render per row of values (data-driven templates) |
+
 Layers are named by the `id` you give them, so every call reads like the
 design: `tpl_animate {"id":"Name bar","preset":"slide_in","at":0.1,"direction":"left"}`.
 
@@ -38,7 +79,9 @@ design: `tpl_animate {"id":"Name bar","preset":"slide_in","at":0.1,"direction":"
 
 `bridge/tests/template-mcp/lower-third.json` builds a complete lower third
 (bars, name, subtitle, icon, in/out animation, six editable fields) from 30
-function calls. Run it without Claude:
+function calls;  exercises every other function (palette, styles,
+layout, group, stagger, loops, reveal, line, repeater, fill and a two-row batch).
+Run one without Claude:
 
 ```bash
 node bridge/mcp-call.mjs --server templates script bridge/tests/template-mcp/lower-third.json --save-images bridge/out/template-mcp

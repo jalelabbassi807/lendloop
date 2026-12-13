@@ -167,7 +167,7 @@ const tools = [
       blendMode: { type: 'string', enum: ['normal', 'add', 'multiply', 'screen', 'overlay'] }, ...TIMING } } },
   { name: 'tpl_text', description: 'Add text. align "left": x is the LEFT edge; "center": x is the centre; "right": x is the right edge. y is the text centre line.',
     inputSchema: { type: 'object', required: ['id', 'text', 'x', 'y'], properties: {
-      id: ID, text: STR, x: NUM, y: NUM, font: { type: 'string', default: 'Inter' }, size: { type: 'number', default: 72 }, weight: { type: 'number', default: 800 },
+      id: ID, text: STR, x: NUM, y: NUM, style: { type: 'string', description: 'A saved text style (tpl_text_style); explicit params override it.' }, font: { type: 'string', default: 'Inter' }, size: { type: 'number', default: 72 }, weight: { type: 'number', default: 800 },
       color: COLOR, align: { type: 'string', enum: ['left', 'center', 'right'], default: 'center' }, tracking: { type: 'number', description: 'Letter spacing in px.' },
       stroke: COLOR, strokeWidth: NUM, rotation: NUM, opacity: { type: 'number', minimum: 0, maximum: 100 }, shadow: { type: 'boolean', description: 'Soft drop shadow.' }, ...TIMING } } },
   { name: 'tpl_icon', description: `Add a built-in icon: ${Object.keys(ICONS).join(', ')}. x/y centre, size in px.`,
@@ -208,6 +208,65 @@ const tools = [
   { name: 'tpl_export', description: `Render the active template to a file in ${OUT_DIR}: mov (ProRes 4444 with transparency, for editors), mp4, or png (one frame at \`at\`).`,
     inputSchema: { type: 'object', properties: { format: { type: 'string', enum: ['mov', 'mp4', 'png'], default: 'mov' }, at: NUM, fileName: STR } } },
 ];
+
+const ANCHORS = ['top_left', 'top', 'top_right', 'left', 'center', 'right', 'bottom_left', 'bottom', 'bottom_right'];
+tools.push(
+  { name: 'tpl_palette', description: 'Save named brand colours. Afterwards ANY colour parameter accepts "$name" (e.g. "$yellow"). Kept across sessions.',
+    inputSchema: { type: 'object', required: ['colors'], properties: { colors: { type: 'object', description: 'name → hex, e.g. {"yellow":"#FFCF2E","navy":"#14213D"}', additionalProperties: COLOR } } } },
+  { name: 'tpl_text_style', description: 'Save a named text style (font, size, weight, tracking, colour) for tpl_text\'s `style`. Kept across sessions.',
+    inputSchema: { type: 'object', required: ['name'], properties: { name: STR, font: STR, size: NUM, weight: NUM, tracking: NUM, color: COLOR, stroke: COLOR, strokeWidth: NUM, shadow: { type: 'boolean' } } } },
+  { name: 'tpl_library', description: 'Show the saved palette colours and text styles.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'tpl_place', description: 'Move a layer so its visible box sits at a frame position (top_left … bottom_right, center), `margin` px from the edges. Keyframed motion moves with it.',
+    inputSchema: { type: 'object', required: ['id', 'anchor'], properties: { id: ID, anchor: { type: 'string', enum: ANCHORS }, margin: { type: 'number', default: 80 }, marginX: NUM, marginY: NUM } } },
+  { name: 'tpl_align', description: 'Align layers\' visible boxes: edge left|center|right (horizontal) or top|middle|bottom (vertical), to the frame or to another layer (`to`).',
+    inputSchema: { type: 'object', required: ['ids', 'edge'], properties: { ids: { type: 'array', items: STR }, edge: { type: 'string', enum: ['left', 'center', 'right', 'top', 'middle', 'bottom', 'below', 'above', 'left_of', 'right_of'], description: 'below / above / left_of / right_of: sit next to `to` (centred on it), `gap` px away.' }, to: { type: 'string', description: '"frame" (default) or a layer id.' }, gap: { type: 'number', default: 0 } } } },
+  { name: 'tpl_distribute', description: 'Space layers evenly along x or y, in the order given: with `gap` px between boxes, or spread between the first and last.',
+    inputSchema: { type: 'object', required: ['ids', 'axis'], properties: { ids: { type: 'array', minItems: 2, items: STR }, axis: { type: 'string', enum: ['x', 'y'] }, gap: NUM } } },
+  { name: 'tpl_order', description: 'Change stacking: front, back, or above / below another layer.',
+    inputSchema: { type: 'object', required: ['id', 'position'], properties: { id: ID, position: { type: 'string', enum: ['front', 'back', 'above', 'below'] }, relativeTo: STR } } },
+  { name: 'tpl_group', description: 'Group layers under a new invisible parent, so animating the group moves/scales/rotates them together.',
+    inputSchema: { type: 'object', required: ['id', 'children'], properties: { id: ID, children: { type: 'array', items: STR }, x: NUM, y: NUM } } },
+  { name: 'tpl_stagger', description: 'Run one animation preset on several layers, each starting `step` seconds after the previous.',
+    inputSchema: { type: 'object', required: ['ids', 'preset', 'at'], properties: { ids: { type: 'array', items: STR }, preset: STR, at: NUM, step: { type: 'number', default: 0.08 }, duration: NUM, direction: { type: 'string', enum: ['left', 'right', 'up', 'down'] }, distance: NUM, amount: NUM, easing: STR } } },
+  { name: 'tpl_loop', description: 'Continuous motion for the whole template: float (up/down), sway (rock), spin, pulse (breathe), wiggle (jitter), blink. speed = cycles per second, amount = px / degrees / scale fraction.',
+    inputSchema: { type: 'object', required: ['id', 'motion'], properties: { id: ID, motion: { type: 'string', enum: ['float', 'sway', 'spin', 'pulse', 'wiggle', 'blink', 'none'] }, speed: { type: 'number', default: 0.5 }, amount: NUM } } },
+  { name: 'tpl_reveal', description: 'Reveal a layer with an animated mask: wipe_right (left→right), wipe_left, wipe_down, wipe_up, iris (circle opening), or the reverse to hide (hide:true).',
+    inputSchema: { type: 'object', required: ['id', 'style', 'at'], properties: { id: ID, style: { type: 'string', enum: ['wipe_right', 'wipe_left', 'wipe_down', 'wipe_up', 'iris'] }, at: NUM, duration: { type: 'number', default: 0.5 }, feather: { type: 'number', default: 0 }, hide: { type: 'boolean' } } } },
+  { name: 'tpl_line', description: 'A straight line from (x1,y1) to (x2,y2) that can draw itself on (draw: at / duration).',
+    inputSchema: { type: 'object', required: ['id', 'x1', 'y1', 'x2', 'y2'], properties: { id: ID, x1: NUM, y1: NUM, x2: NUM, y2: NUM, color: COLOR, width: { type: 'number', default: 6 }, cap: { type: 'string', enum: ['butt', 'round', 'square'], default: 'round' }, drawAt: NUM, drawDuration: { type: 'number', default: 0.5 }, ...TIMING } } },
+  { name: 'tpl_style', description: 'Layer style: shadow, inner_shadow, glow, inner_glow, outline (stroke around text/shapes), bevel, color_overlay, gradient_overlay, satin, glass.',
+    inputSchema: { type: 'object', required: ['id', 'style'], properties: { id: ID, style: { type: 'string', enum: ['shadow', 'inner_shadow', 'glow', 'inner_glow', 'outline', 'bevel', 'color_overlay', 'gradient_overlay', 'satin', 'glass'] }, color: COLOR, size: NUM, opacity: { type: 'number', minimum: 0, maximum: 1 }, distance: NUM, angle: NUM, spread: NUM } } },
+  { name: 'tpl_repeat', description: 'Repeat a SHAPE: copies, each offset by offsetX/offsetY px, rotation °, scale; opacity fading from startOpacity to endOpacity %. A ring: rotation = 360/copies with anchorX set.',
+    inputSchema: { type: 'object', required: ['id', 'copies'], properties: { id: ID, copies: NUM, offsetX: NUM, offsetY: NUM, rotation: NUM, scale: NUM, anchorX: NUM, anchorY: NUM, startOpacity: NUM, endOpacity: NUM } } },
+  { name: 'tpl_camera', description: 'A 3D camera move over the template: push_in, pull_out, drift_parallax, whip_pan, handheld_float, orbit_reveal, crash_zoom, crane_down, shake, dolly_zoom, tilt_reveal, arc_around.',
+    inputSchema: { type: 'object', required: ['move'], properties: { move: { type: 'string', enum: ['push_in', 'pull_out', 'push_in_slow', 'crash_zoom', 'drift_parallax', 'whip_pan', 'handheld_float', 'orbit_reveal', 'pull_back_reveal', 'crane_down', 'dolly_zoom', 'tilt_reveal', 'arc_around', 'shake'] }, at: NUM, duration: NUM, style: { type: 'string', enum: ['premium', 'minimal', 'bold', 'playful', 'cyberpunk'] } } } },
+  { name: 'tpl_motion_blur', description: 'Motion blur on (or off) for the template; optional layers to opt in.',
+    inputSchema: { type: 'object', required: ['on'], properties: { on: { type: 'boolean' }, ids: { type: 'array', items: STR }, shutterAngle: { type: 'number', default: 180 } } } },
+  { name: 'tpl_fields', description: 'List the active template\'s editable fields (id, label, kind, default).', inputSchema: { type: 'object', properties: {} } },
+  { name: 'tpl_fill', description: 'Fill the template\'s editable fields with values (by field id or label), as a user of the template would.',
+    inputSchema: { type: 'object', required: ['values'], properties: { values: { type: 'object', description: 'field id or label → value (text, hex colour, font name, 1/0 for toggles, scale multiplier).' } } } },
+  { name: 'tpl_reset', description: 'Put every editable field back to its default value.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'tpl_batch', description: 'Render one file per row of values (like After Effects data-driven templates): each row fills the fields, exports, then the template is reset.',
+    inputSchema: { type: 'object', required: ['rows'], properties: { rows: { type: 'array', maxItems: 100, items: { type: 'object', required: ['values'], properties: { values: { type: 'object' }, fileName: STR } } }, format: { type: 'string', enum: ['mov', 'mp4', 'png'], default: 'mp4' }, at: NUM } } },
+);
+
+// ── saved library: palette colours and text styles ──────────────────────────
+const LIB_FILE = path.join(OUT_DIR, 'template-library.json');
+function lib() {
+  try { return { palette: {}, styles: {}, align: {}, ...JSON.parse(fs.readFileSync(LIB_FILE, 'utf8')) }; } catch { return { palette: {}, styles: {}, align: {} }; }
+}
+function saveLib(l) { fs.mkdirSync(OUT_DIR, { recursive: true }); fs.writeFileSync(LIB_FILE, JSON.stringify(l, null, 2)); }
+/** Every "$name" string in a call's arguments becomes the palette colour. */
+function resolveColors(v, palette) {
+  if (typeof v === 'string' && v.startsWith('$')) {
+    const c = palette[v.slice(1)];
+    if (!c) throw new Error(`No palette colour "${v}". Saved: ${Object.keys(palette).map((k) => '$' + k).join(', ') || '(none — use tpl_palette)'}`);
+    return c;
+  }
+  if (Array.isArray(v)) return v.map((x) => resolveColors(x, palette));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolveColors(x, palette)]));
+  return v;
+}
 
 // ── handlers ─────────────────────────────────────────────────────────────────
 const H = {};
@@ -287,8 +346,12 @@ H.tpl_shape = async (a) => {
   return ok(`Shape "${a.id}" (${a.shape}) at ${a.x},${a.y}, ${a.width}×${a.height}.`);
 };
 
-H.tpl_text = async (a) => {
+H.tpl_text = async (args) => {
+  const st = args.style ? lib().styles[args.style] : undefined;
+  if (args.style && !st) throw new Error(`No text style "${args.style}". Saved: ${Object.keys(lib().styles).join(', ') || '(none — use tpl_text_style)'}`);
+  const a = { ...(st ?? {}), ...args };
   await ensureUnique(a.id);
+  const L = lib(); L.align[await layerKey(a.id)] = a.align ?? 'center'; saveLib(L);
   await call('create_layer', { kind: 'text', name: a.id, text: a.text, x: a.x, y: a.y, fill: a.color ?? '#FFFFFF', ...pick(a, ['stroke', 'strokeWidth']) });
   const l = await layer(a.id);
   const align = a.align ?? 'center';
@@ -352,7 +415,14 @@ H.tpl_animate = async (a) => {
     }
     return ok(`"${a.id}": ${a.preset} from ${t}s over ${d}s.`);
   }
-  const keyframes = keysFor(a.preset, l, a);
+  let keyframes = keysFor(a.preset, l, a);
+  if (l.kind === 'null') {
+    // A group's parent cannot fade: its opacity keys go to every child instead.
+    const kids = (await layers()).filter((c) => c.parent === l.id);
+    const fade = keyframes.filter((k) => k.prop === 'opacity');
+    keyframes = [...keyframes.filter((k) => k.prop !== 'opacity'),
+      ...kids.flatMap((c) => fade.map((k) => ({ ...k, nodeId: c.id, value: k.value === 0 ? 0 : (c.opacity ?? 100) })))];
+  }
   await call('set_keyframes', { keyframes });
   return ok(`"${a.id}": ${a.preset} at ${a.at}s over ${a.duration ?? 0.5}s (${keyframes.length} keys).`);
 };
@@ -424,7 +494,9 @@ H.tpl_export = async ({ format = 'mov', at, fileName }) => {
     'render', project, '--comp', comp.id, '--out', file,
     ...(format === 'mov' ? ['--format', 'mov', '--prores', '4444', '--transparent'] : []),
     ...(format === 'png' ? ['--format', 'png', '--range', `${Math.round((at ?? 0) * comp.fps)}-${Math.round((at ?? 0) * comp.fps)}`] : [])];
-  const env = { ...process.env, MOTION_EDITION: 'local', PREMATION_AI_PROVIDERS: 'off', PREMATION_ENGINE_PATH: process.env.PREMATION_ENGINE_PATH || engine, FFMPEG_PATH: process.env.FFMPEG_PATH || ffmpeg };
+  const env = { ...process.env, MOTION_EDITION: 'local', PREMATION_AI_PROVIDERS: 'off', PREMATION_ENGINE_PATH: process.env.PREMATION_ENGINE_PATH || engine, FFMPEG_PATH: process.env.FFMPEG_PATH || ffmpeg,
+    // The release's bundled fonts (Inter, …): a repo build has none, so exports would fall back to a system font.
+    ...(fs.existsSync(path.join(appDir, 'resources', 'fonts', 'fonts.json')) ? { PREMATION_FONTS_MANIFEST: process.env.PREMATION_FONTS_MANIFEST || path.join(appDir, 'resources', 'fonts', 'fonts.json') } : {}) };
   if (process.platform !== 'win32') args.splice(1, 0, '--no-sandbox');
   const log = await new Promise((resolve, reject) => {
     const p = spawn(electron, args, { env, cwd: REPO });
@@ -437,6 +509,291 @@ H.tpl_export = async ({ format = 'mov', at, fileName }) => {
   return ok(line);
 };
 
+// ── library ──────────────────────────────────────────────────────────────────
+H.tpl_palette = async ({ colors }) => {
+  const L = lib(); Object.assign(L.palette, colors); saveLib(L);
+  return ok(`Palette: ${Object.entries(L.palette).map(([k, v]) => `$${k} ${v}`).join(', ')}`);
+};
+H.tpl_text_style = async ({ name, ...style }) => {
+  const L = lib(); L.styles[name] = style; saveLib(L);
+  return ok(`Text style "${name}" saved: ${JSON.stringify(style)}`);
+};
+H.tpl_library = async () => {
+  const L = lib();
+  return ok(`Palette: ${Object.entries(L.palette).map(([k, v]) => `$${k} ${v}`).join(', ') || '(none)'}\nText styles:\n${Object.entries(L.styles).map(([k, v]) => `  ${k}: ${JSON.stringify(v)}`).join('\n') || '  (none)'}`);
+};
+
+// ── layout ───────────────────────────────────────────────────────────────────
+async function layerKey(id) {
+  const state = json(await call('get_app_state'));
+  const comp = await activeComp();
+  return `${state.project?.name}/${comp.name}/${id}`;
+}
+/** Visible boxes {x0,y0,w,h} by layer id. Corrects left/right-aligned text, which
+ *  inspect_layers reports as if it were centred on its x. */
+async function boxes(ids, t) {
+  const comp = await activeComp();
+  const r = json(await call('inspect_layers', { t: t ?? Math.min(comp.durationSeconds / 2, 2) }));
+  const L = lib(), out = {};
+  const state = json(await call('get_app_state'));
+  const scene = await layers();
+  const boxOf = (l) => {
+    if (l.kind === 'null') {
+      // A group: the union of everything under it.
+      const kids = scene.filter((c) => c.parent === l.id).map((c) => r.layers.find((x) => x.id === c.id)).filter(Boolean);
+      if (!kids.length) return { x0: l.bounds.x, y0: l.bounds.y, w: l.bounds.width, h: l.bounds.height };
+      const bs = kids.map(boxOf);
+      const x0 = Math.min(...bs.map((b) => b.x0)), y0 = Math.min(...bs.map((b) => b.y0));
+      return { x0, y0, w: Math.max(...bs.map((b) => b.x0 + b.w)) - x0, h: Math.max(...bs.map((b) => b.y0 + b.h)) - y0 };
+    }
+    const b = l.bounds;
+    let x0 = b.x;
+    if (l.kind === 'text') {
+      const align = L.align[`${state.project?.name}/${comp.name}/${l.name}`] ?? 'center';
+      const cx = b.x + b.width / 2;
+      x0 = align === 'left' ? cx : align === 'right' ? cx - b.width : b.x;
+    }
+    return { x0, y0: b.y, w: b.width, h: b.height };
+  };
+  for (const id of ids) {
+    const l = r.layers.find((x) => x.name === id);
+    if (!l) throw new Error(`No layer "${id}".`);
+    out[id] = { id: l.id, ...boxOf(l) };
+  }
+  return out;
+}
+/** Move a layer by dx/dy: its base position and every x / y keyframe. */
+async function shift(id, dx, dy) {
+  if (!dx && !dy) return;
+  const l = await layer(id);
+  await call('update_layer', { nodeId: l.id, x: l.x + dx, y: l.y + dy });
+  const animated = l.animated ?? [];
+  const tracks = animated.some((p) => p === 'x' || p === 'y') ? json((await call('read_tracks', { nodeId: l.id })).split('\n').slice(1).join('\n')) : [];
+  const keyframes = [];
+  for (const tr of Array.isArray(tracks) ? tracks : []) {
+    const d = tr.prop === 'x' ? dx : tr.prop === 'y' ? dy : 0;
+    if (!d) continue;
+    for (const [t, v, easing] of tr.keys) keyframes.push({ nodeId: l.id, prop: tr.prop, t, value: v + d, easing: ['linear', 'step', 'ease', 'easeIn', 'easeOut', 'easeInOut', 'bezier', 'hold'].includes(easing) && easing !== 'bezier' ? easing : 'easeInOut' });
+  }
+  if (keyframes.length) await call('set_keyframes', { keyframes });
+}
+
+H.tpl_place = async ({ id, anchor, margin = 80, marginX, marginY }) => {
+  const comp = await activeComp();
+  const b = (await boxes([id]))[id];
+  const mx = marginX ?? margin, my = marginY ?? margin;
+  const col = anchor.endsWith('left') || anchor === 'left' ? 'l' : anchor.endsWith('right') || anchor === 'right' ? 'r' : 'c';
+  const row = anchor.startsWith('top') ? 't' : anchor.startsWith('bottom') ? 'b' : 'm';
+  const tx = col === 'l' ? mx : col === 'r' ? comp.width - mx - b.w : (comp.width - b.w) / 2;
+  const ty = row === 't' ? my : row === 'b' ? comp.height - my - b.h : (comp.height - b.h) / 2;
+  await shift(id, Math.round(tx - b.x0), Math.round(ty - b.y0));
+  return ok(`"${id}" placed ${anchor} (box ${Math.round(tx)},${Math.round(ty)} ${Math.round(b.w)}×${Math.round(b.h)}).`);
+};
+
+H.tpl_align = async ({ ids, edge, to = 'frame', gap = 0 }) => {
+  const comp = await activeComp();
+  const relative = ['below', 'above', 'left_of', 'right_of'].includes(edge);
+  if (relative && to === 'frame') throw new Error(`"${edge}" needs \`to\`: the layer to sit ${edge.replace('_', ' ')}.`);
+  const bx = await boxes(to === 'frame' ? ids : [...ids, to]);
+  const ref = to === 'frame' ? { x0: 0, y0: 0, w: comp.width, h: comp.height } : bx[to];
+  for (const id of ids) {
+    if (id === to) continue;
+    const b = bx[id];
+    const cx = ref.x0 + ref.w / 2 - (b.x0 + b.w / 2), cy = ref.y0 + ref.h / 2 - (b.y0 + b.h / 2);
+    let dx = 0, dy = 0;
+    if (edge === 'left') dx = ref.x0 - b.x0;
+    else if (edge === 'right') dx = ref.x0 + ref.w - (b.x0 + b.w);
+    else if (edge === 'center') dx = cx;
+    else if (edge === 'top') dy = ref.y0 - b.y0;
+    else if (edge === 'bottom') dy = ref.y0 + ref.h - (b.y0 + b.h);
+    else if (edge === 'middle') dy = cy;
+    // Relative placement: next to the reference, centred on it across the other axis.
+    else if (edge === 'below') { dy = ref.y0 + ref.h + gap - b.y0; dx = cx; }
+    else if (edge === 'above') { dy = ref.y0 - gap - (b.y0 + b.h); dx = cx; }
+    else if (edge === 'right_of') { dx = ref.x0 + ref.w + gap - b.x0; dy = cy; }
+    else if (edge === 'left_of') { dx = ref.x0 - gap - (b.x0 + b.w); dy = cy; }
+    await shift(id, Math.round(dx), Math.round(dy));
+  }
+  return ok(`Aligned ${ids.join(', ')} — ${edge} ${to}${relative ? `, ${gap} px gap` : ''}.`);
+};
+
+H.tpl_distribute = async ({ ids, axis, gap }) => {
+  const bx = await boxes(ids);
+  const list = ids.map((id) => bx[id]);
+  const pos = (b) => (axis === 'x' ? b.x0 : b.y0), size = (b) => (axis === 'x' ? b.w : b.h);
+  let step = gap;
+  if (step === undefined) {
+    const span = pos(list.at(-1)) + size(list.at(-1)) - pos(list[0]);
+    step = (span - list.reduce((s, b) => s + size(b), 0)) / (list.length - 1);
+  }
+  let cursor = pos(list[0]);
+  for (const [i, id] of ids.entries()) {
+    const b = list[i];
+    const d = Math.round(cursor - pos(b));
+    await shift(id, axis === 'x' ? d : 0, axis === 'y' ? d : 0);
+    cursor += size(b) + step;
+  }
+  return ok(`Distributed ${ids.length} layers along ${axis}, ${Math.round(step)} px apart.`);
+};
+
+H.tpl_order = async ({ id, position, relativeTo }) => {
+  const l = await layer(id);
+  const pos = { front: 'top', back: 'bottom', above: 'above', below: 'below' }[position];
+  await call('reorder_layer', { nodeIds: [l.id], position: pos, ...(relativeTo ? { relativeTo: (await layer(relativeTo)).id } : {}) });
+  return ok(`"${id}" moved ${position}${relativeTo ? ` ${relativeTo}` : ''}.`);
+};
+
+H.tpl_group = async ({ id, children, x, y }) => {
+  await ensureUnique(id);
+  const ls = await layers();
+  const kids = children.map((c) => { const l = ls.find((v) => v.name === c); if (!l) throw new Error(`No layer "${c}".`); return l; });
+  const cx = x ?? kids.reduce((s, l) => s + l.x, 0) / kids.length;
+  const cy = y ?? kids.reduce((s, l) => s + l.y, 0) / kids.length;
+  await call('create_layer', { kind: 'null', name: id, x: cx, y: cy });
+  const g = await layer(id);
+  for (const k of kids) await call('reparent_layer', { nodeId: k.id, parentId: g.id });
+  return ok(`Group "${id}" at ${Math.round(cx)},${Math.round(cy)} holds ${children.join(', ')}. Animate "${id}" to move them together.`);
+};
+
+// ── motion ───────────────────────────────────────────────────────────────────
+H.tpl_stagger = async ({ ids, step = 0.08, at, ...rest }) => {
+  for (const [i, id] of ids.entries()) await H.tpl_animate({ ...rest, id, at: at + i * step });
+  return ok(`${rest.preset} on ${ids.length} layers from ${at}s, ${step}s apart.`);
+};
+
+H.tpl_loop = async ({ id, motion, speed = 0.5, amount }) => {
+  const l = await layer(id);
+  const w = `(time * ${speed} * 2 * Math.PI)`;
+  const set = (prop, expression) => call('set_expression', { nodeId: l.id, prop, expression });
+  if (motion === 'none') {
+    for (const p of ['y', 'rotation', 'scale', 'x', 'opacity']) await set(p, '').catch(() => {});
+    return ok(`"${id}": loops removed.`);
+  }
+  if (motion === 'float') await set('y', `value + Math.sin(${w}) * ${amount ?? 12}`);
+  if (motion === 'sway') await set('rotation', `value + Math.sin(${w}) * ${amount ?? 6}`);
+  if (motion === 'spin') await set('rotation', `value + time * ${speed} * 360`);
+  if (motion === 'pulse') await set('scale', `value * (1 + Math.sin(${w}) * ${amount ?? 0.05})`);
+  if (motion === 'wiggle') { await set('x', `wiggle(${speed * 4}, ${amount ?? 6})`); await set('y', `wiggle(${speed * 4}, ${amount ?? 6})`); }
+  if (motion === 'blink') await set('opacity', `Math.sin(${w}) > 0 ? value : 0`);
+  return ok(`"${id}": ${motion} loop (${speed}/s${amount !== undefined ? `, ${amount}` : ''}).`);
+};
+
+H.tpl_reveal = async ({ id, style, at, duration = 0.5, feather = 0, hide }) => {
+  const l = await layer(id);
+  const b = (await boxes([id], at + duration))[id];
+  const pad = 6 + feather;
+  const W = b.w + pad * 2, Hh = b.h + pad * 2;
+  const cx = b.x0 + b.w / 2 - l.x, cy = b.y0 + b.h / 2 - l.y; // box centre, layer px from the layer's position
+  let from, to;
+  if (style === 'iris') {
+    const D = Math.hypot(W, Hh);
+    from = { shape: 'ellipse', width: 1, height: 1, x: cx, y: cy };
+    to = { shape: 'ellipse', width: D, height: D, x: cx, y: cy };
+  } else {
+    const horiz = style === 'wipe_right' || style === 'wipe_left';
+    const sign = style === 'wipe_right' || style === 'wipe_down' ? -1 : 1;
+    from = horiz ? { shape: 'rectangle', width: 1, height: Hh, x: cx + sign * W / 2, y: cy } : { shape: 'rectangle', width: W, height: 1, x: cx, y: cy + sign * Hh / 2 };
+    to = { shape: 'rectangle', width: W, height: Hh, x: cx, y: cy };
+  }
+  if (hide) [from, to] = [to, from];
+  const created = await call('create_mask', { nodeId: l.id, shape: from.shape, width: from.width, height: from.height, x: from.x, y: from.y, feather });
+  const maskId = (created.match(/mask[_\w-]*\d[\w-]*/i) ?? created.match(/"maskId"\s*:\s*"([^"]+)"/))?.[0]?.replace(/^"maskId"\s*:\s*"|"$/g, '');
+  if (!maskId) throw new Error(`Could not read the mask id from: ${created.slice(0, 200)}`);
+  await call('update_mask', { nodeId: l.id, maskId, keys: [{ t: at, ...from }, { t: at + duration, ...to }] });
+  return ok(`"${id}": ${hide ? 'hide' : 'reveal'} ${style} from ${at}s over ${duration}s.`);
+};
+
+H.tpl_line = async (a) => {
+  await ensureUnique(a.id);
+  const len = Math.hypot(a.x2 - a.x1, a.y2 - a.y1);
+  const angle = (Math.atan2(a.y2 - a.y1, a.x2 - a.x1) * 180) / Math.PI;
+  await call('create_layer', { kind: 'shape', shape: 'line', name: a.id, x: (a.x1 + a.x2) / 2, y: (a.y1 + a.y2) / 2, width: len, height: 1, fill: 'none', stroke: a.color ?? '#FFFFFF', strokeWidth: a.width ?? 6, strokeCap: a.cap ?? 'round' });
+  const l = await layer(a.id);
+  if (Math.abs(angle) > 0.01) await call('update_layer', { nodeId: l.id, rotation: angle });
+  if (a.drawAt !== undefined) {
+    const r = await call('set_trim_path', { nodeId: l.id, start: 0, end: 0 });
+    const opId = r.match(/opId[":\s]+([\w-]+)/)?.[1] ?? r.match(/\b(op_[\w-]+|pathop_[\w-]+|[\w]+_\d+)\b/)?.[1];
+    if (!opId) throw new Error(`Could not read the trim id from: ${r.slice(0, 200)}`);
+    await call('set_keyframes', { keyframes: [
+      { nodeId: l.id, prop: `pathop.${opId}.end`, t: a.drawAt, value: 0, easing: 'easeInOut' },
+      { nodeId: l.id, prop: `pathop.${opId}.end`, t: a.drawAt + (a.drawDuration ?? 0.5), value: 100, easing: 'easeInOut' }] });
+  }
+  await setTiming(l.id, a.start, a.end);
+  return ok(`Line "${a.id}" (${Math.round(len)} px at ${Math.round(angle)}°)${a.drawAt !== undefined ? `, draws on at ${a.drawAt}s` : ''}.`);
+};
+
+H.tpl_style = async ({ id, style, ...p }) => {
+  const l = await layer(id);
+  const styleType = { shadow: 'drop_shadow', glow: 'outer_glow', outline: 'stroke' }[style] ?? style;
+  return ok(await call('apply_layer_style', { nodeId: l.id, styleType, ...pick(p, ['color', 'size', 'opacity', 'distance', 'angle', 'spread']) }));
+};
+
+H.tpl_repeat = async ({ id, copies, offsetX, offsetY, ...p }) => {
+  const l = await layer(id);
+  return ok(await call('add_repeater', { nodeId: l.id, copies, ...(offsetX !== undefined ? { positionX: offsetX } : {}), ...(offsetY !== undefined ? { positionY: offsetY } : {}), ...pick(p, ['rotation', 'scale', 'anchorX', 'anchorY', 'startOpacity', 'endOpacity']) }));
+};
+
+H.tpl_camera = async ({ move, at, duration, style }) =>
+  ok(await call('add_camera_move', { kind: move, ...(at !== undefined ? { startSec: at } : {}), ...(duration !== undefined ? { durationSec: duration } : {}), ...(style ? { style } : {}) }));
+
+H.tpl_motion_blur = async ({ on, ids = [], shutterAngle = 180 }) => {
+  await call('set_motion_blur', { enabled: on, shutterAngle, samples: 16 });
+  for (const id of ids) await call('set_motion_blur', { nodeId: (await layer(id)).id, enabled: on });
+  return ok(`Motion blur ${on ? 'on' : 'off'}${ids.length ? ` (${ids.join(', ')})` : ''}.`);
+};
+
+// ── using a template ─────────────────────────────────────────────────────────
+async function fieldList() {
+  return json(await call('get_template_fields')).fields ?? [];
+}
+H.tpl_fields = async () => {
+  const f = await fieldList();
+  return ok(f.length ? f.map((x) => `${x.id} — "${x.label}" (${x.kind}) default ${JSON.stringify(x.default)}`).join('\n') : 'This template has no editable fields yet (tpl_expose).');
+};
+async function writeField(f, value) {
+  for (const t of [f.target, ...(f.alsoTargets ?? [])]) {
+    const patch = f.kind === 'text' ? { text: String(value) }
+      : f.kind === 'color' ? { [t.prop === 'stroke' ? 'stroke' : 'fill']: String(value) }
+      : f.kind === 'font' ? { fontFamily: String(value) }
+      : f.kind === 'toggle' ? { visible: Number(value) !== 0 }
+      : f.kind === 'number' && t.prop === 'scale' ? { scaleX: Number(value), scaleY: Number(value) }
+      : null;
+    if (!patch) throw new Error(`Field "${f.label}" (${f.kind}) cannot be filled here.`);
+    await call('update_layer', { nodeId: t.nodeId, ...patch });
+  }
+}
+H.tpl_fill = async ({ values }) => {
+  const fields = await fieldList();
+  const done = [];
+  for (const [key, value] of Object.entries(values)) {
+    const f = fields.find((x) => x.id === key || x.label === key);
+    if (!f) throw new Error(`No field "${key}". Fields: ${fields.map((x) => `${x.id} ("${x.label}")`).join(', ')}`);
+    await writeField(f, value);
+    done.push(`${f.label} = ${JSON.stringify(value)}`);
+  }
+  return ok(`Filled: ${done.join(', ')}.`);
+};
+H.tpl_reset = async () => {
+  const fields = await fieldList();
+  for (const f of fields) await writeField(f, f.default);
+  return ok(`Reset ${fields.length} field(s) to their defaults.`);
+};
+H.tpl_batch = async ({ rows, format = 'mp4', at }) => {
+  const comp = await activeComp();
+  const out = [];
+  try {
+    for (const [i, row] of rows.entries()) {
+      await H.tpl_fill({ values: row.values });
+      const r = await H.tpl_export({ format, at, fileName: row.fileName ?? `${comp.name.replace(/[^\w-]+/g, '-')}-${String(i + 1).padStart(2, '0')}` });
+      out.push(textOf(r));
+    }
+  } finally {
+    await H.tpl_reset();
+    await call('save_project').catch(() => {});
+  }
+  return ok(out.join('\n'));
+};
+
 // ── server ───────────────────────────────────────────────────────────────────
 const server = new Server({ name: 'premation-templates', version: '1.0.0' }, { capabilities: { tools: {} } });
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
@@ -444,7 +801,8 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const fn = H[req.params.name];
   if (!fn) return { content: [{ type: 'text', text: `Unknown tool ${req.params.name}` }], isError: true };
   try {
-    return await fn(req.params.arguments ?? {});
+    const args = req.params.name === 'tpl_palette' ? req.params.arguments ?? {} : resolveColors(req.params.arguments ?? {}, lib().palette);
+    return await fn(args);
   } catch (err) {
     return { content: [{ type: 'text', text: String(err?.message ?? err) }], isError: true };
   }

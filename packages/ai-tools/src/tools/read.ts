@@ -160,7 +160,17 @@ export const inspectLayersDef: AiToolDef = {
   },
 };
 
+export const getTemplateFieldsDef: AiToolDef = {
+  name: 'get_template_fields',
+  kind: 'read',
+  description:
+    "The active composition's exposed template fields (Essential Graphics): id, label, kind, default and the " +
+    'layer property each one edits. Empty when the composition is not a template.',
+  inputSchema: { type: 'object', additionalProperties: false, properties: {} },
+};
+
 export const READ_TOOL_DEFS: readonly AiToolDef[] = [
+  getTemplateFieldsDef,
   describeSceneDef,
   readTracksDef,
   evaluateAtDef,

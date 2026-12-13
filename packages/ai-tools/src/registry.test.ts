@@ -218,9 +218,9 @@ describe('the tool surface itself', () => {
     // follow / style), tracking (track_point / attach_to_track), transcribe,
     // get_job_status, get_editor_context, describe_asset — every engine job the
     // user had and the model could not reach.
-    // +1: set_template_fields (Essential Graphics fields for templates).
-    expect(ALL_TOOL_DEFS).toHaveLength(86);
-    expect(ALL_TOOL_DEFS.filter((t) => t.kind === 'read')).toHaveLength(15);
+    // +2: set_template_fields / get_template_fields (Essential Graphics fields for templates).
+    expect(ALL_TOOL_DEFS).toHaveLength(87);
+    expect(ALL_TOOL_DEFS.filter((t) => t.kind === 'read')).toHaveLength(16);
     expect(ALL_TOOL_DEFS.filter((t) => t.kind === 'write')).toHaveLength(55);
     expect(ALL_TOOL_DEFS.filter((t) => t.kind === 'compose')).toHaveLength(16);
   });

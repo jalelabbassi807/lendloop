@@ -1,0 +1,62 @@
+[
+  {"tool":"tpl_palette","args":{"colors":{"yellow":"#FFCF2E","orange":"#FF7A1A","navy":"#14213D","white":"#FAFAF7","red":"#E62117"}}},
+  {"tool":"tpl_text_style","args":{"name":"button","font":"Inter","size":52,"weight":900,"tracking":2,"color":"$white"}},
+  {"tool":"tpl_text_style","args":{"name":"tag","font":"Inter","size":34,"weight":800,"tracking":8,"color":"$white","shadow":true}},
+  {"tool":"tpl_open_pack","args":{"name":"Ducky Templates"}},
+  {"tool":"tpl_delete_template","args":{"name":"Subscribe","missingOk":true}},
+  {"tool":"tpl_new","args":{"name":"Subscribe","duration":4,"background":"#3A4A6B"}},
+
+  {"tool":"tpl_shape","args":{"id":"Button","shape":"rect","x":960,"y":540,"width":440,"height":110,"cornerRadius":55,"fill":"$red"}},
+  {"tool":"tpl_text","args":{"id":"Label","text":"SUBSCRIBE","x":960,"y":542,"style":"button"}},
+  {"tool":"tpl_shape","args":{"id":"Bell circle","shape":"ellipse","x":1250,"y":540,"width":110,"height":110,"fill":"$yellow"}},
+  {"tool":"tpl_icon","args":{"id":"Bell","icon":"bell","x":1250,"y":540,"size":64,"color":"$navy"}},
+  {"tool":"tpl_shape","args":{"id":"Like circle","shape":"ellipse","x":1400,"y":540,"width":110,"height":110,"fill":"$yellow"}},
+  {"tool":"tpl_icon","args":{"id":"Like","icon":"like","x":1400,"y":540,"size":60,"color":"$navy"}},
+  {"tool":"tpl_text","args":{"id":"Channel","text":"DUCKYTHEGAMER","x":960,"y":440,"style":"tag"}},
+  {"tool":"tpl_line","args":{"id":"Underline","x1":760,"y1":470,"x2":1160,"y2":470,"color":"$yellow","width":6,"drawAt":0.4,"drawDuration":0.5}},
+  {"tool":"tpl_shape","args":{"id":"Spark","shape":"star","x":960,"y":540,"width":40,"height":40,"fill":"$yellow","points":5}},
+
+  {"tool":"tpl_style","args":{"id":"Button","style":"shadow","color":"#000000","size":24,"opacity":0.45,"distance":10,"angle":90}},
+  {"tool":"tpl_style","args":{"id":"Bell circle","style":"glow","color":"$yellow","size":30,"opacity":0.6}},
+  {"tool":"tpl_repeat","args":{"id":"Spark","copies":8,"rotation":45,"anchorX":-90,"startOpacity":100,"endOpacity":40}},
+
+  {"tool":"tpl_distribute","args":{"ids":["Button","Bell circle","Like circle"],"axis":"x","gap":30}},
+  {"tool":"tpl_align","args":{"ids":["Label"],"edge":"center","to":"Button"}},
+  {"tool":"tpl_align","args":{"ids":["Bell"],"edge":"center","to":"Bell circle"}},
+  {"tool":"tpl_align","args":{"ids":["Like"],"edge":"center","to":"Like circle"}},
+  {"tool":"tpl_group","args":{"id":"Callout","children":["Button","Label","Bell circle","Bell","Like circle","Like"]}},
+  {"tool":"tpl_place","args":{"id":"Callout","anchor":"bottom","margin":120}},
+  {"tool":"tpl_place","args":{"id":"Channel","anchor":"bottom","marginY":260}},
+  {"tool":"tpl_align","args":{"ids":["Underline"],"edge":"below","to":"Channel","gap":10}},
+  {"tool":"tpl_place","args":{"id":"Spark","anchor":"top_right","margin":230}},
+
+  {"tool":"tpl_animate","args":{"id":"Callout","preset":"slide_in","at":0,"duration":0.6,"direction":"down","distance":220}},
+  {"tool":"tpl_stagger","args":{"ids":["Bell circle","Like circle"],"preset":"pop_in","at":0.35,"step":0.1,"duration":0.4}},
+  {"tool":"tpl_reveal","args":{"id":"Channel","style":"wipe_right","at":0.3,"duration":0.45}},
+  {"tool":"tpl_animate","args":{"id":"Button","preset":"pulse","at":1.6,"duration":0.35,"amount":0.92}},
+  {"tool":"tpl_animate","args":{"id":"Bell","preset":"wiggle_rotate","at":2.0,"duration":0.7,"amount":18}},
+  {"tool":"tpl_loop","args":{"id":"Spark","motion":"spin","speed":0.25}},
+  {"tool":"tpl_loop","args":{"id":"Like","motion":"float","speed":0.8,"amount":5}},
+  {"tool":"tpl_animate","args":{"id":"Callout","preset":"slide_out","at":3.45,"duration":0.5,"direction":"down","distance":220}},
+  {"tool":"tpl_animate","args":{"id":"Channel","preset":"fade_out","at":3.4,"duration":0.3}},
+  {"tool":"tpl_animate","args":{"id":"Underline","preset":"fade_out","at":3.4,"duration":0.3}},
+  {"tool":"tpl_animate","args":{"id":"Spark","preset":"pop_out","at":3.5,"duration":0.3}},
+  {"tool":"tpl_motion_blur","args":{"on":true,"ids":["Callout"]}},
+
+  {"tool":"tpl_expose","args":{"id":"Label","label":"Button text","kind":"text"}},
+  {"tool":"tpl_expose","args":{"id":"Channel","label":"Channel name","kind":"text"}},
+  {"tool":"tpl_expose","args":{"id":"Button","label":"Button colour","kind":"color"}},
+  {"tool":"tpl_expose","args":{"id":"Bell circle","label":"Icon circles","kind":"color","alsoIds":["Like circle","Underline"]}},
+  {"tool":"tpl_expose","args":{"id":"Spark","label":"Show sparkle","kind":"toggle"}},
+  {"tool":"tpl_fields","args":{}},
+  {"tool":"tpl_save","args":{}},
+  {"tool":"tpl_filmstrip","args":{"cells":8}},
+
+  {"tool":"tpl_fill","args":{"values":{"Button text":"JOIN THE FLOCK","Button colour":"#7C3AED","Icon circles":"#22D3EE"}}},
+  {"tool":"tpl_preview","args":{"at":1.4,"size":960}},
+  {"tool":"tpl_reset","args":{}},
+  {"tool":"tpl_batch","args":{"format":"png","at":1.4,"rows":[
+    {"fileName":"subscribe-red","values":{"Button text":"SUBSCRIBE"}},
+    {"fileName":"subscribe-green","values":{"Button text":"FOLLOW","Button colour":"#16A34A","Channel name":"QUACKSBLOX"}}
+  ]}}
+]
