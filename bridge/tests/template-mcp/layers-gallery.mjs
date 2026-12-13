@@ -15,7 +15,7 @@ const require = createRequire(path.join(tpl, 'package.json'));
 const { Resvg } = require('@resvg/resvg-js');
 const { readLayers } = await import(new URL(`file:///${path.join(tpl, 'layers.mjs').replace(/\\/g, '/')}`).href);
 
-const args = process.argv.slice(2);
+const args = process.argv.slice(2).filter((a) => a !== '--overview');
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const out = opt('--out', 'E:\\AI\\template-pack\\layers\\gallery'), method = opt('--method', 'auto');
 const ffmpeg = process.env.FFMPEG_PATH || 'E:\\AI\\premation-dl\\app\\resources\\ffmpeg\\ffmpeg.exe';
@@ -27,12 +27,13 @@ const rgbaOf = (file, w, h) => {
   return r.status === 0 ? r.stdout : null;
 };
 fs.mkdirSync(out, { recursive: true });
-const rows = [];
-for (const file of inputs) {
+const overviewOnly = process.argv.includes('--overview');
+const rows = overviewOnly ? JSON.parse(fs.readFileSync(path.join(out, 'gallery.json'), 'utf8')) : [];
+for (const file of overviewOnly ? [] : inputs) {
   const slug = path.basename(file).replace(/\.[^.]+$/, '').replace(/[^\w-]+/g, '-');
   const dir = path.join(out, slug), t0 = Date.now();
   let doc;
-  try { doc = await readLayers(file, { outDir: dir, ffmpeg, method }); } catch (e) { rows.push({ file, error: e.message }); console.log(`${slug}: FAILED ${e.message}`); continue; }
+  try { doc = await readLayers(file, { outDir: dir, ffmpeg, method }); } catch (e) { rows.push({ file, failed: e.message }); console.log(`${slug}: FAILED ${e.message}`); continue; }
   const ms = Date.now() - t0;
   // Rebuild: every layer's SVG (or PNG for raster layers) stacked bottom → top at the picture's size.
   const W = doc.width, H = doc.height, k = Math.min(1, 480 / Math.max(W, H)), tw = Math.round(W * k), th = Math.round(H * k);
@@ -55,9 +56,9 @@ for (const file of inputs) {
   rows.push(row);
   console.log(`${slug.padEnd(30)} ${doc.source.padEnd(5)} layers ${String(row.layers).padStart(3)}  parts ${row.parts}  depth ${row.depth ? 'yes' : 'no '}  error ${err}%  ${(ms / 1000).toFixed(1)}s`);
 }
-fs.writeFileSync(path.join(out, 'gallery.json'), JSON.stringify(rows, null, 1));
+if (!overviewOnly) fs.writeFileSync(path.join(out, 'gallery.json'), JSON.stringify(rows, null, 1));
 // Overview: original | rebuilt | stats.
-const T = 260, ok = rows.filter((r) => !r.error), body = ok.map((r, i) => {
+const T = 260, ok = rows.filter((r) => !r.failed), body = ok.map((r, i) => {
   const y = i * (T + 10) + 10, dir = path.join(out, r.slug);
   const orig = spawnSync(ffmpeg, ['-v', 'error', '-i', r.file, '-frames:v', '1', '-vf', `scale=${T}:${T}:force_original_aspect_ratio=decrease`, '-f', 'image2pipe', '-vcodec', 'png', '-'], { maxBuffer: 1 << 26 }).stdout;
   const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');

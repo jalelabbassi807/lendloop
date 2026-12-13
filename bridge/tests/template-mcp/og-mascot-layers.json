@@ -1,46 +1,734 @@
 [
-  {"tool":"tpl_read_layers","args":{"file":"E:\\AI\\template-pack\\brand\\og-logo.jpg"}},
-  {"tool":"tpl_split_layer","args":{"file":"E:\\AI\\template-pack\\brand\\og-logo.jpg","layer":"Black object (centre)","name":"Hat","polygon":[[52,222],[60,204],[118,186],[132,178],[130,58],[278,58],[278,150],[310,150],[338,170],[330,212],[290,210],[262,204],[200,205],[140,209],[100,217]]}},
-  {"tool":"tpl_split_layer","args":{"file":"E:\\AI\\template-pack\\brand\\og-logo.jpg","layer":"Black object (centre)","name":"Head cap remnant","polygon":[[30,30],[370,30],[370,232],[284,230],[266,218],[200,209],[150,208],[112,208],[30,214]]}},
-  {"tool":"tpl_open_pack","args":{"name":"OG Production"}},
-  {"tool":"tpl_delete_template","args":{"name":"Mascot Shades","missingOk":true}},
-  {"tool":"tpl_new","args":{"name":"Mascot Shades","duration":6,"width":1080,"height":1080,"background":"#C8102E"}},
-  {"tool":"tpl_import_layers","args":{"file":"E:\\AI\\template-pack\\brand\\og-logo.jpg",
-    "rename":{"Black object (centre)":"Head","Hat":"Hat","White object (bottom centre)":"Face","White object (bottom centre) 2":"Collar","Black object (bottom centre)":"Shoulders","Black object (bottom centre) 2":"Lapel"},
-    "only":["Background","Magenta object (middle right)","Red part (top right)","Red part (middle left)","Red object (bottom left)","Red object (bottom left) 2","Red object (middle left)","Red part (middle left) 2","Red object (bottom left) 3","Black object (centre)","Black object (bottom centre)","Black object (bottom centre) 2","White object (bottom centre)","White object (bottom centre) 2","Hat"]}},
-  {"tool":"tpl_path","args":{"id":"Head top","scale":2.7,"box":[110,164,162,60],"paths":[{"d":"M113 222 C112 190 136 168 186 166 C236 166 268 186 268 222 Z","fill":"#0E0D0D"},{"d":"M113 216 C112 196 122 180 142 172 L147 171 C146 186 146 200 147 216 Z","fill":"#FBFAFA"}]}},
-  {"tool":"tpl_order","args":{"id":"Head top","position":"above","relativeTo":"Head"}},
-  {"tool":"tpl_order","args":{"id":"Hat","position":"front"}},
-  {"tool":"tpl_particles","args":{"id":"Stars","kind":"stars","color":"#FFD6DE","amount":30,"size":3}},
-  {"tool":"tpl_order","args":{"id":"Stars","position":"above","relativeTo":"Background"}},
-
-  {"tool":"tpl_keys","args":{"id":"Hat","prop":"y","keys":[{"t":0.8,"value":358,"easing":"easeOut"},{"t":1.15,"value":300,"easing":"easeInOut"},{"t":1.4,"value":306,"easing":"easeIn"},{"t":2.0,"value":-460}]}},
-  {"tool":"tpl_keys","args":{"id":"Hat","prop":"x","keys":[{"t":1.4,"value":500,"easing":"easeIn"},{"t":2.0,"value":1120}]}},
-  {"tool":"tpl_keys","args":{"id":"Hat","prop":"rotation","keys":[{"t":0.8,"value":0,"easing":"easeOut"},{"t":1.15,"value":-10,"easing":"easeInOut"},{"t":1.4,"value":-7,"easing":"easeIn"},{"t":2.0,"value":48}]}},
-
-  {"tool":"tpl_path","args":{"id":"Smile","scale":2.7,"box":[126,278,40,40],"paths":[{"d":"M131 303 Q144 313 155 303","stroke":"#0A0A0A","strokeWidth":3.2},{"d":"M155 303 L158 297","stroke":"#0A0A0A","strokeWidth":3},{"d":"M147 282 Q152 291 151 297","stroke":"#0A0A0A","strokeWidth":2.2}],"start":2.3}},
-  {"tool":"tpl_animate","args":{"id":"Smile","preset":"grow_x","at":2.3,"duration":0.3}},
-
-  {"tool":"tpl_path","args":{"id":"Glasses","scale":2.7,"box":[106,224,166,42],"start":3.0,"paths":[
-    {"d":"M262 233 L214 237","stroke":"#0A0A0A","strokeWidth":5},
-    {"d":"M262 233 L214 237","stroke":"#FF2A2A","strokeWidth":1.2,"opacity":0.8},
-    {"d":"M160 237 C165 234 168 234 172 237","stroke":"#0A0A0A","strokeWidth":4},
-    {"d":"M172 231 L216 232 L213 251 C211 259 205 261 197 261 L186 261 C178 261 173 256 172 248 Z","fill":"#0A0A0A"},
-    {"d":"M175 234 L212 235 L210 250 C208 256 204 258 197 258 L187 258 C180 258 176 254 175 247 Z","gradient":["#FF3B3B","#C2185B","#4A0E3E"],"angle":60},
-    {"d":"M110 231 L162 229 L160 252 C158 261 151 264 141 264 L124 264 C116 264 112 258 111 249 Z","fill":"#0A0A0A"},
-    {"d":"M114 234 L158 232 L156 251 C154 258 149 260 141 260 L125 260 C118 260 115 255 114 248 Z","gradient":["#FF3B3B","#C2185B","#4A0E3E"],"angle":60},
-    {"d":"M122 256 L140 236","stroke":"#FFFFFF","strokeWidth":2.2,"opacity":0.75},
-    {"d":"M131 258 L146 241","stroke":"#FFFFFF","strokeWidth":1.2,"opacity":0.5},
-    {"d":"M182 255 L197 238","stroke":"#FFFFFF","strokeWidth":1.8,"opacity":0.6},
-    {"d":"M110 231 L162 229 M172 231 L216 232","stroke":"#FF2A2A","strokeWidth":1,"opacity":0.9}]}},
-  {"tool":"tpl_keys","args":{"id":"Glasses","prop":"y","keys":[{"t":3.0,"value":-60,"easing":"overshoot"},{"t":3.45,"value":661.5}]}},
-  {"tool":"tpl_keys","args":{"id":"Glasses","prop":"rotation","keys":[{"t":3.0,"value":-25,"easing":"overshoot"},{"t":3.45,"value":0}]}},
-  {"tool":"tpl_shine","args":{"id":"Glasses","at":3.9,"duration":0.6,"width":120,"intensity":90}},
-  {"tool":"tpl_cam","args":{"id":"Drift","move":"float","intensity":0.5}},
-  {"tool":"tpl_cam","args":{"id":"Punch","move":"bounce_zoom","at":3.42,"duration":1.2,"intensity":0.5}},
-  {"tool":"tpl_flash","args":{"id":"Flash","at":3.42,"duration":0.18,"color":"#FFD6DE","peak":35}},
-  {"tool":"tpl_save","args":{}},
-  {"tool":"tpl_preview","args":{"at":2.8,"size":1080}},
-  {"tool":"tpl_filmstrip","args":{"cells":12}},
-  {"tool":"tpl_export","args":{"format":"mp4","fileName":"OG Mascot Shades (real layers)"}}
+ {
+  "tool": "tpl_read_layers",
+  "args": {
+   "file": "E:\\AI\\template-pack\\brand\\og-logo.jpg"
+  }
+ },
+ {
+  "tool": "tpl_split_layer",
+  "args": {
+   "file": "E:\\AI\\template-pack\\brand\\og-logo.jpg",
+   "layer": "Black object (centre)",
+   "name": "Hat",
+   "polygon": [
+    [
+     52,
+     222
+    ],
+    [
+     60,
+     204
+    ],
+    [
+     118,
+     186
+    ],
+    [
+     132,
+     178
+    ],
+    [
+     130,
+     58
+    ],
+    [
+     278,
+     58
+    ],
+    [
+     278,
+     150
+    ],
+    [
+     310,
+     150
+    ],
+    [
+     338,
+     170
+    ],
+    [
+     330,
+     212
+    ],
+    [
+     290,
+     210
+    ],
+    [
+     262,
+     204
+    ],
+    [
+     200,
+     205
+    ],
+    [
+     140,
+     209
+    ],
+    [
+     100,
+     217
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "tpl_split_layer",
+  "args": {
+   "file": "E:\\AI\\template-pack\\brand\\og-logo.jpg",
+   "layer": "Black object (centre)",
+   "name": "Head cap remnant",
+   "polygon": [
+    [
+     30,
+     30
+    ],
+    [
+     370,
+     30
+    ],
+    [
+     370,
+     232
+    ],
+    [
+     284,
+     230
+    ],
+    [
+     266,
+     218
+    ],
+    [
+     200,
+     209
+    ],
+    [
+     150,
+     208
+    ],
+    [
+     112,
+     208
+    ],
+    [
+     30,
+     214
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "tpl_open_pack",
+  "args": {
+   "name": "OG Production"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Mascot Shades",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Mascot Shades",
+   "duration": 6,
+   "width": 1080,
+   "height": 1080,
+   "background": "#C8102E"
+  }
+ },
+ {
+  "tool": "tpl_import_layers",
+  "args": {
+   "file": "E:\\AI\\template-pack\\brand\\og-logo.jpg",
+   "rename": {
+    "Black object (centre)": "Head",
+    "Hat": "Hat",
+    "White object (bottom centre)": "Face",
+    "White object (bottom centre) 2": "Collar",
+    "Black object (bottom centre)": "Shoulders",
+    "Black object (bottom centre) 2": "Lapel"
+   },
+   "only": [
+    "Background",
+    "Magenta object (middle right)",
+    "Red part (top right)",
+    "Red part (middle left)",
+    "Red object (bottom left)",
+    "Red object (bottom left) 2",
+    "Red object (middle left)",
+    "Red part (middle left) 2",
+    "Red object (bottom left) 3",
+    "Black object (centre)",
+    "Black object (bottom centre)",
+    "Black object (bottom centre) 2",
+    "White object (bottom centre)",
+    "White object (bottom centre) 2",
+    "Hat"
+   ]
+  }
+ },
+ {
+  "tool": "tpl_path",
+  "args": {
+   "id": "Head top",
+   "scale": 2.7,
+   "box": [
+    110,
+    152,
+    162,
+    72
+   ],
+   "paths": [
+    {
+     "d": "M113 222 C111 182 134 156 186 154 C238 154 268 178 268 222 Z",
+     "fill": "#0E0D0D"
+    },
+    {
+     "d": "M113 216 C112 190 122 170 142 160 L147 159 C146 180 146 200 147 216 Z",
+     "fill": "#FBFAFA"
+    }
+   ]
+  }
+ },
+ {
+  "tool": "tpl_order",
+  "args": {
+   "id": "Head top",
+   "position": "above",
+   "relativeTo": "Head"
+  }
+ },
+ {
+  "tool": "tpl_order",
+  "args": {
+   "id": "Hat",
+   "position": "front"
+  }
+ },
+ {
+  "tool": "tpl_particles",
+  "args": {
+   "id": "Stars",
+   "kind": "stars",
+   "color": "#FFD6DE",
+   "amount": 30,
+   "size": 3
+  }
+ },
+ {
+  "tool": "tpl_order",
+  "args": {
+   "id": "Stars",
+   "position": "above",
+   "relativeTo": "Background"
+  }
+ },
+ {
+  "tool": "tpl_path",
+  "args": {
+   "id": "Mouth",
+   "scale": 2.7,
+   "box": [
+    118,
+    302,
+    40,
+    20
+   ],
+   "start": 2.3,
+   "paths": [
+    {
+     "d": "M123 309 Q137 317 153 307",
+     "stroke": "#0A0A0A",
+     "strokeWidth": 3,
+     "cap": "round"
+    }
+   ]
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Mouth",
+   "preset": "grow_x",
+   "at": 2.3,
+   "duration": 0.35
+  }
+ },
+ {
+  "tool": "tpl_group",
+  "args": {
+   "id": "Character",
+   "children": [
+    "Head",
+    "Shoulders",
+    "Lapel",
+    "Head top",
+    "Face",
+    "Collar",
+    "Mouth"
+   ],
+   "x": 540,
+   "y": 760
+  }
+ },
+ {
+  "tool": "tpl_keys",
+  "args": {
+   "id": "Character",
+   "prop": "y",
+   "keys": [
+    {
+     "t": 0.55,
+     "value": 760,
+     "easing": "easeInOut"
+    },
+    {
+     "t": 0.8,
+     "value": 772,
+     "easing": "easeOut"
+    },
+    {
+     "t": 1.05,
+     "value": 756,
+     "easing": "easeInOut"
+    },
+    {
+     "t": 1.3,
+     "value": 760
+    },
+    {
+     "t": 3.45,
+     "value": 760,
+     "easing": "easeOut"
+    },
+    {
+     "t": 3.56,
+     "value": 771,
+     "easing": "easeInOut"
+    },
+    {
+     "t": 3.78,
+     "value": 757,
+     "easing": "easeInOut"
+    },
+    {
+     "t": 3.98,
+     "value": 760
+    }
+   ]
+  }
+ },
+ {
+  "tool": "tpl_keys",
+  "args": {
+   "id": "Character",
+   "prop": "rotation",
+   "keys": [
+    {
+     "t": 0.55,
+     "value": 0,
+     "easing": "easeInOut"
+    },
+    {
+     "t": 0.8,
+     "value": 1.5,
+     "easing": "easeOut"
+    },
+    {
+     "t": 1.1,
+     "value": -1,
+     "easing": "easeInOut"
+    },
+    {
+     "t": 1.4,
+     "value": 0
+    },
+    {
+     "t": 2.3,
+     "value": 0,
+     "easing": "easeOut"
+    },
+    {
+     "t": 2.5,
+     "value": -2,
+     "easing": "easeInOut"
+    },
+    {
+     "t": 2.9,
+     "value": 0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "tpl_keys",
+  "args": {
+   "id": "Hat",
+   "prop": "y",
+   "keys": [
+    {
+     "t": 0.8,
+     "value": 358,
+     "easing": "easeOut"
+    },
+    {
+     "t": 1.1,
+     "value": 312,
+     "easing": "easeInOut"
+    },
+    {
+     "t": 1.45,
+     "value": 318,
+     "easing": "easeOut"
+    },
+    {
+     "t": 2.2,
+     "value": -460
+    }
+   ]
+  }
+ },
+ {
+  "tool": "tpl_keys",
+  "args": {
+   "id": "Hat",
+   "prop": "x",
+   "keys": [
+    {
+     "t": 1.45,
+     "value": 500,
+     "easing": "linear"
+    },
+    {
+     "t": 2.2,
+     "value": 1160
+    }
+   ]
+  }
+ },
+ {
+  "tool": "tpl_keys",
+  "args": {
+   "id": "Hat",
+   "prop": "rotation",
+   "keys": [
+    {
+     "t": 0.8,
+     "value": 0,
+     "easing": "easeOut"
+    },
+    {
+     "t": 1.1,
+     "value": -12,
+     "easing": "easeInOut"
+    },
+    {
+     "t": 1.45,
+     "value": -6,
+     "easing": "easeIn"
+    },
+    {
+     "t": 2.2,
+     "value": 160
+    }
+   ]
+  }
+ },
+ {
+  "tool": "tpl_path",
+  "args": {
+   "id": "Glasses",
+   "scale": 2.7,
+   "box": [
+    106,
+    224,
+    166,
+    42
+   ],
+   "paths": [
+    {
+     "d": "M262 233 L214 237",
+     "stroke": "#0A0A0A",
+     "strokeWidth": 5
+    },
+    {
+     "d": "M262 233 L214 237",
+     "stroke": "#FF2A2A",
+     "strokeWidth": 1.2,
+     "opacity": 0.8
+    },
+    {
+     "d": "M160 237 C165 234 168 234 172 237",
+     "stroke": "#0A0A0A",
+     "strokeWidth": 4
+    },
+    {
+     "d": "M172 231 L216 232 L213 251 C211 259 205 261 197 261 L186 261 C178 261 173 256 172 248 Z",
+     "fill": "#0A0A0A"
+    },
+    {
+     "d": "M175 234 L212 235 L210 250 C208 256 204 258 197 258 L187 258 C180 258 176 254 175 247 Z",
+     "gradient": [
+      "#FF3B3B",
+      "#C2185B",
+      "#4A0E3E"
+     ],
+     "angle": 60
+    },
+    {
+     "d": "M110 231 L162 229 L160 252 C158 261 151 264 141 264 L124 264 C116 264 112 258 111 249 Z",
+     "fill": "#0A0A0A"
+    },
+    {
+     "d": "M114 234 L158 232 L156 251 C154 258 149 260 141 260 L125 260 C118 260 115 255 114 248 Z",
+     "gradient": [
+      "#FF3B3B",
+      "#C2185B",
+      "#4A0E3E"
+     ],
+     "angle": 60
+    },
+    {
+     "d": "M122 256 L140 236",
+     "stroke": "#FFFFFF",
+     "strokeWidth": 2.2,
+     "opacity": 0.75
+    },
+    {
+     "d": "M131 258 L146 241",
+     "stroke": "#FFFFFF",
+     "strokeWidth": 1.2,
+     "opacity": 0.5
+    },
+    {
+     "d": "M182 255 L197 238",
+     "stroke": "#FFFFFF",
+     "strokeWidth": 1.8,
+     "opacity": 0.6
+    },
+    {
+     "d": "M110 231 L162 229 M172 231 L216 232",
+     "stroke": "#FF2A2A",
+     "strokeWidth": 1,
+     "opacity": 0.9
+    }
+   ],
+   "start": 2.95
+  }
+ },
+ {
+  "tool": "tpl_keys",
+  "args": {
+   "id": "Glasses",
+   "prop": "y",
+   "keys": [
+    {
+     "t": 2.95,
+     "value": 420,
+     "easing": "easeIn"
+    },
+    {
+     "t": 3.3,
+     "value": 672,
+     "easing": "easeOut"
+    },
+    {
+     "t": 3.45,
+     "value": 661.5,
+     "easing": "easeOut"
+    },
+    {
+     "t": 3.56,
+     "value": 672.5,
+     "easing": "easeInOut"
+    },
+    {
+     "t": 3.78,
+     "value": 658.5,
+     "easing": "easeInOut"
+    },
+    {
+     "t": 3.98,
+     "value": 661.5
+    }
+   ]
+  }
+ },
+ {
+  "tool": "tpl_keys",
+  "args": {
+   "id": "Glasses",
+   "prop": "rotation",
+   "keys": [
+    {
+     "t": 2.95,
+     "value": -14,
+     "easing": "easeOut"
+    },
+    {
+     "t": 3.35,
+     "value": 3,
+     "easing": "easeInOut"
+    },
+    {
+     "t": 3.6,
+     "value": -1,
+     "easing": "easeInOut"
+    },
+    {
+     "t": 3.85,
+     "value": 0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Glasses",
+   "preset": "fade_in",
+   "at": 2.95,
+   "duration": 0.15
+  }
+ },
+ {
+  "tool": "tpl_motion_blur",
+  "args": {
+   "on": true,
+   "ids": [
+    "Hat",
+    "Glasses"
+   ],
+   "shutterAngle": 200
+  }
+ },
+ {
+  "tool": "tpl_shine",
+  "args": {
+   "id": "Glasses",
+   "at": 3.95,
+   "duration": 0.55,
+   "width": 120,
+   "intensity": 95
+  }
+ },
+ {
+  "tool": "tpl_icon",
+  "args": {
+   "id": "Sparkle",
+   "icon": "star",
+   "x": 338,
+   "y": 628,
+   "size": 46,
+   "color": "#FFFFFF",
+   "start": 4.05,
+   "end": 4.6
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Sparkle",
+   "preset": "pop_in",
+   "at": 4.05,
+   "duration": 0.2
+  }
+ },
+ {
+  "tool": "tpl_keys",
+  "args": {
+   "id": "Sparkle",
+   "prop": "rotation",
+   "keys": [
+    {
+     "t": 4.05,
+     "value": 0,
+     "easing": "linear"
+    },
+    {
+     "t": 4.6,
+     "value": 90
+    }
+   ]
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Sparkle",
+   "preset": "pop_out",
+   "at": 4.4,
+   "duration": 0.2
+  }
+ },
+ {
+  "tool": "tpl_cam",
+  "args": {
+   "id": "Push",
+   "move": "push_in",
+   "at": 0,
+   "duration": 6,
+   "intensity": 0.45
+  }
+ },
+ {
+  "tool": "tpl_cam",
+  "args": {
+   "id": "Punch",
+   "move": "bounce_zoom",
+   "at": 3.45,
+   "duration": 1,
+   "intensity": 0.45
+  }
+ },
+ {
+  "tool": "tpl_cam",
+  "args": {
+   "id": "Drift",
+   "move": "float",
+   "intensity": 0.4
+  }
+ },
+ {
+  "tool": "tpl_flash",
+  "args": {
+   "id": "Flash",
+   "at": 3.45,
+   "duration": 0.16,
+   "color": "#FFD6DE",
+   "peak": 30
+  }
+ },
+ {
+  "tool": "tpl_save",
+  "args": {}
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 2.8,
+   "size": 1080
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 12
+  }
+ },
+ {
+  "tool": "tpl_export",
+  "args": {
+   "format": "mp4",
+   "fileName": "OG Mascot Shades (real layers)"
+  }
+ }
 ]

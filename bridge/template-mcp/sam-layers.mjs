@@ -301,7 +301,7 @@ async function redraw(S2, mask, w, h) {
 }
 
 // ── layers ───────────────────────────────────────────────────────────────────
-export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, parts = true, crops = false }) {
+export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, parts = true, crops = false, details = true }) {
   const img = decodeRgba(file, ffmpeg);
   const { w, h, rgba } = img, n = w * h;
   const S = await samSession(img, 'slim');
@@ -312,6 +312,8 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
   // Objects, largest first (a later, smaller mask lies on top of an earlier, larger one). A mask spanning
   // three frame edges and a third of the frame is the background itself, not an object on it.
   const edgesOf = (m) => { let t = 0, b = 0, l = 0, r = 0; for (let x = 0; x < w; x++) { t += m[x]; b += m[(h - 1) * w + x]; } for (let y = 0; y < h; y++) { l += m[y * w]; r += m[y * w + w - 1]; } return [t / w, b / w, l / h, r / h].filter((v) => v > 0.5).length; };
+  const opaque = new Uint8Array(n); let opaqueCount = 0; for (let p = 0; p < n; p++) if (rgba[p * 4 + 3] >= 128) { opaque[p] = 1; opaqueCount++; }
+  for (const m of sam.masks) for (let p = 0; p < n; p++) if (!opaque[p]) m.mask[p] = 0;
   let objs = sam.masks.map((m) => ({ ...m, area: m.mask.reduce((s, v) => s + v, 0) / n })).filter((m) => m.area < 0.98 && m.area >= minVisible && !(m.area > 0.3 && edgesOf(m.mask) >= 2)).sort((a, b) => b.area - a.area);
   // Texture is not a layer: a proposal whose colour hardly differs from the ring just outside it (ΔE < 10).
   const labOf = (r0, g0, b0) => { const L = [r0, g0, b0].map((c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); const fl = (t) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116); const X = fl((0.4124 * L[0] + 0.3576 * L[1] + 0.1805 * L[2]) / 0.95047), Y = fl(0.2126 * L[0] + 0.7152 * L[1] + 0.0722 * L[2]), Z = fl((0.0193 * L[0] + 0.1192 * L[1] + 0.9505 * L[2]) / 1.08883); return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
@@ -389,7 +391,7 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
   // The background's own pixels: owned by nothing and 2 px clear of every object (no edge fringes).
   const nearObj = new Uint8Array(n);
   for (let p = 0; p < n; p++) if (owner[p] >= 0) { const x = p % w, y = (p - x) / w; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h) nearObj[yy * w + xx] = 1; } }
-  const all = [{ background: true, mask: new Uint8Array(n).fill(1), visibleOf: (p) => owner[p] < 0 && !nearObj[p] }, ...objs.map((m, i) => ({ ...m, index: i, visibleOf: (p) => owner[p] === i }))];
+  const all = [{ background: true, mask: opaque, visibleOf: (p) => owner[p] < 0 && !nearObj[p] }, ...objs.map((m, i) => ({ ...m, index: i, visibleOf: (p) => owner[p] === i }))];
   const layers = [];
   for (const L of all) {
     let vis = 0, tot = 0, x0 = w, y0 = h, x1 = -1, y1 = -1, cr = 0, cg = 0, cb = 0; const ds = [];
@@ -425,6 +427,29 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
     let moved = false;
     for (let i = 0; i < layers.length && !moved; i++) for (let j = i + 1; j < layers.length; j++) if (held(layers[i], layers[j])) { const [a] = layers.splice(i, 1); layers.splice(j, 0, a); moved = true; break; }
     if (!moved) break;
+  }
+  // Photographic layers (a lot of colour variation inside) are traced with more detail.
+  for (const l of layers) {
+    let s1 = 0, s2 = 0, c = 0; for (let p = 0; p < n; p += 3) if (l.rgba[p * 4 + 3]) { const v = rgba[p * 4] * 0.3 + rgba[p * 4 + 1] * 0.59 + rgba[p * 4 + 2] * 0.11; s1 += v; s2 += v * v; c++; }
+    l.photo = c > 50 && Math.sqrt(Math.max(0, s2 / c - (s1 / c) ** 2)) > 28;
+  }
+  // Line art and details: what the stacked layers do not explain (outlines, eyes, text, stars) — the pixels
+  // where the rebuilt picture differs clearly from the original — become one layer on top.
+  if (details) {
+    const comp = new Uint8Array(n * 3);
+    for (const l of layers) for (let p = 0; p < n; p++) if (l.rgba[p * 4 + 3]) { comp[p * 3] = l.rgba[p * 4]; comp[p * 3 + 1] = l.rgba[p * 4 + 1]; comp[p * 3 + 2] = l.rgba[p * 4 + 2]; }
+    const det = new Uint8Array(n * 4); let cnt = 0;
+    for (let p = 0; p < n; p++) {
+      if (!opaque[p]) continue;
+      const d = Math.abs(comp[p * 3] - rgba[p * 4]) + Math.abs(comp[p * 3 + 1] - rgba[p * 4 + 1]) + Math.abs(comp[p * 3 + 2] - rgba[p * 4 + 2]);
+      if (d > 150) { det[p * 4] = rgba[p * 4]; det[p * 4 + 1] = rgba[p * 4 + 1]; det[p * 4 + 2] = rgba[p * 4 + 2]; det[p * 4 + 3] = 255; cnt++; }
+    }
+    if (cnt > 0.0005 * n) {
+      let x0 = w, y0 = h, x1 = -1, y1 = -1, cr = 0, cg = 0, cb = 0;
+      for (let p = 0; p < n; p++) if (det[p * 4 + 3]) { const x = p % w, y = (p - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; cr += det[p * 4]; cg += det[p * 4 + 1]; cb += det[p * 4 + 2]; }
+      layers.push({ background: false, details: true, rgba: det, bbox: { x: x0 / img.k, y: y0 / img.k, width: (x1 - x0 + 1) / img.k, height: (y1 - y0 + 1) / img.k }, visible: 1, area: cnt / n,
+        colour: '#' + [cr, cg, cb].map((v) => Math.round(v / cnt).toString(16).padStart(2, '0')).join('').toUpperCase(), depth: null });
+    }
   }
   layers.forEach((l, z) => { l.z = z; });
   return { img, layers, depthUsed: !!depth, sam: { model: S2 ? 'SlimSAM-77 proposals, SAM 2.1 tiny masks' : S.model, redrawn, clicks: sam.clicks, objects: sam.masks.length, cropParts, parts: partCount, encoderMs: S.encMs } };

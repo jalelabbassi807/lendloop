@@ -246,11 +246,11 @@ async function samDoc(file, outDir, ffmpeg, sam, trace) {
     const crop = new Uint8Array(bw * bh * 4);
     for (let y = 0; y < bh; y++) crop.set(L.rgba.subarray(((by + y) * img.w + bx) * 4, ((by + y) * img.w + bx + bw) * 4), y * bw * 4);
     const cname = colourName(L.colour ?? '#000000'), cx = L.bbox.x + L.bbox.width / 2, cy = L.bbox.y + L.bbox.height / 2;
-    let name = L.background ? 'Background' : `${cname[0].toUpperCase() + cname.slice(1)} ${L.part ? 'part' : 'object'} (${where(cx, cy, W, H)})`;
+    let name = L.details ? 'Line art and details' : L.background ? 'Background' : `${cname[0].toUpperCase() + cname.slice(1)} ${L.part ? 'part' : 'object'} (${where(cx, cy, W, H)})`;
     used.set(name, (used.get(name) ?? 0) + 1); if (used.get(name) > 1) name += ` ${used.get(name)}`;
     const id = `layer-${String(layers.length + 1).padStart(2, '0')}-${slug(name)}`;
     sam.writePng(path.join(outDir, `${id}.png`), bw, bh, crop, ffmpeg);
-    if (L.background) {
+    if (L.background && L.visible > 0 && img.rgba && (() => { let t0 = 0; for (let i = 3; i < img.rgba.length; i += 4) if (img.rgba[i] < 128) t0++; return t0 < 0.02 * img.w * img.h; })()) {
       // The background as a smooth gradient: colour = a + b·x + c·y fitted (least squares) to 16×16 cell means.
       const G = 16, cells = [];
       for (let gy = 0; gy < G; gy++) for (let gx = 0; gx < G; gx++) { let r0 = 0, g0 = 0, b0 = 0, c = 0; for (let y = Math.floor(gy * img.h / G); y < Math.floor((gy + 1) * img.h / G); y++) for (let x = Math.floor(gx * img.w / G); x < Math.floor((gx + 1) * img.w / G); x++) { const i = (y * img.w + x) * 4; r0 += L.rgba[i]; g0 += L.rgba[i + 1]; b0 += L.rgba[i + 2]; c++; } if (c) cells.push([(gx + 0.5) / G, (gy + 0.5) / G, r0 / c, g0 / c, b0 / c]); }
@@ -263,12 +263,12 @@ async function samDoc(file, outDir, ffmpeg, sam, trace) {
       layers.push({ id, name, z: layers.length, type: 'vector', source: 'sam', bbox: round(L.bbox), center: { x: r2(cx), y: r2(cy) }, area: 1, visibleShare: r2(L.visible), colour: L.colour, colourName: cname, fill: { type: 'gradient', kind: 'linear', stops: stops.map((c, k) => ({ offset: k / 2, color: c })) }, opacity: 1, blendMode: 'normal', visible: true, ...(L.depth != null ? { depth: r4(L.depth) } : {}), svg: `${id}.svg`, png: `${id}.png` });
       continue;
     }
-    const traced = await vectorize(fs.readFileSync(path.join(outDir, `${id}.png`)), { colorMode: ColorMode.Color, hierarchical: Hierarchical.Stacked, mode: PathSimplifyMode.Spline, maxIterations: 10, pathPrecision: 2, ...(TRACE_PRESETS[trace] ?? TRACE_PRESETS.logo) });
+    const traced = await vectorize(fs.readFileSync(path.join(outDir, `${id}.png`)), { colorMode: ColorMode.Color, hierarchical: Hierarchical.Stacked, mode: PathSimplifyMode.Spline, maxIterations: 10, pathPrecision: 2, ...(TRACE_PRESETS[L.photo ? 'detailed' : L.details ? 'poster' : trace] ?? TRACE_PRESETS.logo), ...(L.details ? { filterSpeckle: 1 } : {}) });
     const paths = traced.replace(/<\?xml[^>]*>|<!--[^>]*-->/g, '').replace(/<\/?svg[^>]*>/g, '');
     const svg = svgDoc(W, H, `<g transform="translate(${L.bbox.x},${L.bbox.y}) scale(${1 / img.k})">${paths}</g>`);
     fs.writeFileSync(path.join(outDir, `${id}.svg`), svg);
     layers.push({ id, name, z: layers.length, type: 'vector', source: 'sam', bbox: round(L.bbox), center: { x: r2(cx), y: r2(cy) }, area: r4(L.area), visibleShare: r2(L.visible), colour: L.colour, colourName: cname,
-      fill: { type: 'solid', color: L.colour }, opacity: 1, blendMode: 'normal', visible: true, ...(L.depth != null ? { depth: r4(L.depth) } : {}),
+      fill: { type: L.photo ? 'photo' : 'solid', color: L.colour }, ...(L.details ? { details: true } : {}), opacity: 1, blendMode: 'normal', visible: true, ...(L.depth != null ? { depth: r4(L.depth) } : {}),
       ...(L.part ? { part: true, parent: r.layers.find((p) => p.index === L.parentIndex)?.z } : {}), ...(L.iou ? { confidence: r2(L.iou) } : {}), svg: `${id}.svg`, png: `${id}.png` });
   }
   // parent: z of the parent layer → its name
