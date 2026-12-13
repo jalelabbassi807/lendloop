@@ -129,10 +129,14 @@ export async function readLayers(file, { outDir, ffmpeg, trace = 'logo', minArea
   const ext = path.extname(file).toLowerCase();
   fs.mkdirSync(outDir, { recursive: true });
   for (const f of fs.readdirSync(outDir)) if (/^layer-|^sheet\.png$|^layers\.json$|^traced\.svg$/.test(f)) fs.rmSync(path.join(outDir, f));
-  let doc;
+  let doc, pic = null;
   const sam = await import('./sam-layers.mjs');
   if (ext === '.psd' || ext === '.psb') doc = readPsdLayers(file, outDir, ffmpeg);
-  else if (ext !== '.svg' && method !== 'trace' && fs.existsSync(path.join(sam.samModelDir(), 'vision_encoder_quantized.onnx'))) doc = await samDoc(file, outDir, ffmpeg, sam, trace, maxLayers, fold);
+  else if (ext !== '.svg' && method !== 'trace' && fs.existsSync(path.join(sam.samModelDir(), 'vision_encoder_quantized.onnx'))) {
+    // Detect first (Florence-2): its boxes become SAM box prompts for the subjects, and name the layers after.
+    if (semantic) { try { pic = await (await import('./semantic.mjs')).describePicture(file); } catch { pic = null; } }
+    doc = await samDoc(file, outDir, ffmpeg, sam, trace, maxLayers, fold, pic?.objects ?? []);
+  }
   else {
     let svgText, source;
     if (ext === '.svg') { svgText = fs.readFileSync(file, 'utf8'); source = 'svg'; }
@@ -148,7 +152,7 @@ export async function readLayers(file, { outDir, ffmpeg, trace = 'logo', minArea
   doc.sheet = path.join(outDir, 'sheet.png');
   // Names by meaning for pictures read from pixels (PSD / SVG keep their authors' names).
   if (semantic && (doc.source === 'sam' || doc.source === 'trace')) {
-    try { await (await import('./semantic.mjs')).nameLayers(doc, outDir); } catch (e) { doc.namingError = String(e.message ?? e).slice(0, 200); }
+    try { await (await import('./semantic.mjs')).nameLayers(doc, outDir, { pic }); } catch (e) { doc.namingError = String(e.message ?? e).slice(0, 200); }
   }
   writeSheet(doc, file, ffmpeg);
   fs.writeFileSync(path.join(outDir, 'layers.json'), JSON.stringify(doc, null, 1));
@@ -241,16 +245,18 @@ function writeSheet(doc, file, ffmpeg) {
 }
 
 // ── flat picture → layers with Segment Anything (+ Depth Anything when installed) ─
-async function samDoc(file, outDir, ffmpeg, sam, trace, maxLayers, fold) {
-  const r = await sam.samLayers(file, { ffmpeg, maxLayers, fold });
+async function samDoc(file, outDir, ffmpeg, sam, trace, maxLayers, fold, subjects) {
+  const r = await sam.samLayers(file, { ffmpeg, maxLayers, fold, subjects });
   const { img } = r, W = img.W0, H = img.H0, layers = [], used = new Map();
   for (const L of r.layers) {
     // The layer's own pixels (hidden part filled), cropped to its bounds, traced to vector.
     const bx = Math.round(L.bbox.x * img.k), by = Math.round(L.bbox.y * img.k), bw = Math.max(1, Math.round(L.bbox.width * img.k)), bh = Math.max(1, Math.round(L.bbox.height * img.k));
-    const crop = new Uint8Array(bw * bh * 4);
-    for (let y = 0; y < bh; y++) crop.set(L.rgba.subarray(((by + y) * img.w + bx) * 4, ((by + y) * img.w + bx + bw) * 4), y * bw * 4);
+    const crop = new Uint8Array(bw * bh * 4), cleanCrop = L.clean ? new Uint8Array(bw * bh * 4) : null;
+    for (let y = 0; y < bh; y++) { crop.set(L.rgba.subarray(((by + y) * img.w + bx) * 4, ((by + y) * img.w + bx + bw) * 4), y * bw * 4); if (cleanCrop) cleanCrop.set(L.clean.subarray(((by + y) * img.w + bx) * 4, ((by + y) * img.w + bx + bw) * 4), y * bw * 4); }
     const cname = colourName(L.colour ?? '#000000'), cx = L.bbox.x + L.bbox.width / 2, cy = L.bbox.y + L.bbox.height / 2;
-    let name = L.details ? 'Line art and details' : L.base ? 'Base' : L.background ? 'Background' : `${cname[0].toUpperCase() + cname.slice(1)} ${L.part ? 'part' : 'object'} (${where(cx, cy, W, H)})`;
+    const planesBy = r.layers.filter((x) => x.plane != null).sort((a, b) => a.planeDepth - b.planeDepth);
+    const planeName = L.plane != null ? (planesBy.length === 1 ? 'Middle plane' : planesBy.indexOf(L) === 0 ? 'Far plane' : planesBy.indexOf(L) === planesBy.length - 1 ? 'Near plane' : 'Middle plane') : null;
+    let name = L.subject ? L.subject[0].toUpperCase() + L.subject.slice(1) : planeName ? planeName : L.details ? 'Line art and details' : L.base ? 'Base' : L.background ? 'Background' : `${cname[0].toUpperCase() + cname.slice(1)} ${L.part ? 'part' : 'object'} (${where(cx, cy, W, H)})`;
     used.set(name, (used.get(name) ?? 0) + 1); if (used.get(name) > 1) name += ` ${used.get(name)}`;
     const id = `layer-${String(layers.length + 1).padStart(2, '0')}-${slug(name)}`;
     sam.writePng(path.join(outDir, `${id}.png`), bw, bh, crop, ffmpeg);
@@ -262,17 +268,28 @@ async function samDoc(file, outDir, ffmpeg, sam, trace, maxLayers, fold) {
       let dx = fit.reduce((s0, f) => s0 + f.bx * Math.sign(f.bx + f.by || 1) * Math.abs(f.bx), 0), dy = fit.reduce((s0, f) => s0 + f.by * Math.sign(f.bx + f.by || 1) * Math.abs(f.by), 0); const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
       const ts = [0, 0.5, 1].map((t) => [0.5 + (t - 0.5) * dx * 1.2, 0.5 + (t - 0.5) * dy * 1.2]);
       const stops = ts.map(([u, v]) => hex(...fit.map((f) => f.a + f.bx * u + f.by * v)));
+      // How far the plane gradient is from the real background (a photo backdrop has light falloff, texture, bokeh).
+      let gradErr = 0; { let d = 0, c = 0; for (let y = 0; y < img.h; y += 3) for (let x = 0; x < img.w; x += 3) { const i = (y * img.w + x) * 4; if (!L.rgba[i + 3]) continue; const u = (x + 0.5) / img.w, v = (y + 0.5) / img.h; for (let ch = 0; ch < 3; ch++) d += Math.abs(fit[ch].a + fit[ch].bx * u + fit[ch].by * v - L.rgba[i + ch]); c++; } gradErr = c ? d / (c * 3 * 255) : 0; }
       const svgBg = svgDoc(W, H, `<rect width="${W}" height="${H}" fill="url(#bg)"/>`, `<linearGradient id="bg" x1="${r2(ts[0][0])}" y1="${r2(ts[0][1])}" x2="${r2(ts[2][0])}" y2="${r2(ts[2][1])}">${stops.map((c, k) => `<stop offset="${k / 2}" stop-color="${c}"/>`).join('')}</linearGradient>`);
       fs.writeFileSync(path.join(outDir, `${id}.svg`), svgBg);
-      layers.push({ id, name, z: layers.length, type: 'vector', source: 'sam', bbox: round(L.bbox), center: { x: r2(cx), y: r2(cy) }, area: 1, visibleShare: r2(L.visible), colour: L.colour, colourName: cname, fill: { type: 'gradient', kind: 'linear', stops: stops.map((c, k) => ({ offset: k / 2, color: c })) }, opacity: 1, blendMode: 'normal', visible: true, ...(L.depth != null ? { depth: r4(L.depth) } : {}), svg: `${id}.svg`, png: `${id}.png` });
+      layers.push({ id, name, z: layers.length, type: 'vector', source: 'sam', bbox: round(L.bbox), center: { x: r2(cx), y: r2(cy) }, area: 1, visibleShare: r2(L.visible), colour: L.colour, colourName: cname, fill: { type: gradErr > 0.03 ? 'photo' : 'gradient', kind: 'linear', stops: stops.map((c, k) => ({ offset: k / 2, color: c })) }, vectorError: r4(gradErr), opacity: 1, blendMode: 'normal', visible: true, ...(L.depth != null ? { depth: r4(L.depth) } : {}), svg: `${id}.svg`, png: `${id}.png` });
       continue;
     }
-    const traced = await vectorize(fs.readFileSync(path.join(outDir, `${id}.png`)), { colorMode: ColorMode.Color, hierarchical: Hierarchical.Stacked, mode: PathSimplifyMode.Spline, maxIterations: 10, pathPrecision: 2, ...(TRACE_PRESETS[L.photo ? 'detailed' : L.details || L.hasDetail ? 'poster' : trace] ?? TRACE_PRESETS.logo), ...(L.details ? { filterSpeckle: 1 } : {}) });
+    // The trace reads the clean version (flat colours, no fringes) when there is one.
+    if (cleanCrop) sam.writePng(path.join(outDir, `${id}.clean.png`), bw, bh, cleanCrop, ffmpeg);
+    const traced = await vectorize(fs.readFileSync(path.join(outDir, cleanCrop ? `${id}.clean.png` : `${id}.png`)), { colorMode: ColorMode.Color, hierarchical: Hierarchical.Stacked, mode: PathSimplifyMode.Spline, maxIterations: 10, pathPrecision: 2, ...(TRACE_PRESETS[L.photo ? 'detailed' : L.details || L.hasDetail ? 'poster' : trace] ?? TRACE_PRESETS.logo), ...(L.details ? { filterSpeckle: 1 } : {}) });
     const paths = traced.replace(/<\?xml[^>]*>|<!--[^>]*-->/g, '').replace(/<\/?svg[^>]*>/g, '');
     const svg = svgDoc(W, H, `<g transform="translate(${L.bbox.x},${L.bbox.y}) scale(${1 / img.k})">${paths}</g>`);
+    // What tracing would lose: the traced layer drawn at the crop's size against the layer's real pixels
+    // (mean absolute colour difference inside the layer). Visible loss (gradients banding, photo texture) → real pixels.
+    let vectorError = 0;
+    { const rs = new Resvg(svgDoc(bw, bh, `<g transform="translate(${-bx},${-by})"><g transform="scale(${img.k})"><g transform="translate(${L.bbox.x},${L.bbox.y}) scale(${1 / img.k})">${paths}</g></g></g>`), { fitTo: { mode: 'original' }, font: { loadSystemFonts: false } }).render().pixels;
+      let d = 0, c = 0; for (let i = 0; i < bw * bh; i++) { if (crop[i * 4 + 3] < 128) continue; c++; d += Math.abs(rs[i * 4] - crop[i * 4]) + Math.abs(rs[i * 4 + 1] - crop[i * 4 + 1]) + Math.abs(rs[i * 4 + 2] - crop[i * 4 + 2]); }
+      vectorError = c ? d / (c * 3 * 255) : 0; }
+    const realPixels = !L.details && (L.photo || vectorError > 0.02);
     fs.writeFileSync(path.join(outDir, `${id}.svg`), svg);
     layers.push({ id, name, z: layers.length, type: 'vector', source: 'sam', bbox: round(L.bbox), center: { x: r2(cx), y: r2(cy) }, area: r4(L.area), visibleShare: r2(L.visible), colour: L.colour, colourName: cname,
-      fill: { type: L.photo ? 'photo' : 'solid', color: L.colour }, ...(L.details ? { details: true } : {}), opacity: 1, blendMode: 'normal', visible: true, ...(L.depth != null ? { depth: r4(L.depth) } : {}),
+      fill: { type: realPixels ? 'photo' : 'solid', color: L.colour }, vectorError: r4(vectorError), ...(L.details ? { details: true } : {}), ...(L.plane != null ? { plane: true } : {}), opacity: 1, blendMode: 'normal', visible: true, ...(L.depth != null ? { depth: r4(L.depth) } : {}),
       ...(L.part ? { part: true, parent: r.layers.find((p) => p.index === L.parentIndex)?.z } : {}), ...(L.iou ? { confidence: r2(L.iou) } : {}), ...(L.pivot ? { pivot: { x: r2(L.pivot[0]), y: r2(L.pivot[1]), kind: L.pivotKind } } : {}), ...(L.holder ? { holderZ: L.holder.z } : {}), svg: `${id}.svg`, png: `${id}.png` });
   }
   for (const l of layers) if (l.holderZ != null) { l.holder = layers.find((x) => x.z === l.holderZ)?.name; delete l.holderZ; }

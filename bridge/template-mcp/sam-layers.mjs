@@ -176,6 +176,76 @@ export async function depthMap(img, file) {
   return map; // 1 = near
 }
 
+// ── soft edges: ViTMatte (hair, fur, feathers) ─────────────────────────────────
+// ViTMatte small (hustvl, MIT; Premation's Refine Edge model, models.json "vitmatte"): alpha from the picture and a trimap
+// (0 sure background, 0.5 unknown band, 1 sure foreground); input RGB (x/255 − 0.5)/0.5 + trimap, padded to 32 (vitmatte_prep.cpp).
+export function vitmatteModelFile() {
+  for (const d of [process.env.PREMATION_VITMATTE_USER_DIR, path.join(os.homedir(), '.premation-bridge', 'userData', 'models', 'vitmatte')].filter(Boolean)) { const f = path.join(d, 'model_quantized.onnx'); if (fs.existsSync(f)) return f; }
+  return null;
+}
+/** Replace the hard edge of `lay` (an RGBA picture-size layer) with a learned soft one where the edge is visible. */
+export async function refineEdges(lay, hidden, src, w, h, { band = 0 } = {}) {
+  const file = vitmatteModelFile(); if (!file) return false;
+  const n = w * h, mask = new Uint8Array(n); for (let p = 0; p < n; p++) mask[p] = lay[p * 4 + 3] >= 128 ? 1 : 0;
+  const B = band || Math.max(4, Math.round(Math.max(w, h) * 0.006));
+  const din = distanceInside(mask, w, h), dout = distanceInside(mask.map((v) => (v ? 0 : 1)), w, h);
+  let x0 = w, y0 = h, x1 = -1, y1 = -1; for (let p = 0; p < n; p++) if (mask[p]) { const x = p % w, y = (p - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return false;
+  x0 = Math.max(0, x0 - 2 * B); y0 = Math.max(0, y0 - 2 * B); x1 = Math.min(w - 1, x1 + 2 * B); y1 = Math.min(h - 1, y1 + 2 * B);
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1, k = Math.min(1, 1024 / Math.max(cw, ch)), W = Math.max(32, Math.round(cw * k)), H = Math.max(32, Math.round(ch * k));
+  const PW = Math.ceil(W / 32) * 32, PH = Math.ceil(H / 32) * 32, plane = PW * PH, inp = new Float32Array(plane * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const sx = Math.min(cw - 1, Math.floor((x + 0.5) / k)) + x0, sy = Math.min(ch - 1, Math.floor((y + 0.5) / k)) + y0, p = sy * w + sx, d = y * PW + x;
+    for (let c = 0; c < 3; c++) inp[c * plane + d] = (src[p * 4 + c] / 255 - 0.5) / 0.5;
+    inp[3 * plane + d] = mask[p] ? (din[p] > B ? 1 : 0.5) : (dout[p] > B ? 0 : 0.5);
+  }
+  const sess = await session(file), res = await sess.run({ pixel_values: new ort.Tensor('float32', inp, [1, 4, PH, PW]) });
+  const al = res[sess.outputNames[0]].data;
+  let changed = 0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const p = y * w + x;
+    const inBand = mask[p] ? din[p] <= B : dout[p] <= B; if (!inBand || (hidden && hidden[p])) continue;
+    const a = al[Math.min(H - 1, Math.floor((y - y0 + 0.5) * k)) * PW + Math.min(W - 1, Math.floor((x - x0 + 0.5) * k))];
+    const v = Math.max(0, Math.min(255, Math.round(a * 255)));
+    if (!mask[p] && v > 8) { lay[p * 4] = src[p * 4]; lay[p * 4 + 1] = src[p * 4 + 1]; lay[p * 4 + 2] = src[p * 4 + 2]; }
+    lay[p * 4 + 3] = mask[p] || v > 8 ? v : 0; changed++;
+  }
+  return changed > 0;
+}
+
+// ── fill what is hidden: LaMa (photos) ─────────────────────────────────────────
+// LaMa (Suvorov et al. 2022, the Carve/LaMa-ONNX export, Apache-2.0): fills large holes with plausible picture.
+export function lamaModelFile() {
+  for (const d of [process.env.PREMATION_LAMA_USER_DIR, path.join(os.homedir(), '.premation-bridge', 'userData', 'models', 'lama')].filter(Boolean)) { const f = path.join(d, 'lama_fp32.onnx'); if (fs.existsSync(f)) return f; }
+  return null;
+}
+/** Fill `hole` (1 = fill) of an RGBA picture in place, with context around it. */
+export async function inpaintLama(rgbaOut, hole, w, h, { grow = 4 } = {}) {
+  const file = lamaModelFile(); if (!file) return false;
+  // widen the hole a little: the front object's edge halo goes with it
+  const out = distanceInside(hole.map((v) => (v ? 0 : 1)), w, h), H2 = hole.map((v, i) => (v || out[i] <= grow ? 1 : 0));
+  let x0 = w, y0 = h, x1 = -1, y1 = -1; for (let p = 0; p < w * h; p++) if (H2[p]) { const x = p % w, y = (p - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return true;
+  const mx = Math.round((x1 - x0 + 1) * 0.35) + 16, my = Math.round((y1 - y0 + 1) * 0.35) + 16;
+  x0 = Math.max(0, x0 - mx); y0 = Math.max(0, y0 - my); x1 = Math.min(w - 1, x1 + mx); y1 = Math.min(h - 1, y1 + my);
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1, S = 512, img = new Float32Array(3 * S * S), msk = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const sx = Math.min(cw - 1, Math.floor(((x + 0.5) * cw) / S)), sy = Math.min(ch - 1, Math.floor(((y + 0.5) * ch) / S)), p = (y0 + sy) * w + x0 + sx;
+    const m = H2[p]; msk[y * S + x] = m;
+    for (let c = 0; c < 3; c++) img[c * S * S + y * S + x] = m ? 0 : rgbaOut[p * 4 + c] / 255;
+  }
+  const sess = await session(file);
+  const res = await sess.run({ image: new ort.Tensor('float32', img, [1, 3, S, S]), mask: new ort.Tensor('float32', msk, [1, 1, S, S]) });
+  const o = res[sess.outputNames[0]].data, scale = o.reduce((m, v, i) => (i < 3000 ? Math.max(m, v) : m), 0) > 2 ? 1 : 255; // the export answers 0–255
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const p = y * w + x; if (!H2[p]) continue;
+    const gx = Math.min(S - 1, Math.max(0, ((x - x0 + 0.5) * S) / cw - 0.5)), gy = Math.min(S - 1, Math.max(0, ((y - y0 + 0.5) * S) / ch - 0.5));
+    const ax = Math.floor(gx), ay = Math.floor(gy), bx = Math.min(S - 1, ax + 1), by = Math.min(S - 1, ay + 1), tx = gx - ax, ty = gy - ay;
+    for (let c = 0; c < 3; c++) { const g = (X, Y) => o[c * S * S + Y * S + X]; rgbaOut[p * 4 + c] = Math.max(0, Math.min(255, ((g(ax, ay) * (1 - tx) + g(bx, ay) * tx) * (1 - ty) + (g(ax, by) * (1 - tx) + g(bx, by) * tx) * ty) * scale)); }
+  }
+  return true;
+}
+
 // ── fill what is hidden (push-pull inpainting) ──────────────────────────────
 /** Fill pixels where known=0 from the known ones (Gortler et al. push-pull): average down a pyramid, pull back up bilinearly. */
 function pushPull(rgb, known, w, h) {
@@ -311,7 +381,7 @@ async function redraw(S2, mask, w, h) {
 }
 
 // ── layers ───────────────────────────────────────────────────────────────────
-export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, parts = true, crops = false, details = true, maxLayers = 0, fold = false }) {
+export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, parts = true, crops = false, details = true, maxLayers = 0, fold = false, planes = 'auto', subjects = [] }) {
   const img = decodeRgba(file, ffmpeg);
   const { w, h, rgba } = img, n = w * h;
   const tm = {}; let tmark = Date.now(); const lap = (k) => { const t = Date.now(); tm[k] = (tm[k] ?? 0) + t - tmark; tmark = t; };
@@ -320,6 +390,22 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
   lap('encode');
   const sam = await samProposals(img, { grid, session: S, wholeOverParts: false });
   lap('proposals');
+  // Detected subjects (Florence-2 boxes) → SAM masks from box prompts (the Grounded-SAM recipe): the main subject of a
+  // busy picture is often missed by the automatic grid, never by the detector. SAM 2.1 takes box corners (labels 2 / 3).
+  const S2early = await samSession(img, 'sam2');
+  const subjectMasks = [];
+  // Top-level detections only: a box lying in a larger detected box (a face in a person, a wheel in a bicycle) is a part of it.
+  const inBox = (a, b) => { const x0 = Math.max(a.x, b.x), y0 = Math.max(a.y, b.y), x1 = Math.min(a.x + a.width, b.x + b.width), y1 = Math.min(a.y + a.height, b.y + b.height); return (Math.max(0, x1 - x0) * Math.max(0, y1 - y0)) / (a.width * a.height || 1); };
+  const tops = subjects.filter((b) => b.bbox.width * b.bbox.height < 0.9 * img.W0 * img.H0).filter((b, i, all) => !all.some((o, j) => j !== i && o.bbox.width * o.bbox.height > b.bbox.width * b.bbox.height && inBox(b.bbox, o.bbox) >= 0.85));
+  for (const b of tops) {
+    const k = img.k, pts = [[b.bbox.x * k, b.bbox.y * k, 2], [(b.bbox.x + b.bbox.width) * k, (b.bbox.y + b.bbox.height) * k, 3]];
+    const Sx = S2early ?? S, cands = await Sx.decode(S2early ? pts : [[(b.bbox.x + b.bbox.width / 2) * k, (b.bbox.y + b.bbox.height / 2) * k, 1]]);
+    const c = cands.sort((p, q) => q.iou - p.iou)[0], m = maskOf(Sx, c, w, h);
+    // keep it inside its box (a little margin)
+    const bx0 = (b.bbox.x - 0.03 * b.bbox.width) * k, by0 = (b.bbox.y - 0.03 * b.bbox.height) * k, bx1 = (b.bbox.x + 1.03 * b.bbox.width) * k, by1 = (b.bbox.y + 1.03 * b.bbox.height) * k;
+    let a = 0; for (let p = 0; p < n; p++) { if (!m[p]) continue; const x = p % w, y = (p - x) / w; if (x < bx0 || x > bx1 || y < by0 || y > by1) m[p] = 0; else a++; }
+    if (a > 0.002 * n) subjectMasks.push({ mask: m, iou: c.iou, point: [(b.bbox.x + b.bbox.width / 2) * k, (b.bbox.y + b.bbox.height / 2) * k], subject: b.label });
+  }
   const dm = depthModelFile();
   const depth = dm ? await depthMap(img, dm) : null;
   lap('depth');
@@ -393,10 +479,38 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
     for (const p of extra) { const par = objs[p.parent]; par.mask = par.mask.map((v, i) => (v && !p.mask[i] ? 1 : 0)); }
     objs = [...objs, ...extra];
   }
+  if (subjectMasks.length) {
+    for (const sm of subjectMasks) for (let p = 0; p < n; p++) if (!opaque[p]) sm.mask[p] = 0;
+    const iouM = (a, b) => { let i = 0, u = 0; for (let p = 0; p < n; p++) { if (a[p] & b[p]) i++; if (a[p] | b[p]) u++; } return u ? i / u : 0; };
+    objs = objs.filter((o) => !subjectMasks.some((sm) => iouM(o.mask, sm.mask) > 0.6));
+    for (const sm of subjectMasks) objs.push({ ...sm, area: sm.mask.reduce((t, v) => t + v, 0) / n });
+  }
+  // Photo mode: a photo moves in a few depth planes, not dozens of fragments (how 3D-photo methods layer depth):
+  // objects grouped by their median depth (1-D k-means, area-weighted) into planes; each plane is one layer whose
+  // edges still follow SAM's objects. The background stays the background.
+  const photoEarly = (() => { const cnt = new Map(); let m = 0; for (let p = 0; p < n; p += 2) { if (!opaque[p]) continue; m++; const k = (rgba[p * 4] >> 3) << 10 | (rgba[p * 4 + 1] >> 3) << 5 | (rgba[p * 4 + 2] >> 3); cnt.set(k, (cnt.get(k) ?? 0) + 1); } let acc = 0, c = 0; for (const v of [...cnt.values()].sort((x, y) => y - x)) { acc += v; c++; if (acc >= 0.95 * m) break; } return c >= 400; })();
+  const K = planes === 'auto' ? (photoEarly && depth ? 3 : 0) : planes;
+  if (K > 0 && depth && objs.length > K) {
+    const med = (m) => { const d = []; for (let p = 0; p < n; p += 3) if (m[p]) d.push(depth[p]); d.sort((a, b) => a - b); return d[d.length >> 1] ?? 0; };
+    const keep = objs.filter((o) => o.subject); // detected subjects stay their own layers
+    const items = objs.filter((o) => !o.subject).map((o) => ({ o, d: med(o.mask), a: o.area })).filter((it) => it.a > 0);
+    let cs = Array.from({ length: K }, (_, i) => Math.min(...items.map((x) => x.d)) + ((i + 0.5) / K) * (Math.max(...items.map((x) => x.d)) - Math.min(...items.map((x) => x.d))));
+    for (let it = 0; it < 20; it++) { const sums = cs.map(() => [0, 0]); for (const x of items) { const k = cs.reduce((b, c, i) => (Math.abs(x.d - c) < Math.abs(x.d - cs[b]) ? i : b), 0); x.k = k; sums[k][0] += x.d * x.a; sums[k][1] += x.a; } cs = cs.map((c, i) => (sums[i][1] ? sums[i][0] / sums[i][1] : c)); }
+    const merged = [];
+    for (let k = 0; k < K; k++) {
+      const group = items.filter((x) => x.k === k); if (!group.length) continue;
+      const mask = new Uint8Array(n); for (const x of group) for (let p = 0; p < n; p++) if (x.o.mask[p]) mask[p] = 1;
+      const big = group.sort((a, b) => b.a - a.a)[0].o;
+      merged.push({ ...big, mask, area: mask.reduce((t, v) => t + v, 0) / n, plane: k, planeDepth: cs[k], part: false, parent: undefined });
+    }
+    // nearer planes lie on farther ones whatever their size; subjects on top of the planes they stand in
+    objs = [...merged.sort((a, b) => a.planeDepth - b.planeDepth), ...keep.map((o) => ({ ...o, planeDepth: med(o.mask) })).sort((a, b) => a.planeDepth - b.planeDepth)];
+  }
   // SAM 2.1 redraws every proposal it can (its 1024² masks follow the picture's edges far better).
   lap('filter+parts');
   let redrawn = 0;
   if (S2) for (const o of objs) {
+    if (o.plane != null || o.subject) continue; // a plane is several objects; a subject already has its SAM 2.1 box mask
     const r = await redraw(S2, o.mask, w, h);
     if (r) { o.mask = o.parent != null && objs[o.parent] ? r.mask.map((v, i) => (v && (objs[o.parent].mask[i] || o.mask[i]) ? 1 : 0)) : r.mask; o.iou = Math.max(o.iou ?? 0, r.iou); redrawn++; }
   }
@@ -412,6 +526,13 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
   const nearObj = new Uint8Array(n);
   for (let p = 0; p < n; p++) if (owner[p] >= 0) { const x = p % w, y = (p - x) / w; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h) nearObj[yy * w + xx] = 1; } }
   const all = [{ background: true, mask: opaque, visibleOf: (p) => owner[p] < 0 && !nearObj[p] }, ...objs.map((m, i) => ({ ...m, index: i, visibleOf: (p) => owner[p] === i }))];
+  // Photo or flat art, decided once for the picture: how many colours (5 bits a channel) it takes to cover
+  // 95 % of the opaque pixels — flat art and logos need a handful to ~160, photos 700+ (gallery measurements).
+  let photoPic, colours95 = 0; { const cnt = new Map(); let m = 0;
+    for (let p = 0; p < n; p += 2) { if (!opaque[p]) continue; m++; const k = (rgba[p * 4] >> 3) << 10 | (rgba[p * 4 + 1] >> 3) << 5 | (rgba[p * 4 + 2] >> 3); cnt.set(k, (cnt.get(k) ?? 0) + 1); }
+    let acc = 0; for (const c of [...cnt.values()].sort((x, y) => y - x)) { acc += c; colours95++; if (acc >= 0.95 * m) break; }
+    photoPic = colours95 >= 400; }
+  let hiddenMask = new Uint8Array(n);
   const layers = [];
   for (const L of all) {
     let vis = 0, tot = 0, x0 = w, y0 = h, x1 = -1, y1 = -1, cr = 0, cg = 0, cb = 0; const ds = [];
@@ -433,9 +554,20 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
       for (const p of vs) if (Math.abs(rgba[p * 4] - med[0]) + Math.abs(rgba[p * 4 + 1] - med[1]) + Math.abs(rgba[p * 4 + 2] - med[2]) < tol) known[p] = 1; }
     const filled = pushPull(rgb, known, w, h);
     const out = new Uint8Array(n * 4);
-    for (let p = 0; p < n; p++) if (L.mask[p]) { out[p * 4] = filled[p * 3]; out[p * 4 + 1] = filled[p * 3 + 1]; out[p * 4 + 2] = filled[p * 3 + 2]; out[p * 4 + 3] = 255; }
+    // A photo keeps every pixel it shows exactly; only what is hidden is filled. Flat art takes its clean colour.
+    // Two versions: the exact one (every visible pixel as it is; only hidden ones filled) for real-pixel use, and a
+    // clean one (off-colour fringes take the layer's colour) that only feeds the vector trace of flat art.
+    const clean = photoPic ? null : new Uint8Array(n * 4);
+    for (let p = 0; p < n; p++) if (L.mask[p]) {
+      const vis = L.visibleOf(p);
+      out[p * 4] = vis ? rgba[p * 4] : filled[p * 3]; out[p * 4 + 1] = vis ? rgba[p * 4 + 1] : filled[p * 3 + 1]; out[p * 4 + 2] = vis ? rgba[p * 4 + 2] : filled[p * 3 + 2]; out[p * 4 + 3] = 255;
+      if (clean) { clean[p * 4] = filled[p * 3]; clean[p * 4 + 1] = filled[p * 3 + 1]; clean[p * 4 + 2] = filled[p * 3 + 2]; clean[p * 4 + 3] = 255; if (known[p]) { clean[p * 4] = rgba[p * 4]; clean[p * 4 + 1] = rgba[p * 4 + 1]; clean[p * 4 + 2] = rgba[p * 4 + 2]; } }
+      if (!vis) hiddenMask[p] = 1;
+    }
+    L.clean = clean;
+    L.hidden = hiddenMask; hiddenMask = new Uint8Array(n);
     ds.sort((a, b) => a - b);
-    layers.push({ background: !!L.background, part: !!L.part, parentIndex: L.part ? L.parent : undefined, index: L.index, rgba: out,
+    layers.push({ background: !!L.background, part: !!L.part, parentIndex: L.part ? L.parent : undefined, index: L.index, rgba: out, clean: L.clean, hidden: L.hidden, subject: L.subject, plane: L.plane, planeDepth: L.planeDepth,
       bbox: { x: x0 / img.k, y: y0 / img.k, width: (x1 - x0 + 1) / img.k, height: (y1 - y0 + 1) / img.k }, visible: vis / Math.max(1, tot), area: tot / n,
       colour: vis ? '#' + [cr, cg, cb].map((v) => Math.round(v / vis).toString(16).padStart(2, '0')).join('').toUpperCase() : null, depth: ds.length ? ds[ds.length >> 1] : null, iou: L.iou, point: L.point && L.point.map((v) => v / img.k) });
   }
@@ -448,6 +580,16 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
     for (let i = 0; i < layers.length && !moved; i++) for (let j = i + 1; j < layers.length; j++) if (held(layers[i], layers[j])) { const [a] = layers.splice(i, 1); layers.splice(j, 0, a); moved = true; break; }
     if (!moved) break;
   }
+  // Photos: what each layer hides behind the layers in front (the background behind the subject first of all)
+  // is painted by LaMa — what a camera move or a moved part will reveal.
+  let inpainted = 0;
+  if (photoPic && lamaModelFile()) for (const l of layers) {
+    if (!l.hidden || l.details) continue;
+    let k = 0, tot = 0; for (let p = 0; p < n; p++) { if (l.hidden[p]) k++; if (l.rgba[p * 4 + 3]) tot++; }
+    if (k < 0.01 * tot || k < 200) continue;
+    if (await inpaintLama(l.rgba, l.hidden, w, h)) inpainted++;
+  }
+  lap('inpaint');
   // Photographic layers (a lot of colour variation inside) are traced with more detail.
   let photoLike = false;
   const vis2 = new Int32Array(n).fill(-1); layers.forEach((l, i) => { for (let p = 0; p < n; p++) if (l.rgba[p * 4 + 3]) vis2[p] = i; });
@@ -463,10 +605,21 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
   // (smooth fur, blurred backgrounds included); flat art only where a layer is strongly textured.
   { const ws = layers.filter((l) => !l.details && l.texture != null).map((l) => [l.texture, l.area]).sort((a, b) => a[0] - b[0]);
     const tot = ws.reduce((t, [, a]) => t + a, 0); let acc = 0, med = 0; for (const [t, a] of ws) { acc += a; if (acc >= tot / 2) { med = t; break; } }
-    photoLike = med >= 2; for (const l of layers) if (photoLike && !l.details) l.photo = true; }
+    photoLike = med >= 2; for (const l of layers) if (photoPic && !l.details) l.photo = true; }
+  // Photos: no seams — every layer grows 1 px of its real pixels, so neighbours overlap instead of leaving a hairline.
+  if (photoPic) for (const l of layers) {
+    if (l.background || l.details) continue;
+    const grow = []; for (let p = 0; p < n; p++) { if (l.rgba[p * 4 + 3]) continue; const x = p % w; if ((x > 0 && l.rgba[(p - 1) * 4 + 3]) || (x < w - 1 && l.rgba[(p + 1) * 4 + 3]) || (p >= w && l.rgba[(p - w) * 4 + 3]) || (p < n - w && l.rgba[(p + w) * 4 + 3])) grow.push(p); }
+    for (const p of grow) if (opaque[p]) { l.rgba[p * 4] = rgba[p * 4]; l.rgba[p * 4 + 1] = rgba[p * 4 + 1]; l.rgba[p * 4 + 2] = rgba[p * 4 + 2]; l.rgba[p * 4 + 3] = 255; }
+  }
+  // Photos: soft, learned edges (ViTMatte) on the subjects and planes, where the edge shows.
+  let matted = 0;
+  if (vitmatteModelFile()) for (const l of layers.filter((x) => !x.background && !x.details && (photoPic || x.photo || (x.texture ?? 0) > 2)).sort((a, b) => b.area - a.area).slice(0, 6)) if (await refineEdges(l.rgba, l.hidden, rgba, w, h)) matted++;
+  lap('matte');
   // Line art and details: what the stacked layers do not explain (outlines, eyes, text, stars) — the pixels
   // where the rebuilt picture differs clearly from the original — become one layer on top.
-  if (details) {
+  // (A photo's layers keep their exact pixels: nothing is left to explain.)
+  if (details && !photoPic) {
     const comp = new Uint8Array(n * 3);
     for (const l of layers) for (let p = 0; p < n; p++) if (l.rgba[p * 4 + 3]) { comp[p * 3] = l.rgba[p * 4]; comp[p * 3 + 1] = l.rgba[p * 4 + 1]; comp[p * 3 + 2] = l.rgba[p * 4 + 2]; }
     const det = new Uint8Array(n * 4); let cnt = 0;
@@ -545,5 +698,5 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
     l.pivotKind = !l.holder ? 'centre' : l.attached && !inside ? 'joint (where it attaches)' : inside ? 'centre (inside its holder)' : 'joint (where it touches its holder)';
   }
   lap('assemble');
-  return { img, layers, photoLike, depthUsed: !!depth, sam: { timings: tm, skipped: sam.skipped, model: S2 ? 'SlimSAM-77 proposals, SAM 2.1 tiny masks' : S.model, redrawn, clicks: sam.clicks, objects: sam.masks.length, cropParts, parts: partCount, encoderMs: S.encMs } };
+  return { img, layers, photoLike: photoPic, photoPic, colours95, inpainted, matted, depthUsed: !!depth, sam: { timings: tm, skipped: sam.skipped, model: S2 ? 'SlimSAM-77 proposals, SAM 2.1 tiny masks' : S.model, redrawn, clicks: sam.clicks, objects: sam.masks.length, cropParts, parts: partCount, encoderMs: S.encMs } };
 }

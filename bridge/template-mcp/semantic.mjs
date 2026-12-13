@@ -57,8 +57,8 @@ export async function describePicture(file) {
 
 /** Name `doc.layers` (from readLayers) by meaning, in place. Keeps the old name as `description`. */
 // CLIP on a bare cut-out was wrong more often than right in the gallery tests ("neck" for fur patches): off by default.
-export async function nameLayers(doc, outDir, { vocab = VOCAB, useClip = false } = {}) {
-  const pic = await describePicture(doc.file);
+export async function nameLayers(doc, outDir, { vocab = VOCAB, useClip = false, pic: given = null } = {}) {
+  const pic = given ?? await describePicture(doc.file);
   const classify = useClip ? await clipModel() : null;
   const used = new Map();
   const frameArea = doc.width * doc.height;
@@ -66,7 +66,7 @@ export async function nameLayers(doc, outDir, { vocab = VOCAB, useClip = false }
   const anchors = new Map();
   for (const l of doc.layers) { const m = pic.objects.map((o) => ({ o, v: iou(o.bbox, l.bbox) })).sort((p, q) => q.v - p.v)[0]; if (m && m.v >= 0.5 && l.depth != null) anchors.set(m.o, l.depth); }
   for (const l of doc.layers) {
-    if (l.kind === 'background' || l.name === 'Background' || l.details) continue;
+    if (l.kind === 'background' || l.name === 'Background' || l.details || l.plane) continue; // planes keep their depth names
     let label = null, how = null, score = 0, partOf = null;
     const ranked = pic.objects.map((o) => ({ o, v: iou(o.bbox, l.bbox), inside: insideShare(l.bbox, o.bbox) })).sort((p, q) => q.v - p.v);
     if (ranked[0] && ranked[0].v >= 0.5) { label = ranked[0].o.label; how = 'florence-2'; score = ranked[0].v; }
