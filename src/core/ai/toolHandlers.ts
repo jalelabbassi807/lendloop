@@ -2207,6 +2207,40 @@ const updateComposition: AiTool['handler'] = async (input, ctx) => {
   return ok(`Composition updated${note}: ${JSON.stringify(await ctx.comp.get())}`);
 };
 
+interface TemplateFieldInput {
+  id: string; label: string; kind: string; default: string | number;
+  target: { nodeId: string; componentType: string; prop: string };
+  alsoTargets?: { nodeId: string; componentType: string; prop: string }[];
+  [k: string]: unknown;
+}
+
+const setTemplateFields: AiTool['handler'] = async (input, ctx) => {
+  const { fields: given = [], mode = 'replace', removeIds = [] } =
+    input as { fields?: TemplateFieldInput[]; mode?: 'replace' | 'merge' | 'remove'; removeIds?: string[] };
+  let fields: TemplateFieldInput[];
+  if (mode === 'replace') {
+    fields = given;
+  } else {
+    // merge: upsert by id, keeping the existing order; remove: drop removeIds.
+    const existing = (await ctx.comp.templateFields()) as unknown as TemplateFieldInput[];
+    const drop = new Set(mode === 'remove' ? removeIds : []);
+    const byId = new Map(given.map((f) => [f.id, f]));
+    fields = existing.filter((f) => !drop.has(f.id)).map((f) => byId.get(f.id) ?? f);
+    if (mode === 'merge') for (const f of given) if (!existing.some((e) => e.id === f.id)) fields.push(f);
+  }
+  const seen = new Set<string>();
+  for (const f of fields) {
+    if (seen.has(f.id)) return fail(`Two fields share the id '${f.id}'. Field ids must be unique.`);
+    seen.add(f.id);
+    for (const t of [f.target, ...(f.alsoTargets ?? [])]) {
+      if (!await ctx.scene.has(t.nodeId)) return fail(`Field '${f.id}': ${await unknownNode(ctx, t.nodeId)}`);
+    }
+  }
+  await ctx.comp.update({ templateFields: JSON.stringify(fields) });
+  if (!fields.length) return ok('Template fields cleared: the composition is no longer a template.');
+  return ok(`Template has ${fields.length} exposed field(s): ${fields.map((f) => `${f.label} (${f.kind})`).join(', ')}.`);
+};
+
 const applyPreset: AiTool['handler'] = async (input, ctx) => {
   const { nodeId, preset, atTime } = input as { nodeId: string; preset: string; atTime?: number };
   if (!await ctx.scene.has(nodeId)) return fail((await unknownNode(ctx, nodeId)));
@@ -3101,7 +3135,7 @@ const addPathMorph: AiTool['handler'] = async (input, ctx) => {
 export const ENGINE_ROUTED_TOOLS: ReadonlySet<string> = new Set([
   'create_layer', 'delete_layer', 'reparent_layer', 'reorder_layer', 'set_audio', 'paint_strokes', 'update_layer',
   'set_keyframes', 'remove_keyframes', 'set_easing', 'set_expression', 'set_layer_timing',
-  'add_effect', 'update_effect', 'update_effect_param', 'update_composition', 'apply_preset',
+  'add_effect', 'update_effect', 'update_effect_param', 'update_composition', 'set_template_fields', 'apply_preset',
   'set_spring', 'set_motion_blur', 'create_precomp', 'set_time_remap', 'set_light', 'set_shadow_stack',
   'create_puppet_rig', 'set_puppet_pin_keyframes', 'pose_skeleton',
   // B5 finish: text animators, masks, media, SVG, path operators, rigs, layer
@@ -3174,6 +3208,7 @@ const HANDLERS: Record<string, AiTool['handler']> = {
   create_mask: createMask,
   update_mask: updateMask,
   update_composition: updateComposition,
+  set_template_fields: setTemplateFields,
   apply_preset: applyPreset,
   define_style: defineStyle,
   add_background: addBackground,

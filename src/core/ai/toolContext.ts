@@ -954,6 +954,16 @@ function compView(): CompSettingsView {
 export function createCompFacade(session: AiEngineSession = freeSession()): CompFacade {
   return {
     get: async () => compView(),
+    templateFields: async () => {
+      const json = documentMirror().comp(activeCompRootId() as string)?.settings.templateFields;
+      if (!json) return [];
+      try {
+        const v = JSON.parse(json) as unknown;
+        return Array.isArray(v) ? v as Array<{ id: string } & Record<string, unknown>> : [];
+      } catch {
+        return [];
+      }
+    },
     update: async (patch) => {
       const p: Record<string, unknown> = {};
       if (patch.width !== undefined) p.width = Math.round(patch.width);
@@ -967,6 +977,8 @@ export function createCompFacade(session: AiEngineSession = freeSession()): Comp
         const c = apiColorOfHex(patch.background);
         p.background = c && c.kind === 'color' ? c.value : null;
       }
+      // Exposed template fields (Essential Graphics): replaced whole, one undo entry.
+      if (patch.templateFields !== undefined) p.templateFields = patch.templateFields;
       if (Object.keys(p).length === 0) return;
       const exact = Object.values(p).every((v) => v !== null);
       await engineOnly(session, LEGACY_GAPS.compSettings, exact ? [{ type: 'setCompositionSettings', comp: activeCompRootId(), patch: p } as Command] : null, () => undefined);

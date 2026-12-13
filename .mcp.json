@@ -3,6 +3,10 @@
     "premation": {
       "command": "node",
       "args": ["bridge/mcp/index.js"]
+    },
+    "premation-templates": {
+      "command": "node",
+      "args": ["bridge/template-mcp/server.mjs"]
     }
   }
 }

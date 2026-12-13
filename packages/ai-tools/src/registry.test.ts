@@ -218,9 +218,10 @@ describe('the tool surface itself', () => {
     // follow / style), tracking (track_point / attach_to_track), transcribe,
     // get_job_status, get_editor_context, describe_asset — every engine job the
     // user had and the model could not reach.
-    expect(ALL_TOOL_DEFS).toHaveLength(85);
+    // +1: set_template_fields (Essential Graphics fields for templates).
+    expect(ALL_TOOL_DEFS).toHaveLength(86);
     expect(ALL_TOOL_DEFS.filter((t) => t.kind === 'read')).toHaveLength(15);
-    expect(ALL_TOOL_DEFS.filter((t) => t.kind === 'write')).toHaveLength(54);
+    expect(ALL_TOOL_DEFS.filter((t) => t.kind === 'write')).toHaveLength(55);
     expect(ALL_TOOL_DEFS.filter((t) => t.kind === 'compose')).toHaveLength(16);
   });
 
@@ -245,7 +246,7 @@ describe('the tool surface itself', () => {
     // 'write' silently drops the compose tools — and it was a literal 'write'
     // test that decided which calls appear in the user's pending-changes list.
     const mutating = ALL_TOOL_DEFS.filter((t) => mutates(t.kind));
-    expect(mutating).toHaveLength(70);
+    expect(mutating).toHaveLength(71);
     expect(mutating.map((t) => t.name)).toContain('add_title');
     expect(mutating.map((t) => t.name)).toContain('set_spring');
   });

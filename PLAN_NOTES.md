@@ -112,6 +112,17 @@ Node 26.13, npm 11.20. `npm install`, `build:local`, `electron:compile` clean.
 - First launch once showed a window titled "Error" with no engine started; a
   restart fixed it and it has not come back. Logs now go to `app.log` / `app.err.log`.
 
+## Template MCP (2026-12-13)
+
+`bridge/template-mcp/` (`premation-templates` in `.mcp.json`): 20 functions to build
+After Effects-style templates by calling functions with parameters, no code:
+shapes, text, icons, backgrounds, animation presets, editable (Essential Graphics)
+fields, preview, export (ProRes 4444 + alpha / mp4 / png). Backed by a new Premation
+tool, `set_template_fields` (replace / merge / remove). Proven by
+`bridge/tests/template-mcp/lower-third.json` (30 calls → animated lower third with
+6 fields, exported 300 frames in 18 s). Media slots still missing (no placeholder
+image layer over MCP).
+
 ## Next step
 
 On the 1060: render with the real-3D features that time out under SwiftShader

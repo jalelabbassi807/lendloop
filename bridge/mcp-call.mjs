@@ -20,11 +20,14 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const saveIdx = argv.indexOf('--save-images');
 const outDir = saveIdx >= 0 ? argv.splice(saveIdx, 2)[1] : path.join(here, 'out');
+// --server templates: talk to the template MCP (bridge/template-mcp) instead of Premation's own.
+const serverIdx = argv.indexOf('--server');
+const serverName = serverIdx >= 0 ? argv.splice(serverIdx, 2)[1] : 'premation';
 const [cmd, ...rest] = argv;
 
 const transport = new StdioClientTransport({
   command: process.execPath,
-  args: [path.join(here, 'mcp', 'index.js')],
+  args: [serverName === 'templates' ? path.join(here, 'template-mcp', 'server.mjs') : path.join(here, 'mcp', 'index.js')],
   env: { ...process.env },
   stderr: 'inherit',
 });

@@ -1138,6 +1138,62 @@ export const updateCompositionDef: AiToolDef = {
   },
 };
 
+const TEMPLATE_TARGET_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['nodeId', 'componentType', 'prop'],
+  properties: {
+    nodeId: { type: 'string' },
+    componentType: { type: 'string', description: "Component carrying the prop: 'Text' (content, fontFamily), 'Style' (fill, stroke), 'Transform' (scale, x, y…), a media layer's source component for a slot." },
+    prop: { type: 'string', description: "Prop key on that component, e.g. 'content', 'fill', 'fontFamily'." },
+  },
+} as const;
+
+export const setTemplateFieldsDef: AiToolDef = {
+  name: 'set_template_fields',
+  kind: 'write',
+  description:
+    "Turn the active composition into a TEMPLATE (After Effects Essential Graphics / MOGRT): set the list of " +
+    'exposed fields a person filling the template may change — headline and name text, accent colours, a font, ' +
+    'show/hide toggles, media slots for their own clips. Everything else stays locked. mode "replace" (default) ' +
+    'sets the whole list (an empty list un-templates the comp); "merge" adds or updates the given fields by id; ' +
+    '"remove" drops the fields named in removeIds. Text fields target ' +
+    "{componentType:'Text', prop:'content'}; colour fields {componentType:'Style', prop:'fill'}; alsoTargets writes the " +
+    'same value to more props (one Accent colour that tints several layers). Fields appear in the Essential Graphics panel.',
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      mode: { type: 'string', enum: ['replace', 'merge', 'remove'], default: 'replace' },
+      removeIds: { type: 'array', items: { type: 'string' }, description: 'mode "remove": the field ids to drop.' },
+      fields: {
+        type: 'array',
+        maxItems: 64,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['id', 'label', 'kind', 'target', 'default'],
+          properties: {
+            id: { type: 'string', description: 'Stable id, unique within the template.' },
+            label: { type: 'string', description: 'Label shown in the fill-in panel.' },
+            kind: { type: 'string', enum: ['text', 'color', 'number', 'media', 'font', 'toggle'] },
+            target: TEMPLATE_TARGET_SCHEMA,
+            default: { description: 'The value the template ships with (a toggle: 1 or 0).' },
+            group: { type: 'string', description: "Panel section, e.g. 'Text', 'Colours', 'Media'." },
+            min: { type: 'number' },
+            max: { type: 'number' },
+            step: { type: 'number' },
+            unit: { type: 'string' },
+            displayScale: { type: 'number' },
+            fit: { type: 'string', enum: ['contain', 'cover', 'native'], description: 'Media slots: how a dropped clip is framed (default contain).' },
+            alsoTargets: { type: 'array', maxItems: 16, items: TEMPLATE_TARGET_SCHEMA },
+          },
+        },
+      },
+    },
+  },
+};
+
 export const applyPresetDef: AiToolDef = {
   name: 'apply_preset',
   kind: 'write',
@@ -1621,6 +1677,7 @@ export const WRITE_TOOL_DEFS: readonly AiToolDef[] = [
   createMaskDef,
   updateMaskDef,
   updateCompositionDef,
+  setTemplateFieldsDef,
   applyPresetDef,
   createPuppetRigDef,
   setPuppetPinKeyframesDef,

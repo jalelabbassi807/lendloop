@@ -303,7 +303,10 @@ export interface CompSettingsView {
 
 export interface CompFacade {
   get(): Promise<CompSettingsView>;
-  update(patch: Partial<CompSettingsView>): Promise<void>;
+  /** `templateFields` is the comp's exposed-field manifest (Essential Graphics), as JSON. */
+  update(patch: Partial<CompSettingsView> & { templateFields?: string }): Promise<void>;
+  /** The active comp's exposed template fields (parsed manifest; [] when it is not a template). */
+  templateFields(): Promise<Array<{ id: string } & Record<string, unknown>>>;
   /** Current playhead, in composition seconds. Transport state — synchronous. */
   playhead(): number;
   /**
