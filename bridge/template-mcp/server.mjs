@@ -296,6 +296,33 @@ tools.push(
     inputSchema: { type: 'object', required: ['seconds'], properties: { seconds: NUM } } },
 );
 
+const TEXT_FX = ['words_in', 'lines_in', 'blur_in', 'scale_letters', 'rotate_letters', 'skew_in', 'tracking_in', 'scramble', 'wave', 'color_sweep', 'outline_fill'];
+const BADGES = ['ribbon', 'speech_bubble', 'starburst', 'tag', 'arrow', 'hexagon', 'chevron', 'shield', 'circle', 'pill'];
+const CURVES = ['linear', 'easeIn', 'easeOut', 'easeInOut', 'hold', 'overshoot', 'snappy', 'smooth', 'anticipate'];
+tools.push(
+  { name: 'tpl_text_fx', description:
+      'Animate the letters / words / lines of a text layer: words_in, lines_in, blur_in, scale_letters, rotate_letters, skew_in, tracking_in (letters close up), ' +
+      'scramble (decode effect), wave (a ripple through the text), color_sweep (a colour passes through), outline_fill (outline first, fill after).',
+    inputSchema: { type: 'object', required: ['id', 'effect', 'at'], properties: { id: ID, effect: { type: 'string', enum: TEXT_FX }, at: NUM, duration: { type: 'number', default: 0.6 }, color: COLOR, amount: { type: 'number', description: 'Strength: px for wave / tracking, degrees for rotate, blur px…' } } } },
+  { name: 'tpl_badge', description: `A ready-made badge shape: ${BADGES.join(', ')}. Optional text on it (its layer is "<id> text").`,
+    inputSchema: { type: 'object', required: ['id', 'kind', 'x', 'y', 'width', 'height'], properties: { id: ID, kind: { type: 'string', enum: BADGES }, x: NUM, y: NUM, width: NUM, height: NUM, color: COLOR, stroke: COLOR, strokeWidth: NUM, text: STR, textColor: COLOR, size: NUM, weight: NUM, rotation: NUM, ...TIMING } } },
+  { name: 'tpl_grid', description: 'Arrange layers in a grid: `columns` per row, starting at the top-left x/y, gapX/gapY px between cells (cells are as big as the biggest layer).',
+    inputSchema: { type: 'object', required: ['ids', 'columns', 'x', 'y'], properties: { ids: { type: 'array', items: STR }, columns: { type: 'integer', minimum: 1 }, x: NUM, y: NUM, gapX: { type: 'number', default: 40 }, gapY: { type: 'number', default: 40 } } } },
+  { name: 'tpl_recolor', description: 'Swap a colour everywhere in the active template (fills and strokes): re-theme a template in one call.',
+    inputSchema: { type: 'object', required: ['from', 'to'], properties: { from: COLOR, to: COLOR } } },
+  { name: 'tpl_bulk_set', description: 'Apply the same changes (like tpl_set) to many layers at once.',
+    inputSchema: { type: 'object', required: ['ids', 'props'], properties: { ids: { type: 'array', items: STR }, props: { type: 'object', description: 'Any tpl_set parameters: x, y, fill, color, opacity, size, font, start, end…' } } } },
+  { name: 'tpl_visibility', description: 'Show or hide layers.',
+    inputSchema: { type: 'object', required: ['ids', 'visible'], properties: { ids: { type: 'array', items: STR }, visible: { type: 'boolean' } } } },
+  { name: 'tpl_timeline', description: 'Timing overview of the active template: each layer and when its animation starts and ends.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'tpl_easing', description: `Change the easing of a layer\'s existing keyframes (all props, or \`prop\`): ${CURVES.join(', ')}.`,
+    inputSchema: { type: 'object', required: ['id', 'easing'], properties: { id: ID, easing: { type: 'string', enum: CURVES }, prop: STR } } },
+  { name: 'tpl_duplicate', description: 'Copy a shape or text layer (with its keyframes) as newId, offset by dx/dy px and shifted by dt seconds.',
+    inputSchema: { type: 'object', required: ['id', 'newId'], properties: { id: ID, newId: STR, dx: { type: 'number', default: 0 }, dy: { type: 'number', default: 0 }, dt: { type: 'number', default: 0 } } } },
+  { name: 'tpl_counter', description: 'A number that counts from `from` to `to` (score, views, subscribers) at x/y.',
+    inputSchema: { type: 'object', required: ['id', 'from', 'to', 'x', 'y'], properties: { id: ID, from: NUM, to: NUM, x: NUM, y: NUM, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 1.5 }, size: { type: 'number', default: 120 }, color: COLOR, decimals: { type: 'integer', default: 0 }, commas: { type: 'boolean', default: true }, ...TIMING } } },
+);
+
 // ── saved library: palette colours and text styles ──────────────────────────
 const LIB_FILE = path.join(OUT_DIR, 'template-library.json');
 function lib() {
@@ -386,6 +413,7 @@ H.tpl_shape = async (a) => {
   else Object.assign(base, { width: a.width, height: a.height });
   await call('create_layer', base);
   const l = await layer(a.id);
+  const L = lib(); L.shapes = L.shapes ?? {}; L.shapes[await layerKey(a.id)] = { shape: a.shape, cornerRadius: a.cornerRadius, points: a.points, stroke: a.stroke, strokeWidth: a.strokeWidth }; saveLib(L);
   const extra = pick(a, ['cornerRadius', 'rotation', 'opacity', 'blendMode']);
   if (Object.keys(extra).length) await call('update_layer', { nodeId: l.id, ...extra });
   await setTiming(l.id, a.start, a.end);
@@ -991,6 +1019,155 @@ H.tpl_copy_style = async ({ from, to }) => {
 };
 
 H.tpl_duration = async ({ seconds }) => ok(await call('update_composition', { durationSeconds: seconds }));
+
+// ── text effects ─────────────────────────────────────────────────────────────
+H.tpl_text_fx = async ({ id, effect, at, duration = 0.6, color, amount }) => {
+  const l = await layer(id);
+  if (l.kind !== 'text') throw new Error(`"${id}" is not a text layer.`);
+  const reveal = { fromOffset: 0, toOffset: 100 }, pass = { fromOffset: -100, toOffset: 100 };
+  const spec = {
+    words_in: [{ basedOn: 'words', shape: 'square', opacity: 0, y: amount ?? 50 }, reveal, true],
+    lines_in: [{ basedOn: 'lines', shape: 'square', opacity: 0, y: amount ?? 70 }, reveal, true],
+    blur_in: [{ basedOn: 'characters', shape: 'rampUp', opacity: 0, blur: amount ?? 24 }, pass, true],
+    scale_letters: [{ basedOn: 'characters', shape: 'square', opacity: 0, scale: 0 }, reveal, true],
+    rotate_letters: [{ basedOn: 'characters', shape: 'square', opacity: 0, rotation: amount ?? 90 }, reveal, true],
+    skew_in: [{ basedOn: 'characters', shape: 'square', opacity: 0, skew: amount ?? 35, x: -30 }, reveal, true],
+    tracking_in: [{ basedOn: 'characters', shape: 'square', tracking: amount ?? 60, opacity: 0 }, reveal, true],
+    scramble: [{ basedOn: 'characters', shape: 'square', characterOffset: amount ?? 18 }, reveal, false],
+    wave: [{ basedOn: 'characters', shape: 'triangle', y: -(amount ?? 30) }, pass, false],
+    color_sweep: [{ basedOn: 'characters', shape: 'triangle', color: color ?? '#FFCF2E' }, pass, false],
+    outline_fill: [{ basedOn: 'characters', shape: 'square', fillOpacity: 0 }, reveal, false],
+  }[effect];
+  const [props, sweep, hideBefore] = spec;
+  await call('text_animator', { nodeId: l.id, ...props, sweep: { fromSec: at, toSec: at + duration, ...sweep, easing: effect === 'scramble' ? 'linear' : 'easeOut' } });
+  if (hideBefore && at > 0) {
+    await call('set_keyframes', { keyframes: [
+      { nodeId: l.id, prop: 'opacity', t: 0, value: 0, easing: 'hold' },
+      { nodeId: l.id, prop: 'opacity', t: at, value: l.opacity ?? 100, easing: 'hold' }] });
+  }
+  return ok(`"${id}": ${effect} from ${at}s over ${duration}s.`);
+};
+
+// ── badges ───────────────────────────────────────────────────────────────────
+function badgePath(kind, w, h) {
+  const r = Math.min(w, h);
+  switch (kind) {
+    case 'ribbon': { const n = h * 0.3; return `M0 0H${w}L${w - n} ${h / 2}L${w} ${h}H0L${n} ${h / 2}Z`; }
+    case 'speech_bubble': { const bh = h * 0.78, rr = Math.min(28, bh / 3); return `M${rr} 0H${w - rr}Q${w} 0 ${w} ${rr}V${bh - rr}Q${w} ${bh} ${w - rr} ${bh}H${w * 0.34}L${w * 0.18} ${h}L${w * 0.22} ${bh}H${rr}Q0 ${bh} 0 ${bh - rr}V${rr}Q0 0 ${rr} 0Z`; }
+    case 'starburst': { const n = 16, cx = w / 2, cy = h / 2; let d = ''; for (let i = 0; i < n * 2; i++) { const a = (Math.PI * i) / n - Math.PI / 2, rx = i % 2 ? w * 0.38 : w / 2, ry = i % 2 ? h * 0.38 : h / 2; d += `${i ? 'L' : 'M'}${(cx + rx * Math.cos(a)).toFixed(1)} ${(cy + ry * Math.sin(a)).toFixed(1)}`; } return d + 'Z'; }
+    case 'tag': { const n = h / 2; return `M0 ${n}L${n} 0H${w}V${h}H${n}Z`; }
+    case 'arrow': { const hw = h * 0.3; return `M0 ${hw}H${w - h / 2}V0L${w} ${h / 2}L${w - h / 2} ${h}V${h - hw}H0Z`; }
+    case 'hexagon': { const q = w * 0.25; return `M${q} 0H${w - q}L${w} ${h / 2}L${w - q} ${h}H${q}L0 ${h / 2}Z`; }
+    case 'chevron': { const n = h / 2; return `M0 0H${w - n}L${w} ${n}L${w - n} ${h}H0L${n} ${n}Z`; }
+    case 'shield': return `M${w / 2} 0L${w} ${h * 0.15}V${h * 0.5}Q${w} ${h * 0.85} ${w / 2} ${h}Q0 ${h * 0.85} 0 ${h * 0.5}V${h * 0.15}Z`;
+    case 'circle': return `M${w / 2} 0A${w / 2} ${h / 2} 0 1 1 ${w / 2 - 0.01} 0Z`;
+    case 'pill': return `M${h / 2} 0H${w - h / 2}A${h / 2} ${h / 2} 0 0 1 ${w - h / 2} ${h}H${h / 2}A${h / 2} ${h / 2} 0 0 1 ${h / 2} 0Z`;
+    default: throw new Error(`Unknown badge "${kind}".`);
+  }
+  void r;
+}
+H.tpl_badge = async (a) => {
+  await ensureUnique(a.id);
+  const sw = a.stroke ? (a.strokeWidth ?? 6) : 0, w = Math.round(a.width), h = Math.round(a.height);
+  const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w + sw * 2}" height="${h + sw * 2}" viewBox="${-sw} ${-sw} ${w + sw * 2} ${h + sw * 2}"><path d="${badgePath(a.kind, w, h)}" fill="${a.color ?? '#FFCF2E'}"${a.stroke ? ` stroke="${a.stroke}" stroke-width="${sw}" stroke-linejoin="round"` : ''}/></svg>`;
+  await call('import_svg', { name: a.id, markup, x: a.x, y: a.y });
+  const l = await layer(a.id);
+  if (a.rotation) await call('update_layer', { nodeId: l.id, rotation: a.rotation });
+  await setTiming(l.id, a.start, a.end);
+  if (a.text) {
+    const ty = a.kind === 'speech_bubble' ? a.y - a.height * 0.11 : a.y;
+    await H.tpl_text({ id: `${a.id} text`, text: a.text, x: a.x, y: ty, size: a.size ?? Math.round(a.height * 0.42), weight: a.weight ?? 900, color: a.textColor ?? '#14213D', rotation: a.rotation, start: a.start, end: a.end });
+    await H.tpl_fit_text({ id: `${a.id} text`, maxWidth: a.width * (a.kind === 'circle' || a.kind === 'starburst' || a.kind === 'shield' ? 0.62 : 0.78), keep: true });
+  }
+  return ok(`Badge "${a.id}" (${a.kind}) ${w}×${h} at ${a.x},${a.y}${a.text ? ` with text "${a.text}"` : ''}.`);
+};
+
+// ── layout / bulk ────────────────────────────────────────────────────────────
+H.tpl_grid = async ({ ids, columns, x, y, gapX = 40, gapY = 40 }) => {
+  const bx = await boxes(ids);
+  const cw = Math.max(...ids.map((i) => bx[i].w)), ch = Math.max(...ids.map((i) => bx[i].h));
+  for (const [i, id] of ids.entries()) {
+    const b = bx[id];
+    const cx = x + (i % columns) * (cw + gapX) + cw / 2, cy = y + Math.floor(i / columns) * (ch + gapY) + ch / 2;
+    await shift(id, Math.round(cx - (b.x0 + b.w / 2)), Math.round(cy - (b.y0 + b.h / 2)));
+  }
+  return ok(`Grid of ${ids.length}: ${columns} per row, cells ${Math.round(cw)}×${Math.round(ch)}.`);
+};
+
+H.tpl_recolor = async ({ from, to }) => {
+  const f = from.toLowerCase();
+  const changed = [];
+  for (const l of await layers()) {
+    const patch = {};
+    if (typeof l.fill === 'string' && l.fill.toLowerCase() === f) patch.fill = to;
+    if (typeof l.stroke === 'string' && l.stroke.toLowerCase() === f) patch.stroke = to;
+    if (Object.keys(patch).length) { await call('update_layer', { nodeId: l.id, ...patch }); changed.push(l.name); }
+  }
+  return ok(changed.length ? `${from} → ${to} on ${changed.join(', ')}.` : `No layer uses ${from}. (Icons and badges keep their own colours: re-add them.)`);
+};
+
+H.tpl_bulk_set = async ({ ids, props }) => {
+  for (const id of ids) await H.tpl_set({ ...props, id });
+  return ok(`Updated ${ids.length} layers: ${Object.keys(props).join(', ')}.`);
+};
+
+H.tpl_visibility = async ({ ids, visible }) => {
+  for (const id of ids) await call('update_layer', { nodeId: (await layer(id)).id, visible });
+  return ok(`${visible ? 'Shown' : 'Hidden'}: ${ids.join(', ')}.`);
+};
+
+H.tpl_timeline = async () => {
+  const comp = await activeComp();
+  const rows = [];
+  for (const l of await layers()) {
+    if (l.kind === 'null' && l.name.startsWith('Beat')) continue;
+    const tracks = await tracksOf(l);
+    const ts = tracks.flatMap((t) => t.keys.map((k) => k[0]));
+    rows.push(`${l.name.padEnd(22)} ${ts.length ? `${Math.min(...ts).toFixed(2)}s → ${Math.max(...ts).toFixed(2)}s  (${tracks.map((t) => t.prop).join(', ')})` : 'static'}`);
+  }
+  return ok(`"${comp.name}" — ${comp.durationSeconds}s\n${rows.join('\n')}`);
+};
+
+const NAMED = { overshoot: OVERSHOOT, snappy: [0.2, 0.9, 0.1, 1], smooth: [0.45, 0, 0.55, 1], anticipate: [0.36, -0.4, 0.6, 1] };
+H.tpl_easing = async ({ id, easing, prop }) => {
+  const l = await layer(id);
+  const tracks = (await tracksOf(l)).filter((t) => !prop || t.prop === prop);
+  const targets = tracks.flatMap((t) => t.keys.map((k) => ({ nodeId: l.id, prop: t.prop, t: k[0], ...(NAMED[easing] ? { easing: 'bezier', bezier: NAMED[easing] } : { easing }) })));
+  if (!targets.length) return ok(`"${id}" has no keyframes${prop ? ` on ${prop}` : ''}.`);
+  await call('set_easing', { targets });
+  return ok(`"${id}": ${targets.length} keys now ${easing}.`);
+};
+
+H.tpl_duplicate = async ({ id, newId, dx = 0, dy = 0, dt = 0 }) => {
+  const l = await layer(id);
+  if (l.kind === 'text') {
+    await H.tpl_text({ id: newId, text: l.text, x: l.x + dx, y: l.y + dy, font: l.fontFamily, size: l.fontSize, weight: l.fontWeight, color: l.fill, align: lib().align[await layerKey(id)] ?? 'center' });
+  } else if (l.kind === 'shape') {
+    const meta = (lib().shapes ?? {})[await layerKey(id)] ?? {};
+    await H.tpl_shape({ id: newId, shape: meta.shape ?? 'rect', x: l.x + dx, y: l.y + dy, width: l.width, height: l.height, fill: l.fill, ...pick(meta, ['cornerRadius', 'points', 'stroke', 'strokeWidth']), ...pick(l, ['rotation', 'opacity']) });
+  } else throw new Error(`tpl_duplicate copies shape and text layers; "${id}" is ${l.kind}.`);
+  const copy = await layer(newId);
+  const keyframes = (await tracksOf(l)).filter((t) => /^(x|y|scale|scaleX|scaleY|rotation|opacity)$/.test(t.prop))
+    .flatMap((t) => t.keys.map(([tt, v, e]) => ({ nodeId: copy.id, prop: t.prop, t: Math.max(0, tt + dt), value: v + (t.prop === 'x' ? dx : t.prop === 'y' ? dy : 0), easing: EASINGS.includes(e) ? e : 'easeInOut' })));
+  if (keyframes.length) await call('set_keyframes', { keyframes });
+  return ok(`"${newId}" copies "${id}" (+${dx},${dy} px, +${dt}s, ${keyframes.length} keys).`);
+};
+
+H.tpl_counter = async (a) => {
+  await ensureUnique(a.id);
+  const comp = await activeComp();
+  // The Numbers effect draws on its layer's own canvas: a transparent full-frame shape (an adjustment layer shows nothing).
+  await call('create_layer', { kind: 'shape', shape: 'rect', name: a.id, x: comp.width / 2, y: comp.height / 2, width: comp.width, height: comp.height, fill: 'none' });
+  const l = await layer(a.id);
+  const r = await call('add_effect', { nodeId: l.id, type: 'numbers', params: { value: a.from, decimals: a.decimals ?? 0, useCommas: a.commas ?? true, positionX: a.x - comp.width / 2, positionY: a.y - comp.height / 2, size: a.size ?? 120, ...(a.color ? { color: a.color } : {}) } });
+  const fxId = r.match(/effectId[":\s]+([\w:-]+)/)?.[1] ?? r.match(/'([\w-]+)'/)?.[1];
+  if (!fxId) throw new Error(`Could not read the effect id from: ${r.slice(0, 200)}`);
+  await call('set_keyframes', { keyframes: [
+    { nodeId: l.id, prop: `effect.${fxId}.value`, t: a.at ?? 0, value: a.from, easing: 'easeOut' },
+    { nodeId: l.id, prop: `effect.${fxId}.value`, t: (a.at ?? 0) + (a.duration ?? 1.5), value: a.to, easing: 'linear' }] });
+  await setTiming(l.id, a.start, a.end);
+  return ok(`Counter "${a.id}": ${a.from} → ${a.to} from ${a.at ?? 0}s over ${a.duration ?? 1.5}s at ${a.x},${a.y}.`);
+};
 
 // ── media slots ──────────────────────────────────────────────────────────────
 H.tpl_media_slot = async (a) => {

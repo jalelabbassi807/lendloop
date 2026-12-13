@@ -93,6 +93,20 @@ Media fields also work in `tpl_fill` and `tpl_batch` (value = an imported file n
 
 `tpl_export` and `tpl_batch` also write webm and gif.
 
+### Text effects, badges, bulk editing
+
+| Function | What it does |
+|---|---|
+| `tpl_text_fx(id, effect, at, duration, color?, amount?)` | words_in, lines_in, blur_in, scale_letters, rotate_letters, skew_in, tracking_in, scramble (decode), wave, color_sweep, outline_fill |
+| `tpl_badge(id, kind, x, y, width, height, color, text?)` | ribbon, speech_bubble, starburst, tag, arrow, hexagon, chevron, shield, circle, pill; text auto-fits |
+| `tpl_counter(id, from, to, x, y, at, duration, size?, decimals?, commas?)` | A counting number (score, views); monospace digits |
+| `tpl_grid(ids, columns, x, y, gapX, gapY)` | Arrange layers in a grid |
+| `tpl_duplicate(id, newId, dx, dy, dt)` | Copy a shape / text layer with its keyframes |
+| `tpl_recolor(from, to)` | Swap a colour on every layer |
+| `tpl_bulk_set(ids, props)` / `tpl_visibility(ids, visible)` | Many layers at once / show-hide |
+| `tpl_timeline()` | When each layer animates |
+| `tpl_easing(id, easing, prop?)` | Re-ease keys: linear, easeIn/Out/InOut, hold, overshoot, snappy, smooth, anticipate |
+
 ### Using a template
 
 | Function | What it does |
@@ -108,7 +122,7 @@ design: `tpl_animate {"id":"Name bar","preset":"slide_in","at":0.1,"direction":"
 
 `bridge/tests/template-mcp/lower-third.json` builds a complete lower third
 (bars, name, subtitle, icon, in/out animation, six editable fields) from 30
-function calls; `subscribe.json`, `gameplay-frame.json` and `level-up.json` exercise the other functions (palette, styles,
+function calls; `subscribe.json`, `gameplay-frame.json`, `level-up.json` and `stats-card.json` exercise the other functions (palette, styles,
 layout, group, stagger, loops, reveal, line, repeater, fill and a two-row batch).
 Run one without Claude:
 
