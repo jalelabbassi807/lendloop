@@ -1,0 +1,596 @@
+[
+ {
+  "tool": "tpl_open_pack",
+  "args": {
+   "name": "Showcase"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Surf Promo",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Surf Promo",
+   "duration": 10,
+   "width": 1920,
+   "height": 1080,
+   "background": "#06121C"
+  }
+ },
+ {
+  "tool": "tpl_import_layers",
+  "args": {
+   "file": "E:\\AI\\template-pack\\tests\\web\\fp-surfers.png",
+   "mode": "subject",
+   "width": 2020,
+   "y": 560,
+   "start": 0,
+   "end": 3.9
+  }
+ },
+ {
+  "tool": "tpl_parallax",
+  "args": {
+   "style": "slide",
+   "direction": "left",
+   "amount": 0.05,
+   "push": 0.08,
+   "at": 0,
+   "duration": 3.9
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Eyebrow",
+   "text": "PAEA PRO  ·  SURF SERIES",
+   "x": 960,
+   "y": 64,
+   "size": 30,
+   "font": "DM Sans",
+   "weight": 700,
+   "color": "#FFFFFF",
+   "tracking": 10,
+   "start": 0,
+   "end": 3.9
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Headline",
+   "text": "RIDE THE SWELL",
+   "x": 960,
+   "y": 222,
+   "size": 176,
+   "font": "Anton",
+   "weight": 400,
+   "color": "#FFFFFF",
+   "tracking": 4,
+   "start": 0,
+   "end": 3.9
+  }
+ },
+ {
+  "tool": "tpl_style",
+  "args": {
+   "id": "Headline",
+   "style": "shadow",
+   "color": "#06121C",
+   "opacity": 0.35,
+   "distance": 6,
+   "size": 24
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Eyebrow",
+   "preset": "fade_in",
+   "at": 0.3,
+   "duration": 0.6
+  }
+ },
+ {
+  "tool": "tpl_text_fx",
+  "args": {
+   "id": "Eyebrow",
+   "effect": "tracking_in",
+   "at": 0.3,
+   "duration": 0.9
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Headline",
+   "preset": "letters_in",
+   "at": 0.5,
+   "duration": 0.9,
+   "distance": 40
+  }
+ },
+ {
+  "tool": "tpl_transition",
+  "args": {
+   "id": "T1",
+   "style": "zoom_blur",
+   "at": 3.55,
+   "duration": 0.6
+  }
+ },
+ {
+  "tool": "tpl_import_layers",
+  "args": {
+   "file": "E:\\AI\\template-pack\\tests\\web\\fp-surfers.png",
+   "mode": "subject",
+   "only": [
+    "Background"
+   ],
+   "prefix": "S2 ",
+   "width": 2200,
+   "y": 540,
+   "start": 3.8,
+   "end": 7.4
+  }
+ },
+ {
+  "tool": "tpl_effect",
+  "args": {
+   "id": "S2 Background",
+   "type": "gaussian-blur",
+   "params": {
+    "blurriness": 28
+   }
+  }
+ },
+ {
+  "tool": "tpl_shape",
+  "args": {
+   "id": "S2 Tint",
+   "shape": "rect",
+   "x": 960,
+   "y": 540,
+   "width": 1920,
+   "height": 1080,
+   "fill": "#06121C",
+   "opacity": 62,
+   "start": 3.8,
+   "end": 7.4
+  }
+ },
+ {
+  "tool": "tpl_keys",
+  "args": {
+   "id": "S2 Background",
+   "prop": "scale",
+   "keys": [
+    {
+     "t": 3.8,
+     "value": 1,
+     "easing": "linear"
+    },
+    {
+     "t": 7.4,
+     "value": 1.08
+    }
+   ]
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Days",
+   "text": "3",
+   "x": 520,
+   "y": 470,
+   "size": 200,
+   "font": "Anton",
+   "weight": 400,
+   "color": "#FFFFFF",
+   "start": 3.8,
+   "end": 7.4
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Days",
+   "preset": "slide_in",
+   "at": 4.1,
+   "duration": 0.7,
+   "direction": "up",
+   "distance": 60
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Heats",
+   "text": "48",
+   "x": 960,
+   "y": 470,
+   "size": 200,
+   "font": "Anton",
+   "weight": 400,
+   "color": "#FFFFFF",
+   "start": 3.8,
+   "end": 7.4
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Heats",
+   "preset": "slide_in",
+   "at": 4.25,
+   "duration": 0.7,
+   "direction": "up",
+   "distance": 60
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Surfers",
+   "text": "64",
+   "x": 1400,
+   "y": 470,
+   "size": 200,
+   "font": "Anton",
+   "weight": 400,
+   "color": "#FFFFFF",
+   "start": 3.8,
+   "end": 7.4
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Surfers",
+   "preset": "slide_in",
+   "at": 4.4,
+   "duration": 0.7,
+   "direction": "up",
+   "distance": 60
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "L Days",
+   "text": "DAYS",
+   "x": 520,
+   "y": 610,
+   "size": 30,
+   "font": "DM Sans",
+   "weight": 700,
+   "color": "#12C2CF",
+   "tracking": 10,
+   "start": 3.8,
+   "end": 7.4
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "L Heats",
+   "text": "HEATS",
+   "x": 960,
+   "y": 610,
+   "size": 30,
+   "font": "DM Sans",
+   "weight": 700,
+   "color": "#12C2CF",
+   "tracking": 10,
+   "start": 3.8,
+   "end": 7.4
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "L Surfers",
+   "text": "SURFERS",
+   "x": 1400,
+   "y": 610,
+   "size": 30,
+   "font": "DM Sans",
+   "weight": 700,
+   "color": "#12C2CF",
+   "tracking": 10,
+   "start": 3.8,
+   "end": 7.4
+  }
+ },
+ {
+  "tool": "tpl_shape",
+  "args": {
+   "id": "Div 1",
+   "shape": "rect",
+   "x": 740,
+   "y": 520,
+   "width": 2,
+   "height": 200,
+   "fill": "#FFFFFF",
+   "opacity": 30,
+   "start": 3.8,
+   "end": 7.4
+  }
+ },
+ {
+  "tool": "tpl_shape",
+  "args": {
+   "id": "Div 2",
+   "shape": "rect",
+   "x": 1180,
+   "y": 520,
+   "width": 2,
+   "height": 200,
+   "fill": "#FFFFFF",
+   "opacity": 30,
+   "start": 3.8,
+   "end": 7.4
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "When",
+   "text": "MARCH 14 – 16   ·   PAEA, TAHITI",
+   "x": 960,
+   "y": 800,
+   "size": 34,
+   "font": "DM Sans",
+   "weight": 600,
+   "color": "#F2C879",
+   "tracking": 6,
+   "start": 3.8,
+   "end": 7.4
+  }
+ },
+ {
+  "tool": "tpl_stagger",
+  "args": {
+   "ids": [
+    "L Days",
+    "L Heats",
+    "L Surfers"
+   ],
+   "preset": "fade_in",
+   "at": 4.2,
+   "step": 0.15,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Div 1",
+   "preset": "grow_y",
+   "at": 4,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Div 2",
+   "preset": "grow_y",
+   "at": 4.1,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "When",
+   "preset": "slide_in",
+   "at": 5.3,
+   "duration": 0.7,
+   "direction": "up",
+   "distance": 30
+  }
+ },
+ {
+  "tool": "tpl_transition",
+  "args": {
+   "id": "T2",
+   "style": "slide",
+   "at": 7.1,
+   "duration": 0.7,
+   "colors": [
+    "#12C2CF",
+    "#F2C879",
+    "#06121C"
+   ]
+  }
+ },
+ {
+  "tool": "tpl_shape",
+  "args": {
+   "id": "S3 Sea",
+   "shape": "rect",
+   "x": 960,
+   "y": 540,
+   "width": 1920,
+   "height": 1080,
+   "fill": "#06121C",
+   "start": 7.4,
+   "end": 10
+  }
+ },
+ {
+  "tool": "tpl_gradient_text",
+  "args": {
+   "id": "S3 Sea",
+   "from": "#0B4A60",
+   "to": "#05101A",
+   "angle": 90
+  }
+ },
+ {
+  "tool": "tpl_path",
+  "args": {
+   "id": "Wave",
+   "box": [
+    0,
+    0,
+    1920,
+    200
+   ],
+   "x": 0,
+   "y": 830,
+   "paths": [
+    {
+     "d": "M0 120 C 160 40 320 40 480 120 S 800 200 960 120 S 1280 40 1440 120 S 1760 200 1920 120",
+     "stroke": "#12C2CF",
+     "strokeWidth": 6,
+     "opacity": 0.7
+    }
+   ],
+   "start": 7.4,
+   "end": 10
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Event",
+   "text": "PAEA PRO",
+   "x": 960,
+   "y": 470,
+   "size": 220,
+   "font": "Anton",
+   "weight": 400,
+   "color": "#FFFFFF",
+   "tracking": 8,
+   "start": 7.4,
+   "end": 10
+  }
+ },
+ {
+  "tool": "tpl_badge",
+  "args": {
+   "id": "Tickets",
+   "kind": "pill",
+   "x": 960,
+   "y": 690,
+   "width": 440,
+   "height": 76,
+   "color": "#F2C879",
+   "text": "TICKETS ON SALE NOW",
+   "textColor": "#06121C",
+   "size": 28,
+   "weight": 800,
+   "start": 7.4,
+   "end": 10
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Url",
+   "text": "paeapro.example",
+   "x": 960,
+   "y": 790,
+   "size": 30,
+   "font": "DM Sans",
+   "weight": 600,
+   "color": "#9FB3C0",
+   "tracking": 4,
+   "start": 7.4,
+   "end": 10
+  }
+ },
+ {
+  "tool": "tpl_reveal",
+  "args": {
+   "id": "Wave",
+   "style": "wipe_right",
+   "at": 7.6,
+   "duration": 1
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Event",
+   "preset": "zoom_in",
+   "at": 7.7,
+   "duration": 0.7,
+   "from": 1.25
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Tickets",
+   "preset": "pop_in",
+   "at": 8.3,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Tickets text",
+   "preset": "pop_in",
+   "at": 8.3,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Url",
+   "preset": "fade_in",
+   "at": 8.7,
+   "duration": 0.6
+  }
+ },
+ {
+  "tool": "tpl_overlay",
+  "args": {
+   "id": "Grade",
+   "kind": "vignette",
+   "amount": 35
+  }
+ },
+ {
+  "tool": "tpl_save",
+  "args": {}
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 2.2,
+   "size": 1280
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 5.8,
+   "size": 1280
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 9.2,
+   "size": 1280
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 10
+  }
+ }
+]

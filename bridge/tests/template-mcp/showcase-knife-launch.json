@@ -1,0 +1,389 @@
+[
+ {
+  "tool": "tpl_open_pack",
+  "args": {
+   "name": "Showcase"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Knife Launch",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Knife Launch",
+   "duration": 8,
+   "width": 1920,
+   "height": 1080,
+   "background": "#0A0A0A"
+  }
+ },
+ {
+  "tool": "tpl_background",
+  "args": {
+   "id": "Backdrop",
+   "colors": [
+    "#2B2A28",
+    "#0B0B0A"
+   ],
+   "kind": "radial",
+   "centerX": 60,
+   "centerY": 48,
+   "radius": 110
+  }
+ },
+ {
+  "tool": "tpl_overlay",
+  "args": {
+   "id": "Paper",
+   "kind": "grain",
+   "amount": 10
+  }
+ },
+ {
+  "tool": "tpl_import_layers",
+  "args": {
+   "file": "E:\\AI\\template-pack\\tests\\web\\fp-product-knife.png",
+   "mode": "subject",
+   "only": [
+    "Dagger"
+   ],
+   "rename": {
+    "Dagger": "Knife"
+   },
+   "prefix": "P ",
+   "width": 1450,
+   "x": 1180,
+   "y": 560
+  }
+ },
+ {
+  "tool": "tpl_style",
+  "args": {
+   "id": "Knife",
+   "style": "shadow",
+   "color": "#000000",
+   "opacity": 0.7,
+   "distance": 26,
+   "size": 38,
+   "angle": 120
+  }
+ },
+ {
+  "tool": "tpl_keys",
+  "args": {
+   "id": "Knife",
+   "prop": "x",
+   "keys": [
+    {
+     "t": 0,
+     "value": 1560,
+     "easing": "easeOut"
+    },
+    {
+     "t": 1.3,
+     "value": 1156,
+     "easing": "linear"
+    },
+    {
+     "t": 8,
+     "value": 1130
+    }
+   ]
+  }
+ },
+ {
+  "tool": "tpl_keys",
+  "args": {
+   "id": "Knife",
+   "prop": "rotation",
+   "keys": [
+    {
+     "t": 0,
+     "value": 9,
+     "easing": "easeOut"
+    },
+    {
+     "t": 1.3,
+     "value": 0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Knife",
+   "preset": "fade_in",
+   "at": 0,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_shine",
+  "args": {
+   "id": "Knife",
+   "at": 1.5,
+   "duration": 1.1,
+   "width": 180,
+   "intensity": 80,
+   "angle": 35
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Eyebrow",
+   "text": "HAND-FORGED CHEF'S KNIFE",
+   "x": 120,
+   "y": 468,
+   "size": 24,
+   "font": "DM Sans",
+   "weight": 700,
+   "color": "#C9A96E",
+   "tracking": 7,
+   "align": "left"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Title",
+   "text": "Gyuto 210",
+   "x": 116,
+   "y": 612,
+   "size": 138,
+   "font": "Playfair Display",
+   "weight": 700,
+   "color": "#F5F1EA",
+   "align": "left"
+  }
+ },
+ {
+  "tool": "tpl_shape",
+  "args": {
+   "id": "Rule",
+   "shape": "rect",
+   "x": 160,
+   "y": 690,
+   "width": 80,
+   "height": 3,
+   "fill": "#C9A96E"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Specs",
+   "text": "Silver No. 3 steel  ·  Ebony handle  ·  210 mm",
+   "x": 120,
+   "y": 738,
+   "size": 28,
+   "font": "DM Sans",
+   "weight": 500,
+   "color": "#B9B4AC",
+   "align": "left"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Price",
+   "text": "€289",
+   "x": 120,
+   "y": 840,
+   "size": 64,
+   "font": "Playfair Display",
+   "weight": 700,
+   "color": "#C9A96E",
+   "align": "left"
+  }
+ },
+ {
+  "tool": "tpl_badge",
+  "args": {
+   "id": "CTA",
+   "kind": "pill",
+   "x": 430,
+   "y": 826,
+   "width": 250,
+   "height": 58,
+   "color": "#C9A96E",
+   "text": "PRE-ORDER",
+   "textColor": "#0A0A0A",
+   "size": 22,
+   "weight": 800
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Eyebrow",
+   "preset": "fade_in",
+   "at": 0.9,
+   "duration": 0.6
+  }
+ },
+ {
+  "tool": "tpl_text_fx",
+  "args": {
+   "id": "Eyebrow",
+   "effect": "tracking_in",
+   "at": 0.9,
+   "duration": 1
+  }
+ },
+ {
+  "tool": "tpl_text_fx",
+  "args": {
+   "id": "Title",
+   "effect": "blur_in",
+   "at": 1.1,
+   "duration": 0.9,
+   "amount": 18
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Title",
+   "preset": "slide_in",
+   "at": 1.1,
+   "duration": 0.9,
+   "direction": "up",
+   "distance": 30
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Rule",
+   "preset": "grow_x",
+   "at": 1.7,
+   "duration": 0.6
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Specs",
+   "preset": "fade_in",
+   "at": 1.9,
+   "duration": 0.7
+  }
+ },
+ {
+  "tool": "tpl_callout",
+  "args": {
+   "id": "Handle",
+   "x": 870,
+   "y": 300,
+   "text": "EBONY HANDLE",
+   "side": "top_left",
+   "distance": 150,
+   "color": "#C9A96E",
+   "textColor": "#0A0A0A",
+   "size": 20,
+   "at": 2.6,
+   "ring": "#0A0A0A"
+  }
+ },
+ {
+  "tool": "tpl_callout",
+  "args": {
+   "id": "Steel",
+   "x": 1290,
+   "y": 650,
+   "text": "SILVER NO. 3 STEEL",
+   "side": "top_right",
+   "distance": 170,
+   "color": "#C9A96E",
+   "textColor": "#0A0A0A",
+   "size": 20,
+   "at": 3,
+   "ring": "#0A0A0A"
+  }
+ },
+ {
+  "tool": "tpl_callout",
+  "args": {
+   "id": "Edge",
+   "x": 1600,
+   "y": 880,
+   "text": "210 MM EDGE",
+   "side": "top_right",
+   "distance": 120,
+   "color": "#C9A96E",
+   "textColor": "#0A0A0A",
+   "size": 20,
+   "at": 3.4,
+   "ring": "#0A0A0A"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Price",
+   "preset": "slide_in",
+   "at": 4.2,
+   "duration": 0.7,
+   "direction": "up",
+   "distance": 24
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "CTA",
+   "preset": "pop_in",
+   "at": 4.6,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "CTA text",
+   "preset": "pop_in",
+   "at": 4.6,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_overlay",
+  "args": {
+   "id": "Grain",
+   "kind": "grain",
+   "amount": 14
+  }
+ },
+ {
+  "tool": "tpl_overlay",
+  "args": {
+   "id": "Vignette",
+   "kind": "vignette",
+   "amount": 55
+  }
+ },
+ {
+  "tool": "tpl_save",
+  "args": {}
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 6,
+   "size": 1920
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 8
+  }
+ }
+]

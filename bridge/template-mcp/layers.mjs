@@ -131,7 +131,14 @@ export async function readLayers(file, { outDir, ffmpeg, trace = 'logo', minArea
   for (const f of fs.readdirSync(outDir)) if (/^layer-|^sheet\.png$|^layers\.json$|^traced\.svg$/.test(f)) fs.rmSync(path.join(outDir, f));
   let doc, pic = null;
   const sam = await import('./sam-layers.mjs');
-  if (ext === '.psd' || ext === '.psb') doc = readPsdLayers(file, outDir, ffmpeg);
+  if (mode === 'flat') {
+    // The whole picture as one layer of real pixels (Ken Burns, a backdrop): no segmentation.
+    const img = sam.decodeRgba(file, ffmpeg, 100000), id = 'layer-01-picture';
+    sam.writePng(path.join(outDir, `${id}.png`), img.w, img.h, img.rgba, ffmpeg);
+    fs.writeFileSync(path.join(outDir, `${id}.svg`), svgDoc(img.w, img.h, `<rect width="${img.w}" height="${img.h}" fill="#000"/>`));
+    doc = { source: 'flat', photo: true, width: img.W0, height: img.H0, layers: [{ id, name: 'Picture', z: 0, type: 'raster', source: 'flat', bbox: { x: 0, y: 0, width: img.W0, height: img.H0 }, center: { x: img.W0 / 2, y: img.H0 / 2 }, area: 1, colour: null, fill: { type: 'photo' }, opacity: 1, blendMode: 'normal', visible: true, svg: `${id}.svg`, png: `${id}.png` }] };
+    semantic = false;
+  } else if (ext === '.psd' || ext === '.psb') doc = readPsdLayers(file, outDir, ffmpeg);
   else if (ext !== '.svg' && method !== 'trace' && fs.existsSync(path.join(sam.samModelDir(), 'vision_encoder_quantized.onnx'))) {
     // Detect first (Florence-2): its boxes become SAM box prompts for the subjects, and name the layers after.
     if (semantic) { try { pic = await (await import('./semantic.mjs')).describePicture(file); } catch { pic = null; } }

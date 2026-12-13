@@ -1,0 +1,934 @@
+[
+ {
+  "tool": "tpl_open_pack",
+  "args": {
+   "name": "Showcase"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Wander Travel",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Wander Travel",
+   "duration": 12,
+   "width": 1920,
+   "height": 1080,
+   "background": "#0B0B0B"
+  }
+ },
+ {
+  "tool": "tpl_import_layers",
+  "args": {
+   "file": "E:\\AI\\template-pack\\tests\\web\\fp-vicuna-chimborazo.png",
+   "mode": "subject",
+   "width": 1920,
+   "y": 540,
+   "start": 0,
+   "end": 3.4
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "S1 Title",
+   "text": "ECUADOR",
+   "x": 960,
+   "y": 640,
+   "size": 300,
+   "font": "Anton",
+   "weight": 400,
+   "color": "#FFFFFF",
+   "tracking": 20,
+   "start": 0,
+   "end": 3.4
+  }
+ },
+ {
+  "tool": "tpl_order",
+  "args": {
+   "id": "S1 Title",
+   "position": "below",
+   "relativeTo": "Alpaca"
+  }
+ },
+ {
+  "tool": "tpl_parallax",
+  "args": {
+   "style": "slide",
+   "direction": "right",
+   "amount": 0.05,
+   "push": 0.07,
+   "at": 0,
+   "duration": 3.4,
+   "insert": {
+    "S1 Title": 0.4
+   }
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S1 Title",
+   "preset": "fade_in",
+   "at": 0.2,
+   "duration": 0.9
+  }
+ },
+ {
+  "tool": "tpl_text_fx",
+  "args": {
+   "id": "S1 Title",
+   "effect": "tracking_in",
+   "at": 0.2,
+   "duration": 1.6,
+   "amount": 90
+  }
+ },
+ {
+  "tool": "tpl_shape",
+  "args": {
+   "id": "S1 Scrim",
+   "shape": "ellipse",
+   "x": 330,
+   "y": 1010,
+   "width": 1500,
+   "height": 620,
+   "fill": "#000000",
+   "opacity": 60,
+   "start": 0,
+   "end": 3.4
+  }
+ },
+ {
+  "tool": "tpl_effect",
+  "args": {
+   "id": "S1 Scrim",
+   "type": "gaussian-blur",
+   "params": {
+    "blurriness": 140
+   }
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "S1 No",
+   "text": "01  /  04",
+   "x": 96,
+   "y": 868,
+   "size": 24,
+   "font": "DM Sans",
+   "weight": 700,
+   "color": "#FFFFFF",
+   "tracking": 6,
+   "align": "left",
+   "start": 0,
+   "end": 3.4
+  }
+ },
+ {
+  "tool": "tpl_shape",
+  "args": {
+   "id": "S1 Rule",
+   "shape": "rect",
+   "x": 136,
+   "y": 892,
+   "width": 80,
+   "height": 3,
+   "fill": "#F2C879",
+   "start": 0,
+   "end": 3.4
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "S1 Place",
+   "text": "CHIMBORAZO",
+   "x": 92,
+   "y": 950,
+   "size": 84,
+   "font": "Anton",
+   "weight": 400,
+   "color": "#FFFFFF",
+   "tracking": 4,
+   "align": "left",
+   "start": 0,
+   "end": 3.4
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "S1 Region",
+   "text": "ECUADOR",
+   "x": 96,
+   "y": 1010,
+   "size": 24,
+   "font": "DM Sans",
+   "weight": 600,
+   "color": "#F2EEE7",
+   "tracking": 6,
+   "align": "left",
+   "start": 0,
+   "end": 3.4
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S1 No",
+   "preset": "fade_in",
+   "at": 0.4,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S1 Rule",
+   "preset": "grow_x",
+   "at": 0.5,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S1 Place",
+   "preset": "slide_in",
+   "at": 0.55,
+   "duration": 0.7,
+   "direction": "up",
+   "distance": 40
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S1 Region",
+   "preset": "fade_in",
+   "at": 0.8,
+   "duration": 0.6
+  }
+ },
+ {
+  "tool": "tpl_style",
+  "args": {
+   "id": "S1 Place",
+   "style": "shadow",
+   "color": "#000000",
+   "opacity": 0.35,
+   "distance": 4,
+   "size": 20
+  }
+ },
+ {
+  "tool": "tpl_import_layers",
+  "args": {
+   "file": "E:\\AI\\template-pack\\tests\\web\\fp-city-copenhagen-evening.png",
+   "mode": "flat",
+   "prefix": "C ",
+   "width": 1920,
+   "y": 540,
+   "start": 3.2,
+   "end": 6.4
+  }
+ },
+ {
+  "tool": "tpl_ken_burns",
+  "args": {
+   "id": "C Picture",
+   "from": 1.06,
+   "to": 1.18,
+   "at": 3.2,
+   "duration": 3.2
+  }
+ },
+ {
+  "tool": "tpl_shape",
+  "args": {
+   "id": "S2 Scrim",
+   "shape": "ellipse",
+   "x": 330,
+   "y": 1010,
+   "width": 1500,
+   "height": 620,
+   "fill": "#000000",
+   "opacity": 60,
+   "start": 3.2,
+   "end": 6.4
+  }
+ },
+ {
+  "tool": "tpl_effect",
+  "args": {
+   "id": "S2 Scrim",
+   "type": "gaussian-blur",
+   "params": {
+    "blurriness": 140
+   }
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "S2 No",
+   "text": "02  /  04",
+   "x": 96,
+   "y": 868,
+   "size": 24,
+   "font": "DM Sans",
+   "weight": 700,
+   "color": "#FFFFFF",
+   "tracking": 6,
+   "align": "left",
+   "start": 3.2,
+   "end": 6.4
+  }
+ },
+ {
+  "tool": "tpl_shape",
+  "args": {
+   "id": "S2 Rule",
+   "shape": "rect",
+   "x": 136,
+   "y": 892,
+   "width": 80,
+   "height": 3,
+   "fill": "#F2C879",
+   "start": 3.2,
+   "end": 6.4
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "S2 Place",
+   "text": "COPENHAGEN",
+   "x": 92,
+   "y": 950,
+   "size": 84,
+   "font": "Anton",
+   "weight": 400,
+   "color": "#FFFFFF",
+   "tracking": 4,
+   "align": "left",
+   "start": 3.2,
+   "end": 6.4
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "S2 Region",
+   "text": "DENMARK",
+   "x": 96,
+   "y": 1010,
+   "size": 24,
+   "font": "DM Sans",
+   "weight": 600,
+   "color": "#F2EEE7",
+   "tracking": 6,
+   "align": "left",
+   "start": 3.2,
+   "end": 6.4
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S2 No",
+   "preset": "fade_in",
+   "at": 3.6,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S2 Rule",
+   "preset": "grow_x",
+   "at": 3.7,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S2 Place",
+   "preset": "slide_in",
+   "at": 3.75,
+   "duration": 0.7,
+   "direction": "up",
+   "distance": 40
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S2 Region",
+   "preset": "fade_in",
+   "at": 4,
+   "duration": 0.6
+  }
+ },
+ {
+  "tool": "tpl_style",
+  "args": {
+   "id": "S2 Place",
+   "style": "shadow",
+   "color": "#000000",
+   "opacity": 0.35,
+   "distance": 4,
+   "size": 20
+  }
+ },
+ {
+  "tool": "tpl_import_layers",
+  "args": {
+   "file": "E:\\AI\\template-pack\\tests\\web\\fp-city-muscat.png",
+   "mode": "flat",
+   "prefix": "M ",
+   "width": 1920,
+   "y": 540,
+   "start": 6.2,
+   "end": 9.4
+  }
+ },
+ {
+  "tool": "tpl_ken_burns",
+  "args": {
+   "id": "M Picture",
+   "from": 1.15,
+   "to": 1.15,
+   "panX": -90,
+   "at": 6.2,
+   "duration": 3.2
+  }
+ },
+ {
+  "tool": "tpl_shape",
+  "args": {
+   "id": "S3 Scrim",
+   "shape": "ellipse",
+   "x": 330,
+   "y": 1010,
+   "width": 1500,
+   "height": 620,
+   "fill": "#000000",
+   "opacity": 60,
+   "start": 6.2,
+   "end": 9.4
+  }
+ },
+ {
+  "tool": "tpl_effect",
+  "args": {
+   "id": "S3 Scrim",
+   "type": "gaussian-blur",
+   "params": {
+    "blurriness": 140
+   }
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "S3 No",
+   "text": "03  /  04",
+   "x": 96,
+   "y": 868,
+   "size": 24,
+   "font": "DM Sans",
+   "weight": 700,
+   "color": "#FFFFFF",
+   "tracking": 6,
+   "align": "left",
+   "start": 6.2,
+   "end": 9.4
+  }
+ },
+ {
+  "tool": "tpl_shape",
+  "args": {
+   "id": "S3 Rule",
+   "shape": "rect",
+   "x": 136,
+   "y": 892,
+   "width": 80,
+   "height": 3,
+   "fill": "#F2C879",
+   "start": 6.2,
+   "end": 9.4
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "S3 Place",
+   "text": "MUSCAT",
+   "x": 92,
+   "y": 950,
+   "size": 84,
+   "font": "Anton",
+   "weight": 400,
+   "color": "#FFFFFF",
+   "tracking": 4,
+   "align": "left",
+   "start": 6.2,
+   "end": 9.4
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "S3 Region",
+   "text": "OMAN",
+   "x": 96,
+   "y": 1010,
+   "size": 24,
+   "font": "DM Sans",
+   "weight": 600,
+   "color": "#F2EEE7",
+   "tracking": 6,
+   "align": "left",
+   "start": 6.2,
+   "end": 9.4
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S3 No",
+   "preset": "fade_in",
+   "at": 6.6000000000000005,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S3 Rule",
+   "preset": "grow_x",
+   "at": 6.7,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S3 Place",
+   "preset": "slide_in",
+   "at": 6.75,
+   "duration": 0.7,
+   "direction": "up",
+   "distance": 40
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S3 Region",
+   "preset": "fade_in",
+   "at": 7,
+   "duration": 0.6
+  }
+ },
+ {
+  "tool": "tpl_style",
+  "args": {
+   "id": "S3 Place",
+   "style": "shadow",
+   "color": "#000000",
+   "opacity": 0.35,
+   "distance": 4,
+   "size": 20
+  }
+ },
+ {
+  "tool": "tpl_import_layers",
+  "args": {
+   "file": "E:\\AI\\template-pack\\tests\\web\\fp-mountain-lake-veret.png",
+   "mode": "flat",
+   "prefix": "A ",
+   "width": 1920,
+   "y": 540,
+   "start": 9.2,
+   "end": 10.9
+  }
+ },
+ {
+  "tool": "tpl_ken_burns",
+  "args": {
+   "id": "A Picture",
+   "from": 1.12,
+   "to": 1.03,
+   "at": 9.2,
+   "duration": 1.700000000000001
+  }
+ },
+ {
+  "tool": "tpl_shape",
+  "args": {
+   "id": "S4 Scrim",
+   "shape": "ellipse",
+   "x": 330,
+   "y": 1010,
+   "width": 1500,
+   "height": 620,
+   "fill": "#000000",
+   "opacity": 60,
+   "start": 9.2,
+   "end": 10.9
+  }
+ },
+ {
+  "tool": "tpl_effect",
+  "args": {
+   "id": "S4 Scrim",
+   "type": "gaussian-blur",
+   "params": {
+    "blurriness": 140
+   }
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "S4 No",
+   "text": "04  /  04",
+   "x": 96,
+   "y": 868,
+   "size": 24,
+   "font": "DM Sans",
+   "weight": 700,
+   "color": "#FFFFFF",
+   "tracking": 6,
+   "align": "left",
+   "start": 9.2,
+   "end": 10.9
+  }
+ },
+ {
+  "tool": "tpl_shape",
+  "args": {
+   "id": "S4 Rule",
+   "shape": "rect",
+   "x": 136,
+   "y": 892,
+   "width": 80,
+   "height": 3,
+   "fill": "#F2C879",
+   "start": 9.2,
+   "end": 10.9
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "S4 Place",
+   "text": "LAC DE VERET",
+   "x": 92,
+   "y": 950,
+   "size": 84,
+   "font": "Anton",
+   "weight": 400,
+   "color": "#FFFFFF",
+   "tracking": 4,
+   "align": "left",
+   "start": 9.2,
+   "end": 10.9
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "S4 Region",
+   "text": "HAUTE-SAVOIE, FRANCE",
+   "x": 96,
+   "y": 1010,
+   "size": 24,
+   "font": "DM Sans",
+   "weight": 600,
+   "color": "#F2EEE7",
+   "tracking": 6,
+   "align": "left",
+   "start": 9.2,
+   "end": 10.9
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S4 No",
+   "preset": "fade_in",
+   "at": 9.6,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S4 Rule",
+   "preset": "grow_x",
+   "at": 9.7,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S4 Place",
+   "preset": "slide_in",
+   "at": 9.75,
+   "duration": 0.7,
+   "direction": "up",
+   "distance": 40
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "S4 Region",
+   "preset": "fade_in",
+   "at": 10,
+   "duration": 0.6
+  }
+ },
+ {
+  "tool": "tpl_style",
+  "args": {
+   "id": "S4 Place",
+   "style": "shadow",
+   "color": "#000000",
+   "opacity": 0.35,
+   "distance": 4,
+   "size": 20
+  }
+ },
+ {
+  "tool": "tpl_transition",
+  "args": {
+   "id": "Leak 3.05",
+   "style": "light_leak",
+   "at": 3.05,
+   "duration": 0.75,
+   "colors": [
+    "#FF8A3D",
+    "#F2C879",
+    "#FF5E7E"
+   ]
+  }
+ },
+ {
+  "tool": "tpl_transition",
+  "args": {
+   "id": "Leak 6.05",
+   "style": "light_leak",
+   "at": 6.05,
+   "duration": 0.75,
+   "colors": [
+    "#FF8A3D",
+    "#F2C879",
+    "#FF5E7E"
+   ]
+  }
+ },
+ {
+  "tool": "tpl_transition",
+  "args": {
+   "id": "Leak 9.05",
+   "style": "light_leak",
+   "at": 9.05,
+   "duration": 0.75,
+   "colors": [
+    "#FF8A3D",
+    "#F2C879",
+    "#FF5E7E"
+   ]
+  }
+ },
+ {
+  "tool": "tpl_shape",
+  "args": {
+   "id": "End BG",
+   "shape": "rect",
+   "x": 960,
+   "y": 540,
+   "width": 1920,
+   "height": 1080,
+   "fill": "#0E0D0C",
+   "start": 10.7,
+   "end": 12
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "End Title",
+   "text": "WANDER",
+   "x": 960,
+   "y": 500,
+   "size": 220,
+   "font": "Anton",
+   "weight": 400,
+   "color": "#F5F1EA",
+   "tracking": 40,
+   "start": 10.7,
+   "end": 12
+  }
+ },
+ {
+  "tool": "tpl_shape",
+  "args": {
+   "id": "End Rule",
+   "shape": "rect",
+   "x": 960,
+   "y": 600,
+   "width": 120,
+   "height": 3,
+   "fill": "#F2C879",
+   "start": 10.7,
+   "end": 12
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "End Line",
+   "text": "A TRAVEL SERIES  ·  NEW EPISODES EVERY FRIDAY",
+   "x": 960,
+   "y": 650,
+   "size": 26,
+   "font": "DM Sans",
+   "weight": 600,
+   "color": "#BEB8AE",
+   "tracking": 8,
+   "start": 10.7,
+   "end": 12
+  }
+ },
+ {
+  "tool": "tpl_transition",
+  "args": {
+   "id": "To End",
+   "style": "blur",
+   "at": 10.5,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "End BG",
+   "preset": "fade_in",
+   "at": 10.7,
+   "duration": 0.35
+  }
+ },
+ {
+  "tool": "tpl_text_fx",
+  "args": {
+   "id": "End Title",
+   "effect": "tracking_in",
+   "at": 10.8,
+   "duration": 0.7,
+   "amount": 140
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "End Title",
+   "preset": "fade_in",
+   "at": 10.8,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "End Rule",
+   "preset": "grow_x",
+   "at": 11.1,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "End Line",
+   "preset": "fade_in",
+   "at": 11.3,
+   "duration": 0.5
+  }
+ },
+ {
+  "tool": "tpl_overlay",
+  "args": {
+   "id": "Grain",
+   "kind": "grain",
+   "amount": 12
+  }
+ },
+ {
+  "tool": "tpl_overlay",
+  "args": {
+   "id": "Vignette",
+   "kind": "vignette",
+   "amount": 40
+  }
+ },
+ {
+  "tool": "tpl_save",
+  "args": {}
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 1.8,
+   "size": 1280
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 4.8,
+   "size": 1280
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 7.8,
+   "size": 1280
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 10.2,
+   "size": 1280
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 11.7,
+   "size": 1280
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 12
+  }
+ }
+]
