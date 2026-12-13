@@ -18,7 +18,9 @@ Registered in `.mcp.json` as `premation-templates`. Premation must be running
 template with editable fields in one call: **lower_third, subscribe, title_card, chapter,
 end_screen, stinger, social_handle, countdown**, and for gaming / streams **facecam_frame, kill_feed,
 victory, starting_soon, brb, follower_alert, quote, notification, poll, score_bug**, and general
-**timeline, comparison, testimonial, product_promo, event, sale, logo_intro, credits, checklist, agenda**
+**timeline, comparison, testimonial, product_promo, event, sale, logo_intro, credits, checklist, agenda**, and motion-design templates **cinematic_opener,
+glitch_opener, neon_sign, typographic_promo, instagram_story (1080×1920), youtube_intro, photo_slideshow,
+text_reveal_opener, minimal_titles, transition_pack**
 (list kits take `items`, e.g. timeline `"2019|Founded"`, credits `"Role|Name"`; comparison `itemsLeft` / `itemsRight`). texts: title, subtitle (number / left / right where
 they apply); colors: primary, secondary, dark, light. A kit is an ordinary template with a recipe,
 so every function below refines it (`tpl_edit_step`, `tpl_retheme`, `tpl_copy_template` to 9:16…).
@@ -174,6 +176,18 @@ These rebuild the template from its recipe, so nothing is lost or half-applied.
 `tpl_media_slot` also takes `shape: "circle"` (avatars). A "$" in text is plain text; "$name"
 means a palette colour only in colour parameters.
 
+### Motion-design building blocks
+
+| Function | What it does |
+|---|---|
+| `tpl_title(id, text, style, subtitle?, …)` | cinematic, glitch, slam, split_reveal, rise, neon, flip, stomp, typewriter, outline |
+| `tpl_transition(id, style, at, duration?)` | zoom_blur, spin, pixelate, light_leak, blur, glitch, flash, slide, circle, bars — over everything below |
+| `tpl_slideshow(id, count, each?, transition?)` | Full-frame media slots ("Photo n") with Ken Burns moves and transitions |
+| `tpl_ken_burns(id, from?, to?, panX?, panY?)` | Slow zoom and pan |
+| `tpl_text_media(id, text, size?)` | Video / picture seen through the letters (track matte) |
+| `tpl_kinetic(id, lines, each?, styles?)` | Kinetic typography: punch, slide, rotate, rise |
+| `tpl_overlay(id, kind, amount?)` | grain, light_leaks, dust, scanlines, vignette, halation, vhs |
+
 ### Using a template
 
 | Function | What it does |
@@ -189,7 +203,7 @@ design: `tpl_animate {"id":"Name bar","preset":"slide_in","at":0.1,"direction":"
 
 `bridge/tests/template-mcp/lower-third.json` builds a complete lower third
 (bars, name, subtitle, icon, in/out animation, six editable fields) from 30
-function calls; `subscribe.json`, `gameplay-frame.json`, `level-up.json`, `stats-card.json`, `recipes.json`, `recipe-edits.json`, `highlights.json`, `kits.json`, `kits-gaming.json`, `explainer.json` and `kits-general.json` exercise the other functions (palette, styles,
+function calls; `subscribe.json`, `gameplay-frame.json`, `level-up.json`, `stats-card.json`, `recipes.json`, `recipe-edits.json`, `highlights.json`, `kits.json`, `kits-gaming.json`, `explainer.json`, `kits-general.json`, `motion.json` and `kits-motion.json` exercise the other functions (palette, styles,
 layout, group, stagger, loops, reveal, line, repeater, fill and a two-row batch).
 Run one without Claude:
 

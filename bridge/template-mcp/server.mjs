@@ -1450,7 +1450,7 @@ H.tpl_edit_step = async ({ step, args }) => {
 /** Layer ids a call creates (so later calls that use them go with it). */
 const CREATES = new Set(['tpl_background', 'tpl_shape', 'tpl_text', 'tpl_icon', 'tpl_media_slot', 'tpl_line', 'tpl_group', 'tpl_particles', 'tpl_burst', 'tpl_badge', 'tpl_counter', 'tpl_progress_bar', 'tpl_duplicate',
   'tpl_flash', 'tpl_glitch', 'tpl_screen_shake', 'tpl_grade', 'tpl_ticker', 'tpl_callout', 'tpl_highlight', 'tpl_spotlight', 'tpl_split_screen', 'tpl_cursor_click',
-  'tpl_stat', 'tpl_arrow', 'tpl_paragraph', 'tpl_marker']);
+  'tpl_stat', 'tpl_arrow', 'tpl_paragraph', 'tpl_marker', 'tpl_title', 'tpl_transition', 'tpl_slideshow', 'tpl_text_media', 'tpl_kinetic', 'tpl_overlay']);
 function createdIds(c) {
   const id = c.tool === 'tpl_duplicate' ? c.args.newId : c.args.id;
   if (!id || !CREATES.has(c.tool)) return [];
@@ -1495,7 +1495,8 @@ H.tpl_retime = async ({ factor }) => {
 // ── starter kits: a whole template in one call ───────────────────────────────
 const KITS = ['lower_third', 'subscribe', 'title_card', 'chapter', 'end_screen', 'stinger', 'social_handle', 'countdown',
   'facecam_frame', 'kill_feed', 'victory', 'starting_soon', 'brb', 'follower_alert', 'quote', 'notification', 'poll', 'score_bug',
-  'timeline', 'comparison', 'testimonial', 'product_promo', 'event', 'sale', 'logo_intro', 'credits', 'checklist', 'agenda'];
+  'timeline', 'comparison', 'testimonial', 'product_promo', 'event', 'sale', 'logo_intro', 'credits', 'checklist', 'agenda',
+  'cinematic_opener', 'glitch_opener', 'neon_sign', 'typographic_promo', 'instagram_story', 'youtube_intro', 'photo_slideshow', 'text_reveal_opener', 'minimal_titles', 'transition_pack'];
 /** A kit's recipe for a W×H frame. Texts and colours come from the call; layout uses tpl_place so it fits any size. */
 function kitRecipe(kind, o) {
   const W = o.width, Hh = o.height, u = Math.min(W, Hh) / 1080;          // u: 1 at 1080p
@@ -1997,6 +1998,129 @@ function kitRecipe(kind, o) {
       add('tpl_expose', { id: 'Heading', label: 'Heading', kind: 'text' });
       break;
     }
+    case 'cinematic_opener': {
+      add('tpl_background', { id: 'Backdrop', colors: ['#000000'] });
+      add('tpl_slideshow', { id: 'Shots', count: 3, each: (D - 2) / 3, transition: 'blur' });
+      add('tpl_shape', { id: 'Letterbox top', shape: 'rect', x: W / 2, y: R(60), width: W, height: R(120), fill: '#000000' });
+      add('tpl_shape', { id: 'Letterbox bottom', shape: 'rect', x: W / 2, y: Hh - R(60), width: W, height: R(120), fill: '#000000' });
+      add('tpl_title', { id: 'Line 1', text: t.subtitle ?? 'THIS SUMMER', style: 'cinematic', y: Hh / 2, size: R(70), at: 0.4, duration: 0.8, color: c.light, accent: c.primary });
+      add('tpl_animate', { id: 'Line 1', preset: 'fade_out', at: (D - 2) / 2, duration: 0.5 });
+      add('tpl_title', { id: 'Title', text: t.title ?? 'THE JOURNEY', style: 'cinematic', y: Hh / 2, size: R(150), at: D - 2.2, duration: 0.9, color: c.light, accent: c.primary });
+      add('tpl_overlay', { id: 'Grain', kind: 'grain', amount: 35 });
+      add('tpl_overlay', { id: 'Leaks', kind: 'light_leaks', amount: 30 });
+      add('tpl_expose', { id: 'Title', label: 'Title', kind: 'text' });
+      add('tpl_expose', { id: 'Line 1', label: 'Opening line', kind: 'text' });
+      break;
+    }
+    case 'glitch_opener': {
+      add('tpl_pattern_bg', { id: 'Backdrop', pattern: 'grid', colors: ['#05060A', c.primary], size: R(90), opacity: 18, drift: R(30) });
+      add('tpl_title', { id: 'Title', text: t.title ?? 'SYSTEM ONLINE', style: 'glitch', size: R(150), at: 0.3, duration: 0.8, color: c.light, accent: c.primary });
+      add('tpl_text', { id: 'Sub', text: t.subtitle ?? 'LOADING…', x: W / 2, y: Hh / 2 + R(140), size: R(40), weight: 700, color: c.primary, tracking: 12 });
+      add('tpl_text_fx', { id: 'Sub', effect: 'scramble', at: 1, duration: 0.8 });
+      add('tpl_transition', { id: 'Glitch hit', style: 'glitch', at: 0.2, duration: 0.3 });
+      add('tpl_transition', { id: 'Glitch out', style: 'glitch', at: D - 0.5, duration: 0.4 });
+      add('tpl_overlay', { id: 'Scanlines', kind: 'scanlines', amount: 60 });
+      add('tpl_expose', { id: 'Title', label: 'Title', kind: 'text' });
+      add('tpl_expose', { id: 'Sub', label: 'Subtitle', kind: 'text' });
+      break;
+    }
+    case 'neon_sign': {
+      add('tpl_pattern_bg', { id: 'Wall', pattern: 'noise', colors: ['#0B0B12', '#FFFFFF'], size: R(60), opacity: 8 });
+      add('tpl_title', { id: 'Sign', text: t.title ?? 'OPEN LATE', style: 'neon', size: R(170), at: 0.3, duration: 1, accent: c.secondary });
+      add('tpl_title', { id: 'Sub', text: t.subtitle ?? 'since 2026', style: 'neon', y: Hh / 2 + R(170), size: R(60), at: 1.1, duration: 0.8, accent: c.primary, weight: 500 });
+      add('tpl_overlay', { id: 'Glow', kind: 'halation', amount: 40, colors: [c.secondary] });
+      add('tpl_overlay', { id: 'Vignette', kind: 'vignette', amount: 70 });
+      add('tpl_expose', { id: 'Sign', label: 'Sign', kind: 'text' });
+      add('tpl_expose', { id: 'Sub', label: 'Small line', kind: 'text' });
+      break;
+    }
+    case 'typographic_promo': {
+      add('tpl_background', { id: 'Backdrop', colors: [c.secondary] });
+      const lines = o.items?.length ? o.items : ['NEW', 'DROP', 'THIS', 'FRIDAY'];
+      add('tpl_kinetic', { id: 'Words', lines, each: (D - 1.6) / lines.length, size: R(220), colors: [c.light, c.dark, c.primary], styles: ['punch', 'slide', 'rotate', 'rise'] });
+      add('tpl_title', { id: 'Final', text: t.title ?? 'SHOP NOW', style: 'slam', size: R(180), at: D - 1.5, duration: 0.6, color: c.light, accent: c.dark });
+      add('tpl_transition', { id: 'Cut', style: 'flash', at: D - 1.6, duration: 0.3 });
+      add('tpl_expose', { id: 'Final', label: 'Final line', kind: 'text' });
+      add('tpl_expose', { id: 'Backdrop', label: 'Background', kind: 'color' });
+      break;
+    }
+    case 'instagram_story': {
+      add('tpl_media_slot', { id: 'Photo', x: W / 2, y: Hh / 2, width: W, height: Hh, fit: 'cover', label: 'Background photo / video', placeholder: '#3B2A6B' });
+      add('tpl_ken_burns', { id: 'Photo', from: 1.02, to: 1.12 });
+      add('tpl_ken_burns', { id: 'Photo frame', from: 1.02, to: 1.12 });
+      add('tpl_shape', { id: 'Shade', shape: 'rect', x: W / 2, y: Hh - Hh * 0.18, width: W, height: Hh * 0.36, fill: '#000000', opacity: 45 });
+      add('tpl_badge', { id: 'Sticker', kind: 'pill', x: W / 2, y: Hh * 0.16, width: W * 0.5, height: R(110), color: c.primary, text: t.subtitle ?? 'NEW POST', textColor: c.dark });
+      add('tpl_title', { id: 'Title', text: t.title ?? 'Weekend vibes', style: 'rise', y: Hh * 0.72, size: R(120), at: 0.3, color: c.light });
+      add('tpl_fit_text', { id: 'Title', maxWidth: W * 0.86, minSize: R(48) });
+      add('tpl_text', { id: 'Handle', text: t.left ?? '@yourhandle', x: W / 2, y: Hh * 0.82, size: R(46), weight: 700, color: c.light });
+      add('tpl_icon', { id: 'Swipe', icon: 'arrow', x: W / 2, y: Hh * 0.92, size: R(70), color: c.light });
+      add('tpl_set', { id: 'Swipe', rotation: -90 });
+      add('tpl_animate', { id: 'Sticker', preset: 'pop_in', at: 0.2, duration: 0.4 });
+      add('tpl_animate', { id: 'Sticker text', preset: 'pop_in', at: 0.25, duration: 0.4 });
+      add('tpl_loop', { id: 'Sticker', motion: 'sway', speed: 0.5, amount: 3 });
+      add('tpl_animate', { id: 'Handle', preset: 'fade_in', at: 0.8, duration: 0.4 });
+      add('tpl_loop', { id: 'Swipe', motion: 'float', speed: 1, amount: R(14) });
+      add('tpl_expose', { id: 'Title', label: 'Title', kind: 'text' });
+      add('tpl_expose', { id: 'Handle', label: 'Handle', kind: 'text' });
+      add('tpl_expose', { id: 'Sticker text', label: 'Sticker', kind: 'text' });
+      break;
+    }
+    case 'youtube_intro': {
+      add('tpl_animated_bg', { id: 'Backdrop', style: 'blobs', colors: ['#0B1328', c.secondary, c.primary, '#7C3AED'], speed: 0.15 });
+      add('tpl_media_slot', { id: 'Logo', x: W / 2, y: Hh / 2 - R(80), width: R(300), height: R(300), fit: 'contain', label: 'Logo', shape: 'circle', placeholder: c.light });
+      add('tpl_highlight', { id: 'Ring', x: W / 2, y: Hh / 2 - R(80), width: R(340), height: R(340), color: c.primary, strokeWidth: R(10), at: 0.2, duration: 0.6 });
+      add('tpl_animate', { id: 'Logo frame', preset: 'pop_in', at: 0.5, duration: 0.45 });
+      add('tpl_animate', { id: 'Logo', preset: 'pop_in', at: 0.5, duration: 0.45 });
+      add('tpl_burst', { id: 'Burst', x: W / 2, y: Hh / 2 - R(80), count: 14, style: 'playful' });
+      add('tpl_title', { id: 'Channel', text: t.title ?? 'YOUR CHANNEL', style: 'stomp', y: Hh / 2 + R(170), size: R(110), at: 0.9, duration: 0.6, color: c.light, accent: c.primary });
+      add('tpl_text', { id: 'Tagline', text: t.subtitle ?? 'NEW VIDEOS EVERY WEEK', x: W / 2, y: Hh / 2 + R(270), size: R(36), weight: 800, color: c.primary, tracking: 8 });
+      add('tpl_text_fx', { id: 'Tagline', effect: 'tracking_in', at: 1.5, duration: 0.6 });
+      add('tpl_transition', { id: 'Out', style: 'zoom_blur', at: D - 0.6, duration: 0.6 });
+      add('tpl_expose', { id: 'Channel', label: 'Channel name', kind: 'text' });
+      add('tpl_expose', { id: 'Tagline', label: 'Tagline', kind: 'text' });
+      break;
+    }
+    case 'photo_slideshow': {
+      add('tpl_slideshow', { id: 'Photos', count: o.from ?? 5, each: D / (o.from ?? 5), transition: o.style === 'circle' || o.style === 'bars' || o.style === 'slide' ? o.style : 'light_leak' });
+      add('tpl_shape', { id: 'Frame', shape: 'rect', x: W / 2, y: Hh / 2, width: W - R(60), height: Hh - R(60), cornerRadius: R(24), fill: 'none', stroke: c.light, strokeWidth: R(6) });
+      add('tpl_title', { id: 'Title', text: t.title ?? 'MEMORIES', style: 'rise', y: Hh - R(150), size: R(110), at: 0.4, color: c.light });
+      add('tpl_style', { id: 'Title', style: 'shadow', color: '#000000', size: R(20), opacity: 0.5, distance: R(6), angle: 90 });
+      add('tpl_overlay', { id: 'Warmth', kind: 'light_leaks', amount: 12 });
+      add('tpl_expose', { id: 'Title', label: 'Title', kind: 'text' });
+      break;
+    }
+    case 'text_reveal_opener': {
+      add('tpl_background', { id: 'Backdrop', colors: [c.dark] });
+      add('tpl_text_media', { id: 'Word', text: t.title ?? 'EXPLORE', size: R(330), placeholder: c.primary });
+      add('tpl_animate', { id: 'Word matte 1', preset: 'zoom_in', at: 0, duration: D, from: 1.25, easing: 'easeOut' });
+      add('tpl_animate', { id: 'Word matte 2', preset: 'zoom_in', at: 0, duration: D, from: 1.25, easing: 'easeOut' });
+      add('tpl_text', { id: 'Sub', text: t.subtitle ?? 'THE WORLD IS WAITING', x: W / 2, y: Hh / 2 + R(230), size: R(40), weight: 700, color: c.light, tracking: 14 });
+      add('tpl_text_fx', { id: 'Sub', effect: 'tracking_in', at: 0.8, duration: 1 });
+      add('tpl_overlay', { id: 'Grain', kind: 'grain', amount: 30 });
+      add('tpl_expose', { id: 'Sub', label: 'Subtitle', kind: 'text' });
+      break;
+    }
+    case 'minimal_titles': {
+      add('tpl_background', { id: 'Backdrop', colors: [c.light] });
+      const titles = o.items?.length ? o.items : ['Simple', 'Clean', 'Minimal'];
+      const each = D / titles.length;
+      titles.forEach((tx, i) => {
+        const at = i * each;
+        add('tpl_text', { id: `Title ${i + 1}`, text: tx, x: W / 2, y: Hh / 2, size: R(130), weight: 300, color: c.dark, tracking: R(10), start: at, end: at + each });
+        add('tpl_text_fx', { id: `Title ${i + 1}`, effect: i % 2 ? 'blur_in' : 'tracking_in', at: at + 0.1, duration: 0.7 });
+        add('tpl_line', { id: `Rule ${i + 1}`, x1: W / 2 - R(120), y1: Hh / 2 + R(110), x2: W / 2 + R(120), y2: Hh / 2 + R(110), color: c.secondary, width: R(4), drawAt: at + 0.4, drawDuration: 0.5, start: at, end: at + each });
+        add('tpl_animate', { id: `Title ${i + 1}`, preset: 'fade_out', at: at + each - 0.35, duration: 0.3 });
+        add('tpl_expose', { id: `Title ${i + 1}`, label: `Title ${i + 1}`, kind: 'text' });
+      });
+      break;
+    }
+    case 'transition_pack': {
+      // Transparent template of transitions, one per second, to drop over footage.
+      const styles = ['zoom_blur', 'spin', 'pixelate', 'light_leak', 'blur', 'glitch', 'circle', 'bars'];
+      add('tpl_slideshow', { id: 'Preview', count: styles.length + 1, each: 1, transition: 'blur' });
+      styles.forEach((st, i) => add('tpl_transition', { id: `T ${st}`, style: st, at: i + 0.6, duration: 0.8, colors: [c.secondary, c.primary, c.light] }));
+      break;
+    }
     default: throw new Error(`Unknown kit "${kind}". Kits: ${KITS.join(', ')}`);
   }
   return calls;
@@ -2015,9 +2139,11 @@ tools.push({ name: 'tpl_kit', description:
 NOT_RECORDED.add('tpl_kit');
 const KIT_LENGTH = { lower_third: 5, subscribe: 4, title_card: 4, chapter: 3.5, end_screen: 10, stinger: 1.2, social_handle: 4, countdown: 4,
   facecam_frame: 10, kill_feed: 3, victory: 4, starting_soon: 10, brb: 10, follower_alert: 4, quote: 6, notification: 4, poll: 6, score_bug: 10,
-  timeline: 5, comparison: 5, testimonial: 6, product_promo: 6, event: 5, sale: 5, logo_intro: 4, credits: 10, checklist: 4.5, agenda: 5 };
+  timeline: 5, comparison: 5, testimonial: 6, product_promo: 6, event: 5, sale: 5, logo_intro: 4, credits: 10, checklist: 4.5, agenda: 5,
+  cinematic_opener: 10, glitch_opener: 5, neon_sign: 5, typographic_promo: 6, instagram_story: 8, youtube_intro: 5, photo_slideshow: 12, text_reveal_opener: 5, minimal_titles: 6, transition_pack: 9 };
 H.tpl_kit = async (a) => {
-  const width = a.width ?? 1920, height = a.height ?? 1080, duration = a.duration ?? KIT_LENGTH[a.kind];
+  const vertical = a.kind === 'instagram_story';
+  const width = a.width ?? (vertical ? 1080 : 1920), height = a.height ?? (vertical ? 1920 : 1080), duration = a.duration ?? KIT_LENGTH[a.kind];
   const calls = kitRecipe(a.kind, { ...a, width, height, duration });
   const recipe = { template: { name: a.name, width, height, fps: a.fps ?? 60, duration, background: a.background ?? '#3A4A6B' }, calls };
   const { failed } = await buildFromRecipe(recipe, { name: a.name });
@@ -2424,6 +2550,233 @@ H.tpl_safe_area = async ({ show = true }) => {
     await H.tpl_dashed({ id: name, dash: 20, gap: 14 });
   }
   return ok('Guides: action safe (93%, cyan), title safe (90%, pink). Hidden in exports; tpl_safe_area {show:false} removes them.');
+};
+
+// ── motion-design building blocks: titles, transitions, media, overlays ───────
+const TITLE_STYLES = ['cinematic', 'glitch', 'slam', 'split_reveal', 'rise', 'neon', 'flip', 'stomp', 'typewriter', 'outline'];
+const TRANSITIONS = ['zoom_blur', 'spin', 'pixelate', 'light_leak', 'blur', 'glitch', 'flash', 'slide', 'circle', 'bars'];
+const OVERLAYS = ['grain', 'light_leaks', 'dust', 'scanlines', 'vignette', 'halation', 'vhs'];
+tools.push(
+  { name: 'tpl_title', description: `An animated title in one call, in a motion-design style: ${TITLE_STYLES.join(', ')}. Optional subtitle under it.`,
+    inputSchema: { type: 'object', required: ['id', 'text', 'style'], properties: { id: ID, text: STR, style: { type: 'string', enum: TITLE_STYLES }, subtitle: STR, x: NUM, y: NUM, size: { type: 'number', default: 140 }, color: COLOR, accent: COLOR, font: STR, weight: { type: 'number', default: 900 }, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 0.8 } } } },
+  { name: 'tpl_transition', description: `A transition over everything below it, peaking at at+duration/2: ${TRANSITIONS.join(', ')}.`,
+    inputSchema: { type: 'object', required: ['id', 'style', 'at'], properties: { id: ID, style: { type: 'string', enum: TRANSITIONS }, at: NUM, duration: { type: 'number', default: 0.8 }, colors: { type: 'array', items: COLOR }, direction: { type: 'string', enum: ['left', 'right', 'up', 'down'] } } } },
+  { name: 'tpl_ken_burns', description: 'A slow zoom and pan on a layer (photos, video, backgrounds).',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: ID, from: { type: 'number', default: 1 }, to: { type: 'number', default: 1.15 }, panX: { type: 'number', default: 0 }, panY: { type: 'number', default: 0 }, at: { type: 'number', default: 0 }, duration: NUM } } },
+  { name: 'tpl_slideshow', description: 'A full-frame slideshow of media slots (each an editable field "Photo n"): each holds `each` seconds with a Ken Burns move, joined by a transition.',
+    inputSchema: { type: 'object', required: ['id', 'count'], properties: { id: ID, count: { type: 'integer', minimum: 2, maximum: 12 }, each: { type: 'number', default: 2.5 }, transition: { type: 'string', enum: TRANSITIONS, default: 'zoom_blur' }, fit: { type: 'string', enum: ['cover', 'contain'], default: 'cover' }, labels: { type: 'array', items: STR }, placeholders: { type: 'array', items: COLOR } } } },
+  { name: 'tpl_text_media', description: 'Video / picture inside text: a media slot seen through the letters (a track matte). Until filled, a colour shows through.',
+    inputSchema: { type: 'object', required: ['id', 'text'], properties: { id: ID, text: STR, x: NUM, y: NUM, size: { type: 'number', default: 260 }, weight: { type: 'number', default: 900 }, font: STR, label: { type: 'string', default: 'Video in text' }, placeholder: COLOR } } },
+  { name: 'tpl_kinetic', description: 'Kinetic typography: lines appear one after another in the centre, each with its own move (punch, slide, rotate, rise), holding `each` seconds.',
+    inputSchema: { type: 'object', required: ['id', 'lines'], properties: { id: ID, lines: { type: 'array', items: STR, minItems: 1, maxItems: 16 }, each: { type: 'number', default: 0.9 }, size: { type: 'number', default: 150 }, colors: { type: 'array', items: COLOR }, at: { type: 'number', default: 0 }, styles: { type: 'array', items: { type: 'string', enum: ['punch', 'slide', 'rotate', 'rise'] } } } } },
+  { name: 'tpl_overlay', description: `A finishing overlay over everything below: ${OVERLAYS.join(', ')}.`,
+    inputSchema: { type: 'object', required: ['id', 'kind'], properties: { id: ID, kind: { type: 'string', enum: OVERLAYS }, amount: { type: 'number', default: 50 }, colors: { type: 'array', items: COLOR }, ...TIMING } } },
+);
+
+async function fxKeys(nodeId, fx, param, keys) {
+  await call('set_keyframes', { keyframes: keys.map(([t, value, easing]) => ({ nodeId, prop: `effect.${fx}.${param}`, t: Math.max(0, t), value, easing: easing ?? 'easeInOut' })) });
+}
+
+H.tpl_title = async (a) => {
+  const comp = await activeComp();
+  const x = a.x ?? comp.width / 2, y = a.y ?? comp.height / 2, size = a.size ?? 140, at = a.at ?? 0, d = a.duration ?? 0.8;
+  const color = a.color ?? '#FAFAF7', accent = a.accent ?? '#FFCF2E';
+  const base = { id: a.id, text: a.text, x, y, size, weight: a.weight ?? 900, color, font: a.font };
+  switch (a.style) {
+    case 'cinematic': {
+      await H.tpl_text({ ...base, tracking: Math.round(size * 0.12) });
+      await H.tpl_text_fx({ id: a.id, effect: 'blur_in', at, duration: d * 1.4, amount: 30 });
+      await H.tpl_text_fx({ id: a.id, effect: 'tracking_in', at, duration: d * 1.8, amount: Math.round(size * 0.4) });
+      const l = await layer(a.id);
+      const fx = await addFx(l.id, 'light-sweep', { position: -100, sweepWidth: Math.round(size * 2), angle: 20, color: '#FFFFFF', intensity: 70, softness: 70, composite: 0 });
+      if (fx) await fxKeys(l.id, fx, 'position', [[at + d, -60], [at + d * 2.4, 160]]);
+      await H.tpl_animate({ id: a.id, preset: 'zoom_in', at, duration: d * 4, from: 0.94, easing: 'easeOut' });
+      break;
+    }
+    case 'glitch': {
+      await H.tpl_text(base);
+      await H.tpl_text_fx({ id: a.id, effect: 'scramble', at, duration: d });
+      const l = await layer(a.id);
+      const fx = await addFx(l.id, 'digital-glitch', { amount: 90, rgbSplit: Math.round(size * 0.2), corruption: 60, speed: 24, followCompTime: true });
+      if (fx) await fxKeys(l.id, fx, 'amount', [[at, 90, 'easeIn'], [at + d, 0, 'hold'], [at + d * 2.2, 0, 'easeOut'], [at + d * 2.35, 70, 'easeIn'], [at + d * 2.5, 0]]);
+      await addFx(l.id, 'chromatic-aberration', { amount: 3 });
+      break;
+    }
+    case 'slam': {
+      await H.tpl_text({ ...base, stroke: accent, strokeWidth: Math.round(size * 0.06) });
+      await H.tpl_animate({ id: a.id, preset: 'zoom_in', at, duration: d * 0.35, from: 3.2, easing: 'easeIn' });
+      await H.tpl_flash({ id: `${a.id} flash`, at: at + d * 0.35, duration: 0.2, color: accent, peak: 60 });
+      await H.tpl_screen_shake({ id: `${a.id} shake`, at: at + d * 0.35, duration: 0.45, amount: Math.round(size * 0.18) });
+      break;
+    }
+    case 'split_reveal': {
+      await H.tpl_text(base);
+      const bw = Math.max(size * a.text.length * 0.62, size * 3), bh = size * 0.62;
+      for (const [k, dir] of [['top', -1], ['bottom', 1]]) {
+        const id = `${a.id} bar ${k}`;
+        await H.tpl_shape({ id, shape: 'rect', x, y: y + dir * bh / 2, width: bw, height: bh, fill: accent });
+        await H.tpl_keys({ id, prop: 'y', keys: [{ t: at, value: y + dir * bh / 2, easing: 'easeInOut' }, { t: at + d, value: y + dir * (size * 0.9 + bh / 2) }] });
+        await H.tpl_animate({ id, preset: 'shrink_x', at: at + d * 1.1, duration: d * 0.6 });
+      }
+      await H.tpl_animate({ id: a.id, preset: 'zoom_in', at, duration: d * 1.3, from: 0.85 });
+      break;
+    }
+    case 'rise': {
+      await H.tpl_text(base);
+      await H.tpl_text_fx({ id: a.id, effect: 'words_in', at, duration: d, amount: Math.round(size * 0.7) });
+      await H.tpl_text_fx({ id: a.id, effect: 'blur_in', at, duration: d, amount: 18 });
+      break;
+    }
+    case 'neon': {
+      await H.tpl_text({ ...base, color: '#FFFFFF', weight: a.weight ?? 700 });
+      const l = await layer(a.id);
+      await addFx(l.id, 'neon', { color: accent, coreColor: '#FFFFFF', tubeWidth: Math.max(2, Math.round(size / 30)), glowRadius: Math.round(size * 0.25), intensity: 140, fill: 0 });
+      const fl = await addFx(l.id, 'flicker', { amount: 80, speed: 14, mode: 'Opacity', followCompTime: true });
+      if (fl) await fxKeys(l.id, fl, 'amount', [[at, 90, 'linear'], [at + d * 1.2, 0, 'linear']]);
+      await H.tpl_animate({ id: a.id, preset: 'fade_in', at, duration: 0.15 });
+      break;
+    }
+    case 'flip': {
+      await H.tpl_text(base);
+      const l = await layer(a.id);
+      await call('update_layer', { nodeId: l.id, threeD: true });
+      await H.tpl_keys({ id: a.id, prop: 'rotationX', keys: [{ t: at, value: -90, easing: 'overshoot' }, { t: at + d, value: 0 }] });
+      await H.tpl_animate({ id: a.id, preset: 'fade_in', at, duration: d * 0.3 });
+      break;
+    }
+    case 'stomp': {
+      await H.tpl_text(base);
+      const l = await layer(a.id);
+      await call('text_animator', { nodeId: l.id, basedOn: 'words', shape: 'square', opacity: 0, scale: 2.2, sweep: { fromSec: at, toSec: at + d, fromOffset: 0, toOffset: 100, easing: 'linear' } });
+      if (at > 0) await call('set_keyframes', { keyframes: [{ nodeId: l.id, prop: 'opacity', t: 0, value: 0, easing: 'hold' }, { nodeId: l.id, prop: 'opacity', t: at, value: 100, easing: 'hold' }] });
+      await H.tpl_screen_shake({ id: `${a.id} shake`, at: at + d * 0.15, duration: d, amount: Math.round(size * 0.08) });
+      break;
+    }
+    case 'typewriter': {
+      await H.tpl_text({ ...base, font: a.font ?? 'Noto Sans', weight: a.weight ?? 700, align: 'left', x: x - size * a.text.length * 0.28 });
+      const l = await layer(a.id);
+      await call('text_animator', { nodeId: l.id, basedOn: 'characters', shape: 'square', opacity: 0, sweep: { fromSec: at, toSec: at + d * a.text.length / 6, fromOffset: 0, toOffset: 100, easing: 'linear' } });
+      const b = (await boxes([a.id], at + d * a.text.length / 6 + 0.1))[a.id];
+      await H.tpl_shape({ id: `${a.id} cursor`, shape: 'rect', x: b.x0 + b.w + size * 0.12, y, width: Math.max(4, size * 0.07), height: size * 0.9, fill: accent });
+      await H.tpl_keys({ id: `${a.id} cursor`, prop: 'x', keys: [{ t: at, value: b.x0, easing: 'linear' }, { t: at + d * a.text.length / 6, value: b.x0 + b.w + size * 0.12 }] });
+      await H.tpl_loop({ id: `${a.id} cursor`, motion: 'blink', speed: 1.6 });
+      break;
+    }
+    case 'outline': {
+      await H.tpl_text({ ...base, stroke: accent, strokeWidth: Math.max(3, Math.round(size / 35)) });
+      await H.tpl_text_fx({ id: a.id, effect: 'outline_fill', at: at + d * 0.6, duration: d });
+      await H.tpl_text_fx({ id: a.id, effect: 'tracking_in', at, duration: d, amount: Math.round(size * 0.3) });
+      break;
+    }
+  }
+  if (a.subtitle) {
+    await H.tpl_text({ id: `${a.id} subtitle`, text: a.subtitle, x, y: y + size * 0.85, size: Math.round(size * 0.26), weight: 700, color: accent, tracking: Math.round(size * 0.05) });
+    await H.tpl_text_fx({ id: `${a.id} subtitle`, effect: 'tracking_in', at: at + d * 0.8, duration: d });
+  }
+  return ok(`Title "${a.id}" (${a.style}) at ${Math.round(x)},${Math.round(y)}, from ${at}s.`);
+};
+
+H.tpl_transition = async (a) => {
+  const at = a.at, d = a.duration ?? 0.8, mid = at + d / 2;
+  if (a.style === 'glitch') return H.tpl_glitch({ id: a.id, at, duration: d, amount: 80 });
+  if (a.style === 'flash') return H.tpl_flash({ id: a.id, at: mid - 0.05, duration: d / 2, color: a.colors?.[0] ?? '#FFFFFF', peak: 100 });
+  if (a.style === 'slide' || a.style === 'circle' || a.style === 'bars') return H.tpl_wipe({ id: a.id, style: a.style, at, duration: d, colors: a.colors, direction: a.direction });
+  const l = await adjustment(a.id, at, at + d);
+  if (a.style === 'zoom_blur' || a.style === 'spin') {
+    const comp = await activeComp();
+    const rb = await addFx(l.id, 'radial-blur', { amount: 0, quality: 16, centerX: comp.width / 2, centerY: comp.height / 2 });
+    if (rb) await fxKeys(l.id, rb, 'amount', [[at, 0, 'easeIn'], [mid, a.style === 'spin' ? 60 : 120, 'easeOut'], [at + d, 0]]);
+    const tf = await addFx(l.id, 'transform', { scale: 100, rotation: 0 });
+    if (tf && a.style === 'zoom_blur') await fxKeys(l.id, tf, 'scale', [[at, 100, 'easeIn'], [mid, 160, 'easeOut'], [at + d, 100]]);
+    if (tf && a.style === 'spin') { await fxKeys(l.id, tf, 'rotation', [[at, 0, 'easeIn'], [mid, 180, 'easeOut'], [at + d, 360]]); await fxKeys(l.id, tf, 'scale', [[at, 100, 'easeIn'], [mid, 190, 'easeOut'], [at + d, 100]]); }
+  } else if (a.style === 'pixelate') {
+    const fx = await addFx(l.id, 'mosaic', { horizontalBlocks: 500, verticalBlocks: 280, sharpColors: true });
+    if (fx) { await fxKeys(l.id, fx, 'horizontalBlocks', [[at, 500, 'easeIn'], [mid, 12, 'easeOut'], [at + d, 500]]); await fxKeys(l.id, fx, 'verticalBlocks', [[at, 280, 'easeIn'], [mid, 7, 'easeOut'], [at + d, 280]]); }
+  } else if (a.style === 'light_leak') {
+    const c = a.colors ?? ['#FF7A1A', '#FFCF2E', '#F472B6'];
+    const fx = await addFx(l.id, 'light-leaks', { intensity: 0, color1: c[0], color2: c[1] ?? c[0], color3: c[2] ?? c[0], speed: 3, mode: 'Screen', followCompTime: true });
+    if (fx) await fxKeys(l.id, fx, 'intensity', [[at, 0, 'easeIn'], [mid, 260, 'easeOut'], [at + d, 0]]);
+  } else if (a.style === 'blur') {
+    const fx = await addFx(l.id, 'gaussian-blur', { blurriness: 0 });
+    if (fx) await fxKeys(l.id, fx, 'blurriness', [[at, 0, 'easeIn'], [mid, 80, 'easeOut'], [at + d, 0]]);
+  }
+  return ok(`Transition "${a.id}" (${a.style}) ${at}s → ${at + d}s, peak at ${mid.toFixed(2)}s.`);
+};
+
+H.tpl_ken_burns = async ({ id, from = 1, to = 1.15, panX = 0, panY = 0, at = 0, duration }) => {
+  const l = await layer(id);
+  const end = at + (duration ?? (await activeComp()).durationSeconds - at);
+  const keys = [{ nodeId: l.id, prop: 'scale', t: at, value: from, easing: 'linear' }, { nodeId: l.id, prop: 'scale', t: end, value: to, easing: 'linear' }];
+  if (panX) keys.push({ nodeId: l.id, prop: 'x', t: at, value: l.x, easing: 'linear' }, { nodeId: l.id, prop: 'x', t: end, value: l.x + panX, easing: 'linear' });
+  if (panY) keys.push({ nodeId: l.id, prop: 'y', t: at, value: l.y, easing: 'linear' }, { nodeId: l.id, prop: 'y', t: end, value: l.y + panY, easing: 'linear' });
+  await call('set_keyframes', { keyframes: keys });
+  return ok(`"${id}": Ken Burns ${from} → ${to}${panX || panY ? `, pan ${panX},${panY}` : ''} over ${at}s → ${end}s.`);
+};
+
+H.tpl_slideshow = async (a) => {
+  const comp = await activeComp();
+  const W = comp.width, Hh = comp.height, each = a.each ?? 2.5, tr = a.transition ?? 'zoom_blur', td = 0.6;
+  const tints = a.placeholders ?? ['#24396B', '#3B2A6B', '#1F4F5B', '#5B2A3B', '#2A5B3B', '#5B4A2A'];
+  for (let i = 0; i < a.count; i++) {
+    const id = `${a.id} ${i + 1}`, start = i * each, end = i === a.count - 1 ? comp.durationSeconds : (i + 1) * each + td / 2;
+    await H.tpl_media_slot({ id, x: W / 2, y: Hh / 2, width: W, height: Hh, fit: a.fit ?? 'cover', label: a.labels?.[i] ?? `Photo ${i + 1}`, placeholder: tints[i % tints.length], start, end });
+    const dir = i % 2 ? -1 : 1;
+    for (const n of [id, `${id} frame`]) await H.tpl_ken_burns({ id: n, from: 1.02, to: 1.14, panX: dir * W * 0.02, at: start, duration: end - start });
+    if (i > 0) await H.tpl_transition({ id: `${a.id} transition ${i}`, style: tr, at: start - td / 2, duration: td });
+  }
+  // Transitions sit above every slide.
+  for (let i = 1; i < a.count; i++) await H.tpl_order({ id: `${a.id} transition ${i}`, position: 'front' }).catch(() => {});
+  return ok(`Slideshow "${a.id}": ${a.count} slots × ${each}s, ${tr} transitions; fields "Photo 1…${a.count}".`);
+};
+
+H.tpl_text_media = async (a) => {
+  const comp = await activeComp();
+  const x = a.x ?? comp.width / 2, y = a.y ?? comp.height / 2, size = a.size ?? 260;
+  // Bottom → top: frame, its matte text, the slot, its matte text (a track matte uses the layer right above).
+  await H.tpl_shape({ id: `${a.id} fill`, shape: 'rect', x, y, width: comp.width, height: comp.height, fill: a.placeholder ?? '#FFCF2E' });
+  await H.tpl_text({ id: `${a.id} matte 1`, text: a.text, x, y, size, weight: a.weight ?? 900, font: a.font, color: '#FFFFFF' });
+  await H.tpl_media_slot({ id: a.id, x, y, width: comp.width, height: comp.height, fit: 'cover', label: a.label ?? 'Video in text' });
+  await H.tpl_text({ id: `${a.id} matte 2`, text: a.text, x, y, size, weight: a.weight ?? 900, font: a.font, color: '#FFFFFF' });
+  await call('update_layer', { nodeId: (await layer(`${a.id} fill`)).id, matte: { mode: 'alpha', sourceId: (await layer(`${a.id} matte 1`)).id } });
+  await call('update_layer', { nodeId: (await layer(a.id)).id, matte: { mode: 'alpha', sourceId: (await layer(`${a.id} matte 2`)).id } });
+  await H.tpl_order({ id: `${a.id} matte 1`, position: 'above', relativeTo: `${a.id} fill` });
+  await H.tpl_order({ id: `${a.id} matte 2`, position: 'above', relativeTo: a.id });
+  return ok(`"${a.id}": media seen through "${a.text}" (field "${a.label ?? 'Video in text'}"); animate "${a.id} matte 2" and "${a.id} matte 1" together to move the letters.`);
+};
+
+H.tpl_kinetic = async (a) => {
+  const comp = await activeComp();
+  const each = a.each ?? 0.9, at = a.at ?? 0, size = a.size ?? 150;
+  const colors = a.colors?.length ? a.colors : ['#FAFAF7', '#FFCF2E', '#FF7A1A'];
+  const styles = a.styles?.length ? a.styles : ['punch', 'slide', 'rotate', 'rise'];
+  for (const [i, line] of a.lines.entries()) {
+    const id = `${a.id} ${i + 1}`, t0 = at + i * each, t1 = t0 + each;
+    await H.tpl_text({ id, text: line, x: comp.width / 2, y: comp.height / 2, size, weight: 900, color: colors[i % colors.length], start: t0, end: t1 });
+    await H.tpl_fit_text({ id, maxWidth: comp.width * 0.86, keep: false });
+    const st = styles[i % styles.length];
+    if (st === 'punch') await H.tpl_animate({ id, preset: 'zoom_in', at: t0, duration: 0.2, from: 2.4 });
+    if (st === 'slide') await H.tpl_animate({ id, preset: 'slide_in', at: t0, duration: 0.25, direction: i % 2 ? 'right' : 'left', distance: comp.width * 0.4 });
+    if (st === 'rotate') { await H.tpl_keys({ id, prop: 'rotation', keys: [{ t: t0, value: -20, easing: 'overshoot' }, { t: t0 + 0.3, value: 0 }] }); await H.tpl_animate({ id, preset: 'pop_in', at: t0, duration: 0.3 }); }
+    if (st === 'rise') await H.tpl_text_fx({ id, effect: 'words_in', at: t0, duration: 0.3, amount: size * 0.6 });
+    await H.tpl_keys({ id, prop: 'scale', keys: [{ t: t0 + 0.3, value: 1, easing: 'linear' }, { t: t1, value: 1.06 }] }).catch(() => {});
+  }
+  return ok(`Kinetic "${a.id}": ${a.lines.length} lines × ${each}s from ${at}s.`);
+};
+
+H.tpl_overlay = async (a) => {
+  const l = await adjustment(a.id, a.start, a.end);
+  const k = (a.amount ?? 50) / 100, c = a.colors ?? [];
+  const fx = {
+    grain: [['add-grain', { intensity: 60 * k, size: 1.2, saturation: 10 }]],
+    light_leaks: [['light-leaks', { intensity: 160 * k, color1: c[0] ?? '#FF7A1A', color2: c[1] ?? '#FFCF2E', color3: c[2] ?? '#F472B6', speed: 1.5, mode: 'Screen', followCompTime: true }]],
+    dust: [['old-film', { sepia: 0, grain: 30 * k, scratches: 50 * k, dust: 60 * k, flicker: 10 * k, weave: 0, vignette: 20 * k, followCompTime: true }]],
+    scanlines: [['crt', { curvature: 8 * k, scanlines: 60 * k, mask: 'None', glow: 40 * k, vignette: 30 * k }]],
+    vignette: [['vignette', { amount: 60 * k, size: 100, feather: 80, roundness: 60 }]],
+    halation: [['halation', { threshold: 60, radius: 120, amount: 200 * k, tint: c[0] ?? '#FF7A1A' }]],
+    vhs: [['vhs', { amount: 80 * k, followCompTime: true }]],
+  }[a.kind];
+  for (const [type, params] of fx) await addFx(l.id, type, Object.fromEntries(Object.entries(params).map(([p, v]) => [p, typeof v === 'number' ? Math.round(v * 10) / 10 : v])));
+  return ok(`Overlay "${a.id}": ${a.kind} at ${a.amount ?? 50}%.`);
 };
 
 /** Record a successful building call into the active template's recipe. */

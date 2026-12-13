@@ -1,0 +1,212 @@
+[
+ {
+  "tool": "tpl_open_pack",
+  "args": {
+   "name": "Motion Templates"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit cinematic_opener",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "cinematic_opener",
+   "name": "Kit cinematic_opener"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit glitch_opener",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "glitch_opener",
+   "name": "Kit glitch_opener"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit neon_sign",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "neon_sign",
+   "name": "Kit neon_sign"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit typographic_promo",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "typographic_promo",
+   "name": "Kit typographic_promo"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit instagram_story",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "instagram_story",
+   "name": "Kit instagram_story"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit youtube_intro",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "youtube_intro",
+   "name": "Kit youtube_intro"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit photo_slideshow",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "photo_slideshow",
+   "name": "Kit photo_slideshow"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit text_reveal_opener",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "text_reveal_opener",
+   "name": "Kit text_reveal_opener"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit minimal_titles",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "minimal_titles",
+   "name": "Kit minimal_titles"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit transition_pack",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "transition_pack",
+   "name": "Kit transition_pack"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_save",
+  "args": {}
+ }
+]

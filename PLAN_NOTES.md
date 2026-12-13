@@ -114,7 +114,7 @@ Node 26.13, npm 11.20. `npm install`, `build:local`, `electron:compile` clean.
 
 ## Template MCP (2026-12-13)
 
-`bridge/template-mcp/` (`premation-templates` in `.mcp.json`): 100 functions (incl. tpl_kit: 28 one-call templates) to build
+`bridge/template-mcp/` (`premation-templates` in `.mcp.json`): 107 functions (incl. tpl_kit: 38 one-call templates) to build
 After Effects-style templates by calling functions with parameters, no code:
 shapes, text, icons, backgrounds, animation presets, editable (Essential Graphics)
 fields, preview, export (ProRes 4444 + alpha / mp4 / png). Backed by a new Premation

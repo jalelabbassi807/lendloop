@@ -1,0 +1,563 @@
+[
+ {
+  "tool": "tpl_open_pack",
+  "args": {
+   "name": "Motion Templates"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Title cinematic",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Title cinematic",
+   "duration": 2.5,
+   "background": "#0B1328"
+  }
+ },
+ {
+  "tool": "tpl_title",
+  "args": {
+   "id": "Title",
+   "text": "MAKE IT MOVE",
+   "style": "cinematic",
+   "subtitle": "MOTION TEMPLATE",
+   "at": 0.2,
+   "duration": 0.8,
+   "accent": "#FFCF2E"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Title glitch",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Title glitch",
+   "duration": 2.5,
+   "background": "#0B1328"
+  }
+ },
+ {
+  "tool": "tpl_title",
+  "args": {
+   "id": "Title",
+   "text": "MAKE IT MOVE",
+   "style": "glitch",
+   "subtitle": "MOTION TEMPLATE",
+   "at": 0.2,
+   "duration": 0.8,
+   "accent": "#FFCF2E"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Title slam",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Title slam",
+   "duration": 2.5,
+   "background": "#0B1328"
+  }
+ },
+ {
+  "tool": "tpl_title",
+  "args": {
+   "id": "Title",
+   "text": "MAKE IT MOVE",
+   "style": "slam",
+   "subtitle": "MOTION TEMPLATE",
+   "at": 0.2,
+   "duration": 0.8,
+   "accent": "#FFCF2E"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Title split_reveal",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Title split_reveal",
+   "duration": 2.5,
+   "background": "#0B1328"
+  }
+ },
+ {
+  "tool": "tpl_title",
+  "args": {
+   "id": "Title",
+   "text": "MAKE IT MOVE",
+   "style": "split_reveal",
+   "subtitle": "MOTION TEMPLATE",
+   "at": 0.2,
+   "duration": 0.8,
+   "accent": "#FFCF2E"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Title rise",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Title rise",
+   "duration": 2.5,
+   "background": "#0B1328"
+  }
+ },
+ {
+  "tool": "tpl_title",
+  "args": {
+   "id": "Title",
+   "text": "MAKE IT MOVE",
+   "style": "rise",
+   "subtitle": "MOTION TEMPLATE",
+   "at": 0.2,
+   "duration": 0.8,
+   "accent": "#FFCF2E"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Title neon",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Title neon",
+   "duration": 2.5,
+   "background": "#0B1328"
+  }
+ },
+ {
+  "tool": "tpl_title",
+  "args": {
+   "id": "Title",
+   "text": "MAKE IT MOVE",
+   "style": "neon",
+   "subtitle": "MOTION TEMPLATE",
+   "at": 0.2,
+   "duration": 0.8,
+   "accent": "#FFCF2E"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Title flip",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Title flip",
+   "duration": 2.5,
+   "background": "#0B1328"
+  }
+ },
+ {
+  "tool": "tpl_title",
+  "args": {
+   "id": "Title",
+   "text": "MAKE IT MOVE",
+   "style": "flip",
+   "subtitle": "MOTION TEMPLATE",
+   "at": 0.2,
+   "duration": 0.8,
+   "accent": "#FFCF2E"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Title stomp",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Title stomp",
+   "duration": 2.5,
+   "background": "#0B1328"
+  }
+ },
+ {
+  "tool": "tpl_title",
+  "args": {
+   "id": "Title",
+   "text": "MAKE IT MOVE",
+   "style": "stomp",
+   "subtitle": "MOTION TEMPLATE",
+   "at": 0.2,
+   "duration": 0.8,
+   "accent": "#FFCF2E"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Title typewriter",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Title typewriter",
+   "duration": 2.5,
+   "background": "#0B1328"
+  }
+ },
+ {
+  "tool": "tpl_title",
+  "args": {
+   "id": "Title",
+   "text": "Hello world",
+   "style": "typewriter",
+   "subtitle": "MOTION TEMPLATE",
+   "at": 0.2,
+   "duration": 0.8,
+   "accent": "#FFCF2E"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Title outline",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Title outline",
+   "duration": 2.5,
+   "background": "#0B1328"
+  }
+ },
+ {
+  "tool": "tpl_title",
+  "args": {
+   "id": "Title",
+   "text": "MAKE IT MOVE",
+   "style": "outline",
+   "subtitle": "MOTION TEMPLATE",
+   "at": 0.2,
+   "duration": 0.8,
+   "accent": "#FFCF2E"
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Transitions",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Transitions",
+   "duration": 5,
+   "background": "#0B1328"
+  }
+ },
+ {
+  "tool": "tpl_pattern_bg",
+  "args": {
+   "id": "Bg",
+   "pattern": "grid",
+   "colors": [
+    "#24396B",
+    "#FFFFFF"
+   ],
+   "size": 120,
+   "opacity": 30
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "TRANSITIONS",
+   "x": 960,
+   "y": 540,
+   "size": 160,
+   "weight": 900,
+   "color": "#FFCF2E"
+  }
+ },
+ {
+  "tool": "tpl_transition",
+  "args": {
+   "id": "T zoom_blur",
+   "style": "zoom_blur",
+   "at": 0,
+   "duration": 0.8
+  }
+ },
+ {
+  "tool": "tpl_transition",
+  "args": {
+   "id": "T spin",
+   "style": "spin",
+   "at": 1,
+   "duration": 0.8
+  }
+ },
+ {
+  "tool": "tpl_transition",
+  "args": {
+   "id": "T pixelate",
+   "style": "pixelate",
+   "at": 2,
+   "duration": 0.8
+  }
+ },
+ {
+  "tool": "tpl_transition",
+  "args": {
+   "id": "T light_leak",
+   "style": "light_leak",
+   "at": 3,
+   "duration": 0.8
+  }
+ },
+ {
+  "tool": "tpl_transition",
+  "args": {
+   "id": "T blur",
+   "style": "blur",
+   "at": 4,
+   "duration": 0.8
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 10
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Slideshow",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Slideshow",
+   "duration": 7,
+   "background": "#000000"
+  }
+ },
+ {
+  "tool": "tpl_slideshow",
+  "args": {
+   "id": "Show",
+   "count": 3,
+   "each": 2.3,
+   "transition": "zoom_blur"
+  }
+ },
+ {
+  "tool": "tpl_title",
+  "args": {
+   "id": "Caption",
+   "text": "SUMMER 2026",
+   "style": "rise",
+   "y": 900,
+   "size": 90,
+   "at": 0.3
+  }
+ },
+ {
+  "tool": "tpl_overlay",
+  "args": {
+   "id": "Grain",
+   "kind": "grain",
+   "amount": 40
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Video In Text",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Video In Text",
+   "duration": 3,
+   "background": "#0B1328"
+  }
+ },
+ {
+  "tool": "tpl_text_media",
+  "args": {
+   "id": "Big",
+   "text": "TRAVEL",
+   "size": 320,
+   "placeholder": "#FF7A1A"
+  }
+ },
+ {
+  "tool": "tpl_overlay",
+  "args": {
+   "id": "Leaks",
+   "kind": "light_leaks",
+   "amount": 60
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 1.5,
+   "size": 960
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kinetic",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Kinetic",
+   "duration": 5,
+   "background": "#0B1328"
+  }
+ },
+ {
+  "tool": "tpl_kinetic",
+  "args": {
+   "id": "K",
+   "lines": [
+    "THIS",
+    "IS",
+    "KINETIC",
+    "TYPOGRAPHY"
+   ],
+   "each": 1.1
+  }
+ },
+ {
+  "tool": "tpl_overlay",
+  "args": {
+   "id": "Vig",
+   "kind": "vignette",
+   "amount": 60
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 8
+  }
+ },
+ {
+  "tool": "tpl_save",
+  "args": {}
+ }
+]
