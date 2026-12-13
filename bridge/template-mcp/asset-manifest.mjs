@@ -17,7 +17,8 @@ const OUT = process.env.PREMATION_TEMPLATE_OUT || (process.platform === 'win32' 
 const str = (v) => (v == null ? '' : typeof v === 'string' ? v : v.en ?? Object.values(v)[0] ?? '');
 const kindOf = (text, url) => (/open font license|OFL/i.test(text + url) ? 'SIL OFL 1.1' : /apache/i.test(text + url) ? 'Apache-2.0' : /ubuntu font/i.test(text) ? 'Ubuntu Font Licence' : text || url ? 'other (read the text)' : 'MISSING');
 
-export function fontLicences(dir = path.join(APP, 'resources', 'fonts')) {
+const REPO_FONTS = path.join(here, '..', '..', 'resources', 'fonts');
+export function fontLicences(dir = process.env.PREMATION_FONTS_MANIFEST ? path.dirname(process.env.PREMATION_FONTS_MANIFEST) : fs.existsSync(path.join(REPO_FONTS, 'fonts.json')) ? REPO_FONTS : path.join(APP, 'resources', 'fonts')) {
   const m = JSON.parse(fs.readFileSync(path.join(dir, 'fonts.json'), 'utf8')), faces = m.faces ?? Object.values(m).find(Array.isArray) ?? [];
   const seen = new Map();
   for (const f of faces) {

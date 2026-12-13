@@ -10,8 +10,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as fontkit from 'fontkit';
+import { fileURLToPath } from 'node:url';
 
-const DEFAULT_DIR = () => path.join(process.env.PREMATION_APP_DIR || (process.platform === 'win32' ? 'E:\\AI\\premation-dl\\app' : '/home/user/premation-dl/squashfs-root'), 'resources', 'fonts');
+// The one font folder: Premation's manifest when set, else the repo's resources/fonts, else the installed app's.
+const DEFAULT_DIR = () => {
+  if (process.env.PREMATION_FONTS_MANIFEST) return path.dirname(process.env.PREMATION_FONTS_MANIFEST);
+  const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'resources', 'fonts');
+  if (fs.existsSync(path.join(repo, 'fonts.json'))) return repo;
+  return path.join(process.env.PREMATION_APP_DIR || (process.platform === 'win32' ? 'E:\\AI\\premation-dl\\app' : '/home/user/premation-dl/squashfs-root'), 'resources', 'fonts');
+};
 let manifest = null;
 const faces = new Map();
 
@@ -22,21 +29,23 @@ function loadManifest(dir = DEFAULT_DIR()) {
   return manifest;
 }
 
-/** The families that ship (design families, not the per-script fallbacks). */
-export function families(dir) {
-  return [...new Set(loadManifest(dir).faces.filter((f) => !f.fallback).map((f) => f.family))];
+/** The families that ship. design: true leaves out the per-script fallback faces (Inter and the Noto set), which are still usable by name. */
+export function families(dir, { design = false } = {}) {
+  return [...new Set(loadManifest(dir).faces.filter((f) => !design || !f.fallback).map((f) => f.family))];
 }
 
 /** The fontkit face for a family at a weight: a variable font set to that weight, else the nearest static file. */
-export function face(family, weight = 400, dir) {
-  const key = `${family}|${weight}`;
+export function face(family, weight = 400, dir, size) {
+  // optical size follows the text size, as the renderer's automatic optical sizing does (Fraunces, Bodoni Moda… narrow as they grow)
+  const key = `${family}|${weight}|${size ? Math.round(size) : ''}`;
   if (faces.has(key)) return faces.get(key);
   const m = loadManifest(dir), cands = m.faces.filter((f) => f.family.toLowerCase() === String(family).toLowerCase() && (f.style ?? 'normal') === 'normal');
   if (!cands.length) throw new Error(`No font "${family}". Fonts: ${families(dir).join(', ')}.`);
   const variable = cands.find((f) => f.axes?.some((a) => a.tag === 'wght'));
   const pick = variable ?? cands.reduce((p, q) => (Math.abs((q.weight ?? 400) - weight) < Math.abs((p.weight ?? 400) - weight) ? q : p));
   let f = fontkit.openSync(path.join(m.dir, pick.file));
-  if (variable) { const ax = variable.axes.find((a) => a.tag === 'wght'); f = f.getVariation({ wght: Math.max(ax.min, Math.min(ax.max, weight)) }); }
+  if (variable) { const ax = variable.axes.find((a) => a.tag === 'wght'), op = variable.axes.find((a) => a.tag === 'opsz');
+    f = f.getVariation({ wght: Math.max(ax.min, Math.min(ax.max, weight)), ...(op && size ? { opsz: Math.max(op.min, Math.min(op.max, size)) } : {}) }); }
   faces.set(key, f);
   return f;
 }
@@ -48,7 +57,7 @@ const r2 = (v) => Math.round(v * 100) / 100;
  * for the given alignment (capTop / baseline, plus descent for lowercase). Multi-line text: the widest line.
  */
 export function measure(text, { font = 'Inter', weight = 400, size = 100, tracking = 0, align = 'center' } = {}, dir) {
-  const f = face(font, weight, dir), u = f.unitsPerEm, k = size / u;
+  const f = face(font, weight, dir, size), u = f.unitsPerEm, k = size / u;
   const lines = String(text).split('\n');
   const widths = lines.map((ln) => { const run = f.layout(ln); return run.glyphs.reduce((s, g) => s + g.advanceWidth, 0) * k + tracking * run.glyphs.length; });
   const asc = f.ascent / u, desc = Math.abs(f.descent / u), cap = (f.capHeight || f.ascent * 0.7) / u, xh = (f.xHeight || f.capHeight * 0.7) / u;

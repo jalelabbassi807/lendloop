@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { rng, musicPlan, sections, cutGrid, transitions, cameraMove, framings, paletteOf, gradeFor, textOn, checkPlan, contrast } from '../../template-mcp/director.mjs';
+import { rng, musicPlan, sections, cutGrid, transitions, signature, FAMILIES, typeFor, resolveType, STYLES, cameraMove, framings, paletteOf, gradeFor, textOn, checkPlan, contrast } from '../../template-mcp/director.mjs';
 
 // a 120 bpm track: quiet 16 s intro (few onsets), then busy; beats every 0.5 s
 const beats = Array.from({ length: 240 }, (_, i) => +(i * 0.5).toFixed(3));
@@ -23,18 +23,36 @@ test('sections land on the grid, never empty, drop on the flagged section', () =
   for (const x of s) assert.ok(x.t1 - x.t0 >= p.beat * 2);
 });
 
-test('transitions vary: no style twice in a row, and none of the last three again (cuts excepted)', () => {
-  const p = musicPlan(track, 30), R = rng('picture-a|music-b');
-  const t = transitions(p, cutGrid(p, 0, 30, { max: 20 }), R);
+test('a film has a signature: mostly its primary family, an accent, plain cuts — and never the same style twice running', () => {
+  const p = musicPlan(track, 30), R = rng('picture-a|music-b'), cuts = cutGrid(p, 0, 30, { max: 24 }), sig = signature(p, R);
+  const t = transitions(p, cuts, R, { sig });
   assert.ok(t.length >= 8);
-  for (let i = 1; i < t.length; i++) if (t[i].style !== 'cut') assert.ok(!t.slice(Math.max(0, i - 3), i).some((x) => x.style === t[i].style), `${i}: ${t.map((x) => x.style)}`);
-  assert.ok(new Set(t.map((x) => x.style)).size >= 4, t.map((x) => x.style).join(' '));
+  const moves = t.filter((x) => x.style !== 'cut');
+  for (let i = 1; i < moves.length; i++) assert.notEqual(moves[i].style, moves[i - 1].style, moves.map((x) => x.style).join(' '));
+  for (let i = 1; i < t.length; i++) assert.ok(!(t[i].style === 'cut' && t[i - 1].style === 'cut'), 'two plain cuts in a row');
+  const fams = new Set(moves.map((x) => x.family));
+  assert.ok(fams.size <= 3, `a film uses few families: ${[...fams]}`);
+  assert.ok(moves.filter((x) => x.family === sig.primary).length >= moves.length * 0.4, `primary ${sig.primary} leads: ${moves.map((x) => x.family)}`);
+  for (const x of moves) assert.ok(FAMILIES[x.family].includes(x.style));
+});
+
+test('sounds come from a pool: never the same one three times running', () => {
+  const p = musicPlan(track, 30), R = rng('sound'), t = transitions(p, cutGrid(p, 0, 30, { max: 24 }), R).filter((x) => x.sfx);
+  for (let i = 2; i < t.length; i++) assert.ok(!(t[i].sfx === t[i - 1].sfx && t[i].sfx === t[i - 2].sfx), t.map((x) => x.sfx).join(' '));
+  assert.ok(new Set(t.map((x) => x.sfx)).size >= 2);
 });
 
 test('different content → a different edit (seeded per content)', () => {
   const p = musicPlan(track, 30), cuts = cutGrid(p, 0, 30, { max: 20 });
-  const a = transitions(p, cuts, rng('market')).map((x) => x.style).join(), b = transitions(p, cuts, rng('sail')).map((x) => x.style).join();
-  assert.notEqual(a, b);
+  const sigs = ['market', 'sail', 'house', 'reel', 'promo', 'film'].map((n) => { const R = rng(n), sg = signature(p, R); return sg.primary + '/' + sg.accent + ':' + transitions(p, cuts, R, { sig: sg }).map((x) => x.style).join(); });
+  assert.ok(new Set(sigs).size >= 5, 'six films, at least five different edits');
+  assert.ok(new Set(sigs.map((x) => x.split(':')[0])).size >= 3, 'and at least three different signatures');
+});
+
+test('whips follow the camera when a direction is given', () => {
+  const p = musicPlan(track, 30), R = rng('dir'), cuts = [4, 8, 12, 16];
+  const t = transitions(p, cuts, R, { sig: { primary: 'whip', accent: 'impact', calm: 'light' }, dirs: ['left', 'up', 'left', 'right'] });
+  for (const x of t.filter((y) => y.family === 'whip')) assert.match(x.style, /^whip_(left|right|up|down)$/);
 });
 
 test('a move the picture edge would eat becomes a push (the shot still moves)', () => {
@@ -67,4 +85,17 @@ test('text colour keeps 4.5:1 or asks for a scrim', { skip: !pics.length }, asyn
 test('checkPlan flags still shots and repeats', () => {
   const bad = checkPlan({ shots: [{ travel: 5, move: 'push' }, { travel: 90, move: 'push' }], trans: [{ style: 'zoom_blur' }, { style: 'zoom_blur' }], W: 1920, H: 1080 });
   assert.equal(bad.length, 3);
+});
+
+test('style packs: every face ships, a style gives different faces to different templates, text takes the right face', async () => {
+  const { families } = await import('../../template-mcp/fonts.mjs');
+  let shipped; try { shipped = new Set(families()); } catch { return; }
+  for (const [name, st] of Object.entries(STYLES)) for (const [f] of [...st.display, ...st.text]) assert.ok(shipped.has(f), `${name}: ${f} is not shipped`);
+  const picks = new Set(['a', 'b', 'c', 'd', 'e', 'f'].map((n) => typeFor('sport', rng(n)).display.font));
+  assert.ok(picks.size >= 3);
+  const ty = { ...typeFor('tech', rng('x')), big: 60 };
+  assert.equal(resolveType(ty, 120, 800).font, ty.display.font);
+  assert.equal(resolveType(ty, 28, 400).font, ty.text.font);
+  assert.equal(resolveType(ty, 28, 700).weight, ty.text.bold);
+  assert.equal(resolveType(null, 28, 700), null);
 });

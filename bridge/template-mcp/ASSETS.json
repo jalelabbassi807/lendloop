@@ -306,54 +306,6 @@
    "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL"
   },
   {
-   "family": "Caveat",
-   "file": "Caveat-wght.ttf",
-   "fallback": false,
-   "licence": "SIL OFL 1.1",
-   "licenceUrl": "http://scripts.sil.org/OFL",
-   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
-  },
-  {
-   "family": "Caveat Brush",
-   "file": "CaveatBrush-Regular.ttf",
-   "fallback": false,
-   "licence": "SIL OFL 1.1",
-   "licenceUrl": "http://scripts.sil.org/OFL",
-   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
-  },
-  {
-   "family": "Kalam",
-   "file": "Kalam-Light.ttf",
-   "fallback": false,
-   "licence": "SIL OFL 1.1",
-   "licenceUrl": "http://scripts.sil.org/OFL",
-   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
-  },
-  {
-   "family": "Kalam",
-   "file": "Kalam-Regular.ttf",
-   "fallback": false,
-   "licence": "SIL OFL 1.1",
-   "licenceUrl": "http://scripts.sil.org/OFL",
-   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
-  },
-  {
-   "family": "Kalam",
-   "file": "Kalam-Bold.ttf",
-   "fallback": false,
-   "licence": "SIL OFL 1.1",
-   "licenceUrl": "http://scripts.sil.org/OFL",
-   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
-  },
-  {
-   "family": "Pacifico",
-   "file": "Pacifico-Regular.ttf",
-   "fallback": false,
-   "licence": "SIL OFL 1.1",
-   "licenceUrl": "http://scripts.sil.org/OFL",
-   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
-  },
-  {
    "family": "Poppins",
    "file": "Poppins-Thin.ttf",
    "fallback": false,
@@ -436,6 +388,206 @@
   {
    "family": "Poppins",
    "file": "Poppins-BoldItalic.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "https://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Archivo",
+   "file": "Archivo-wdth-wght.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "http://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Barlow Condensed",
+   "file": "BarlowCondensed-Regular.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "http://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Barlow Condensed",
+   "file": "BarlowCondensed-SemiBold.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "http://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Barlow Condensed",
+   "file": "BarlowCondensed-Bold.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "http://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Barlow Condensed",
+   "file": "BarlowCondensed-ExtraBold.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "http://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Barlow Condensed",
+   "file": "BarlowCondensed-Black.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "http://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Big Shoulders Display",
+   "file": "BigShouldersDisplay-wght.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "https://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Orbitron",
+   "file": "Orbitron-wght.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "http://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Rajdhani",
+   "file": "Rajdhani-Regular.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "http://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Rajdhani",
+   "file": "Rajdhani-Medium.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "http://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Rajdhani",
+   "file": "Rajdhani-SemiBold.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "http://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Rajdhani",
+   "file": "Rajdhani-Bold.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "http://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
+  },
+  {
+   "family": "JetBrains Mono",
+   "file": "JetBrainsMono-wght.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "https://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Cormorant",
+   "file": "Cormorant-wght.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "https://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Cormorant",
+   "file": "Cormorant-Italic-wght.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "https://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Bodoni Moda",
+   "file": "BodoniModa-opsz-wght.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "https://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Bodoni Moda",
+   "file": "BodoniModa-Italic-opsz-wght.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "https://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Instrument Serif",
+   "file": "InstrumentSerif-Regular.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "https://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Instrument Serif",
+   "file": "InstrumentSerif-Italic.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "https://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Fraunces",
+   "file": "Fraunces-SOFT-WONK-opsz-wght.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "https://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Unbounded",
+   "file": "Unbounded-wght.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "https://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Syne",
+   "file": "Syne-wght.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "https://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Bricolage Grotesque",
+   "file": "BricolageGrotesque-opsz-wdth-wght.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "https://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Fredoka",
+   "file": "Fredoka-wdth-wght.ttf",
+   "fallback": false,
+   "licence": "SIL OFL 1.1",
+   "licenceUrl": "http://scripts.sil.org/OFL",
+   "licenceText": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL"
+  },
+  {
+   "family": "Cinzel",
+   "file": "Cinzel-wght.ttf",
    "fallback": false,
    "licence": "SIL OFL 1.1",
    "licenceUrl": "https://scripts.sil.org/OFL",

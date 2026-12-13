@@ -42,6 +42,24 @@ export const SFX_ITEMS: readonly SfxItem[] = [
   { id: 'sfx-reverse',  name: 'Reverse Suck',   cat: 'whoosh',  duration: 1.1,  color: '#fb923c' },
   { id: 'sfx-glass',    name: 'Glass Snap',     cat: 'impact',  duration: 0.4,  color: '#e2e8f0' },
   { id: 'sfx-drone',    name: 'Low Drone',      cat: 'ambient', duration: 4.0,  color: '#8b5cf6' },
+  // Families for edits (several per kind, so a film never repeats one sound on every cut).
+  { id: 'sfx-whip',       name: 'Whip',            cat: 'whoosh', duration: 0.18, color: '#fbbf24' },
+  { id: 'sfx-whoosh-air', name: 'Air Whoosh',      cat: 'whoosh', duration: 0.55, color: '#fde68a' },
+  { id: 'sfx-whoosh-low', name: 'Low Whoosh',      cat: 'whoosh', duration: 0.9,  color: '#b45309' },
+  { id: 'sfx-whoosh-up',  name: 'Rising Whoosh',   cat: 'whoosh', duration: 0.5,  color: '#f472b6' },
+  { id: 'sfx-whoosh-down', name: 'Falling Whoosh', cat: 'whoosh', duration: 0.5,  color: '#a78bfa' },
+  { id: 'sfx-riser-short', name: 'Short Riser',    cat: 'whoosh', duration: 0.8,  color: '#818cf8' },
+  { id: 'sfx-riser-long', name: 'Long Riser',      cat: 'whoosh', duration: 3.2,  color: '#4f46e5' },
+  { id: 'sfx-downlifter', name: 'Downlifter',      cat: 'whoosh', duration: 1.2,  color: '#0ea5e9' },
+  { id: 'sfx-shimmer',    name: 'Shimmer',         cat: 'whoosh', duration: 1.0,  color: '#fef3c7' },
+  { id: 'sfx-impact-soft', name: 'Soft Hit',       cat: 'impact', duration: 0.4,  color: '#fdba74' },
+  { id: 'sfx-impact-hard', name: 'Hard Hit',       cat: 'impact', duration: 0.6,  color: '#dc2626' },
+  { id: 'sfx-braam',      name: 'Braam',           cat: 'impact', duration: 1.6,  color: '#581c87' },
+  { id: 'sfx-glitch',     name: 'Glitch Burst',    cat: 'impact', duration: 0.3,  color: '#22c55e' },
+  { id: 'sfx-data',       name: 'Data Blips',      cat: 'click',  duration: 0.45, color: '#06b6d4' },
+  { id: 'sfx-bleep',      name: 'Bleep',           cat: 'click',  duration: 0.14, color: '#67e8f9' },
+  { id: 'sfx-bleep-ok',   name: 'Confirm Bleep',   cat: 'click',  duration: 0.28, color: '#34d399' },
+  { id: 'sfx-shutter',    name: 'Shutter',         cat: 'click',  duration: 0.12, color: '#d4d4d8' },
 ] as const;
 
 export function getSfxItem(id: string): SfxItem | null {
@@ -282,6 +300,140 @@ export function renderSfxSamples(id: string, sr: number = SFX_SAMPLE_RATE): Floa
       // A short noise transient for the strike itself.
       const strike = bandNoise(n, rnd, 0.9, 0.5);
       for (let i = 0; i < n; i++) out[i] = (out[i] ?? 0) + (strike[i] ?? 0) * decay(t(i), dur * 0.12, 20) * 0.6;
+      break;
+    }
+    // ── families for edits ────────────────────────────────────────────────
+    case 'sfx-whip': {
+      // A very short, bright pass-by: the sound of a whip pan.
+      const noise = bandNoise(n, rnd, 0.75, 0.3);
+      for (let i = 0; i < n; i++) out[i] = (noise[i] ?? 0) * Math.sin(Math.PI * (t(i) / dur)) ** 0.8;
+      break;
+    }
+    case 'sfx-whoosh-air':
+    case 'sfx-whoosh-low': {
+      const low = id === 'sfx-whoosh-low';
+      const noise = bandNoise(n, rnd, low ? 0.12 : 0.6, low ? 0.02 : 0.25);
+      for (let i = 0; i < n; i++) {
+        const p = t(i) / dur;
+        // Peak late (air) or in the middle (low): two different pass-bys, not one whoosh twice.
+        const env = low ? Math.sin(Math.PI * p) ** 2 : p ** 1.6 * (1 - p) ** 0.7 * 3.2;
+        out[i] = (noise[i] ?? 0) * env;
+      }
+      break;
+    }
+    case 'sfx-whoosh-up':
+    case 'sfx-whoosh-down': {
+      // Noise whose brightness glides: the filter opens (up) or closes (down) through the sound.
+      const up = id === 'sfx-whoosh-up';
+      let y = 0;
+      for (let i = 0; i < n; i++) {
+        const p = t(i) / dur;
+        const c = 0.04 + 0.6 * (up ? p : 1 - p) ** 2;
+        y += c * (rnd() * 2 - 1 - y);
+        out[i] = y * Math.sin(Math.PI * p) ** 1.1;
+      }
+      break;
+    }
+    case 'sfx-riser-short':
+    case 'sfx-riser-long': {
+      const long = id === 'sfx-riser-long';
+      const osc = sweepOsc(n, sr, long ? 60 : 140, long ? 990 : 1200);
+      const noise = bandNoise(n, rnd, 0.4, 0.12);
+      for (let i = 0; i < n; i++) {
+        const p = t(i) / dur;
+        // The long one stays low for most of its length, then climbs: tension, not a siren.
+        out[i] = ((osc[i] ?? 0) * 0.5 + (noise[i] ?? 0) * 0.65) * p ** (long ? 3 : 1.8);
+      }
+      break;
+    }
+    case 'sfx-downlifter': {
+      const osc = sweepOsc(n, sr, 900, 45);
+      const noise = bandNoise(n, rnd, 0.3, 0.06);
+      for (let i = 0; i < n; i++) {
+        const p = t(i) / dur;
+        out[i] = ((osc[i] ?? 0) * 0.5 + (noise[i] ?? 0) * 0.5) * (1 - p) ** 1.6 * Math.min(1, p * 40);
+      }
+      break;
+    }
+    case 'sfx-shimmer': {
+      // High inharmonic partials that swell and fade: a sparkle under a reveal.
+      const partials: Array<[number, number]> = [[3520, 1], [4186, 0.7], [5274, 0.5], [6272, 0.35], [7902, 0.2]];
+      for (const [freq, gain] of partials) {
+        let phase = rnd() * TAU;
+        for (let i = 0; i < n; i++) {
+          phase += (TAU * freq) / sr;
+          out[i] = (out[i] ?? 0) + Math.sin(phase) * gain * Math.sin(Math.PI * (t(i) / dur)) ** 2 * (0.75 + 0.25 * Math.sin(TAU * 11 * t(i) + freq));
+        }
+      }
+      break;
+    }
+    case 'sfx-impact-soft':
+    case 'sfx-impact-hard': {
+      const hard = id === 'sfx-impact-hard';
+      const thump = sweepOsc(n, sr, hard ? 210 : 120, hard ? 36 : 50);
+      const noise = bandNoise(n, rnd, hard ? 0.7 : 0.3, hard ? 0.2 : 0.08);
+      for (let i = 0; i < n; i++) {
+        out[i] = (thump[i] ?? 0) * decay(t(i), dur, hard ? 5 : 8) + (noise[i] ?? 0) * decay(t(i), dur * (hard ? 0.5 : 0.25), 9) * (hard ? 0.75 : 0.3);
+      }
+      break;
+    }
+    case 'sfx-braam': {
+      // A low brass-like swell: detuned saw-ish partials through a lowpass, slow attack, long tail.
+      const raw = new Float32Array(n);
+      for (const [freq, gain] of [[55, 1], [55.6, 0.9], [110.4, 0.6], [165, 0.35], [220.9, 0.2]] as Array<[number, number]>) {
+        let phase = 0;
+        for (let i = 0; i < n; i++) {
+          phase += (TAU * freq) / sr;
+          raw[i] = (raw[i] ?? 0) + (Math.sin(phase) + 0.5 * Math.sin(2 * phase) + 0.33 * Math.sin(3 * phase)) * gain;
+        }
+      }
+      const lp = onePoleLp(raw, 0.12);
+      for (let i = 0; i < n; i++) out[i] = (lp[i] ?? 0) * ar(t(i), dur, 0.12);
+      break;
+    }
+    case 'sfx-glitch': {
+      // Sample-and-hold noise in bursts with gaps: a digital stutter.
+      let held = 0;
+      for (let i = 0; i < n; i++) {
+        const p = t(i) / dur;
+        if (i % Math.max(1, Math.round(sr / (900 + 5200 * ((Math.floor(p * 9) * 0.37) % 1)))) === 0) held = rnd() * 2 - 1;
+        const gate = (Math.floor(p * 9) * 7) % 5 === 3 ? 0 : 1;
+        out[i] = held * gate * (1 - p * 0.5);
+      }
+      break;
+    }
+    case 'sfx-data': {
+      // A run of short sine blips at stepping pitches: a readout ticking over.
+      const steps = [1568, 2093, 1760, 2637, 2349, 3136];
+      const stepLen = Math.floor(n / steps.length);
+      let phase = 0;
+      for (let i = 0; i < n; i++) {
+        const k = Math.min(steps.length - 1, Math.floor(i / stepLen));
+        phase += (TAU * (steps[k] ?? 2000)) / sr;
+        out[i] = Math.sin(phase) * decay((i - k * stepLen) / sr, (stepLen / sr) * 0.7, 6);
+      }
+      break;
+    }
+    case 'sfx-bleep':
+    case 'sfx-bleep-ok': {
+      const two = id === 'sfx-bleep-ok';
+      let phase = 0;
+      for (let i = 0; i < n; i++) {
+        const p = t(i) / dur;
+        const f = two ? (p < 0.5 ? 1318 : 1976) : 1760;
+        phase += (TAU * f) / sr;
+        const local = two ? (p < 0.5 ? p * 2 : (p - 0.5) * 2) : p;
+        out[i] = Math.sin(phase) * Math.min(1, local * 60) * decay(local * (two ? dur / 2 : dur), two ? dur / 2 : dur, 4);
+      }
+      break;
+    }
+    case 'sfx-shutter': {
+      // Two clicks close together: open and close.
+      const noise = bandNoise(n, rnd, 0.85, 0.35);
+      for (let i = 0; i < n; i++) {
+        const tt = t(i);
+        out[i] = (noise[i] ?? 0) * (decay(tt, 0.03, 9) + (tt > 0.055 ? decay(tt - 0.055, 0.04, 8) * 0.8 : 0));
+      }
       break;
     }
     case 'sfx-drone': {

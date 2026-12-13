@@ -5,6 +5,7 @@
 // - a motion check on small frames Premation renders (server.mjs feeds them in): no stretch may stand still.
 // Pure functions; bridge/tests/template-mcp/checks.test.mjs.
 import { capBox, fitSize } from './fonts.mjs';
+import { resolveType } from './director.mjs';
 
 /** Safe zones as fractions of the frame that must stay free of text: where each platform draws its own interface. */
 export const SAFE = {
@@ -22,9 +23,12 @@ export function textBoxes(recipe) {
   const T = recipe.template.duration, calls = recipe.calls, out = new Map();
   // texts that ride a group or a camera null are positioned by it: their own x / y say nothing about the screen
   const grouped = new Set(calls.filter((c) => c.tool === 'tpl_group').flatMap((c) => c.args.children ?? []));
+  let type = null; // the template's type style (tpl_type_style): the face of any text whose call names no font
   for (const c of calls) {
     const a = c.args ?? {};
-    if (c.tool === 'tpl_text' && a.id && a.text != null && a.x != null && a.y != null) out.set(a.id, { id: a.id, text: String(a.text), x: a.x, y: a.y, size: a.size ?? 48, font: a.font ?? 'Inter', weight: a.weight ?? 400, tracking: a.tracking ?? 0, align: a.align ?? 'center', start: a.start ?? 0, end: a.end ?? T, grouped: grouped.has(a.id) });
+    if (c.tool === 'tpl_type_style' && a.display && a.text) { type = a; continue; }
+    const ty = c.tool === 'tpl_text' && !a.font ? resolveType(type, a.size ?? 72, a.weight ?? 800) : null;
+    if (c.tool === 'tpl_text' && a.id && a.text != null && a.x != null && a.y != null) out.set(a.id, { id: a.id, text: String(a.text), x: a.x, y: a.y, size: a.size ?? 72, font: a.font ?? ty?.font ?? 'Inter', weight: ty?.weight ?? a.weight ?? 800, tracking: a.tracking ?? ty?.tracking ?? 0, align: a.align ?? 'center', start: a.start ?? 0, end: a.end ?? T, grouped: grouped.has(a.id) });
     else if (c.tool === 'tpl_fit_text' && out.has(a.id) && a.maxWidth) { const t = out.get(a.id); try { t.size = Math.max(a.minSize ?? 8, Math.min(t.size, fitSize(t.text, { font: t.font, weight: t.weight, tracking: t.tracking, maxWidth: a.maxWidth, maxSize: t.size }))); } catch { /* unknown font: keep the size */ } }
     else if (c.tool === 'tpl_set' && out.has(a.id)) { const t = out.get(a.id); for (const k of ['x', 'y', 'size', 'text', 'font', 'weight', 'tracking', 'start', 'end']) if (a[k] !== undefined) t[k] = a[k]; }
     else if (c.tool === 'tpl_delete') for (const id of a.ids ?? []) out.delete(id);

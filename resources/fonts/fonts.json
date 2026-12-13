@@ -664,6 +664,322 @@
       "weight": 700,
       "style": "italic",
       "file": "Poppins-BoldItalic.ttf"
+    },
+    {
+      "family": "Archivo",
+      "weight": 400,
+      "style": "normal",
+      "file": "Archivo-wdth-wght.ttf",
+      "axes": [
+        {
+          "tag": "wght",
+          "min": 100,
+          "default": 600,
+          "max": 900
+        },
+        {
+          "tag": "wdth",
+          "min": 62,
+          "default": 100,
+          "max": 125
+        }
+      ]
+    },
+    {
+      "family": "Barlow Condensed",
+      "weight": 400,
+      "style": "normal",
+      "file": "BarlowCondensed-Regular.ttf"
+    },
+    {
+      "family": "Barlow Condensed",
+      "weight": 600,
+      "style": "normal",
+      "file": "BarlowCondensed-SemiBold.ttf"
+    },
+    {
+      "family": "Barlow Condensed",
+      "weight": 700,
+      "style": "normal",
+      "file": "BarlowCondensed-Bold.ttf"
+    },
+    {
+      "family": "Barlow Condensed",
+      "weight": 800,
+      "style": "normal",
+      "file": "BarlowCondensed-ExtraBold.ttf"
+    },
+    {
+      "family": "Barlow Condensed",
+      "weight": 900,
+      "style": "normal",
+      "file": "BarlowCondensed-Black.ttf"
+    },
+    {
+      "family": "Big Shoulders Display",
+      "weight": 400,
+      "style": "normal",
+      "file": "BigShouldersDisplay-wght.ttf",
+      "axes": [
+        {
+          "tag": "wght",
+          "min": 100,
+          "default": 100,
+          "max": 900
+        }
+      ]
+    },
+    {
+      "family": "Orbitron",
+      "weight": 400,
+      "style": "normal",
+      "file": "Orbitron-wght.ttf",
+      "axes": [
+        {
+          "tag": "wght",
+          "min": 400,
+          "default": 400,
+          "max": 900
+        }
+      ]
+    },
+    {
+      "family": "Rajdhani",
+      "weight": 400,
+      "style": "normal",
+      "file": "Rajdhani-Regular.ttf"
+    },
+    {
+      "family": "Rajdhani",
+      "weight": 500,
+      "style": "normal",
+      "file": "Rajdhani-Medium.ttf"
+    },
+    {
+      "family": "Rajdhani",
+      "weight": 600,
+      "style": "normal",
+      "file": "Rajdhani-SemiBold.ttf"
+    },
+    {
+      "family": "Rajdhani",
+      "weight": 700,
+      "style": "normal",
+      "file": "Rajdhani-Bold.ttf"
+    },
+    {
+      "family": "JetBrains Mono",
+      "weight": 400,
+      "style": "normal",
+      "file": "JetBrainsMono-wght.ttf",
+      "axes": [
+        {
+          "tag": "wght",
+          "min": 100,
+          "default": 400,
+          "max": 800
+        }
+      ]
+    },
+    {
+      "family": "Cormorant",
+      "weight": 400,
+      "style": "normal",
+      "file": "Cormorant-wght.ttf",
+      "axes": [
+        {
+          "tag": "wght",
+          "min": 300,
+          "default": 300,
+          "max": 700
+        }
+      ]
+    },
+    {
+      "family": "Cormorant",
+      "weight": 400,
+      "style": "italic",
+      "file": "Cormorant-Italic-wght.ttf",
+      "axes": [
+        {
+          "tag": "wght",
+          "min": 300,
+          "default": 300,
+          "max": 700
+        }
+      ]
+    },
+    {
+      "family": "Bodoni Moda",
+      "weight": 400,
+      "style": "normal",
+      "file": "BodoniModa-opsz-wght.ttf",
+      "axes": [
+        {
+          "tag": "wght",
+          "min": 400,
+          "default": 400,
+          "max": 900
+        },
+        {
+          "tag": "opsz",
+          "min": 6,
+          "default": 11,
+          "max": 96
+        }
+      ]
+    },
+    {
+      "family": "Bodoni Moda",
+      "weight": 400,
+      "style": "italic",
+      "file": "BodoniModa-Italic-opsz-wght.ttf",
+      "axes": [
+        {
+          "tag": "wght",
+          "min": 400,
+          "default": 400,
+          "max": 900
+        },
+        {
+          "tag": "opsz",
+          "min": 6,
+          "default": 11,
+          "max": 96
+        }
+      ]
+    },
+    {
+      "family": "Instrument Serif",
+      "weight": 400,
+      "style": "normal",
+      "file": "InstrumentSerif-Regular.ttf"
+    },
+    {
+      "family": "Instrument Serif",
+      "weight": 400,
+      "style": "italic",
+      "file": "InstrumentSerif-Italic.ttf"
+    },
+    {
+      "family": "Fraunces",
+      "weight": 400,
+      "style": "normal",
+      "file": "Fraunces-SOFT-WONK-opsz-wght.ttf",
+      "axes": [
+        {
+          "tag": "opsz",
+          "min": 9,
+          "default": 9,
+          "max": 144
+        },
+        {
+          "tag": "wght",
+          "min": 100,
+          "default": 900,
+          "max": 900
+        },
+        {
+          "tag": "SOFT",
+          "min": 0,
+          "default": 0,
+          "max": 100
+        },
+        {
+          "tag": "WONK",
+          "min": 0,
+          "default": 1,
+          "max": 1
+        }
+      ]
+    },
+    {
+      "family": "Unbounded",
+      "weight": 400,
+      "style": "normal",
+      "file": "Unbounded-wght.ttf",
+      "axes": [
+        {
+          "tag": "wght",
+          "min": 200,
+          "default": 400,
+          "max": 900
+        }
+      ]
+    },
+    {
+      "family": "Syne",
+      "weight": 400,
+      "style": "normal",
+      "file": "Syne-wght.ttf",
+      "axes": [
+        {
+          "tag": "wght",
+          "min": 400,
+          "default": 400,
+          "max": 800
+        }
+      ]
+    },
+    {
+      "family": "Bricolage Grotesque",
+      "weight": 400,
+      "style": "normal",
+      "file": "BricolageGrotesque-opsz-wdth-wght.ttf",
+      "axes": [
+        {
+          "tag": "opsz",
+          "min": 12,
+          "default": 96,
+          "max": 96
+        },
+        {
+          "tag": "wght",
+          "min": 200,
+          "default": 800,
+          "max": 800
+        },
+        {
+          "tag": "wdth",
+          "min": 75,
+          "default": 100,
+          "max": 100
+        }
+      ]
+    },
+    {
+      "family": "Fredoka",
+      "weight": 400,
+      "style": "normal",
+      "file": "Fredoka-wdth-wght.ttf",
+      "axes": [
+        {
+          "tag": "wght",
+          "min": 300,
+          "default": 300,
+          "max": 700
+        },
+        {
+          "tag": "wdth",
+          "min": 75,
+          "default": 100,
+          "max": 125
+        }
+      ]
+    },
+    {
+      "family": "Cinzel",
+      "weight": 400,
+      "style": "normal",
+      "file": "Cinzel-wght.ttf",
+      "axes": [
+        {
+          "tag": "wght",
+          "min": 400,
+          "default": 400,
+          "max": 900
+        }
+      ]
     }
   ]
 }

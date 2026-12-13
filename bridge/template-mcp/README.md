@@ -318,6 +318,12 @@ Choices are seeded by the content, so the same picture and music always give the
 - `tpl_matte_reveal`: a layer revealed through a growing circle, rect or word.
 - `tpl_depth_stack`: cut-outs from different pictures layered by depth in parallax.
 
+**Style packs.** `style` on `tpl_kit` and `tpl_photo_kit` (sport, tech, luxury, editorial, playful, cinematic, minimal, retro) picks the headline face, the text face and, for `tpl_kit`, the palette. The pick is seeded per template, so two templates in one style differ and one template never changes. `tpl_kit` picks a style itself when none is given, and its hard-coded shades now derive from the palette. `tpl_type_style` records the faces in the recipe: any text whose call names no font follows it, in every tool that draws text. 15 more open-licence families ship in `resources/fonts` (`node scripts/fetchFonts.cjs`); the bridge, the export and the metrics all read that one folder.
+
+**Transitions.** The seamless family is one continuous move through the cut, with the frame always covered: `zoom_in`, `zoom_out`, `spin_cw`, `spin_ccw`, `whip_left` / `right` / `up` / `down` (`strength`, `blur`). A whip is scaled by exactly twice its travel and a spin by the cover scale of its angle. Blur centres are offsets from the frame centre (0,0), and zoom blur is `radial-fast-blur`. The director gives each film a **signature**: one primary family, one accent family and plain cuts, never the same style twice running, with whips able to follow the camera's direction.
+
+**Sound.** Premation's synthesiser has 17 more effects (whip, air / low / rising / falling whooshes, short and long risers, downlifter, shimmer, soft and hard hits, braam, glitch, data blips, bleeps, shutter). Each transition family draws from a pool of them, never one of the last two, and `riserFor` fits a riser to the time before a hit. `tpl_music(duck: [times])` dips the music under the big hits.
+
 **Checks before a render** (`checks.mjs`, tested in `bridge/tests/template-mcp/checks.test.mjs`). `tpl_check(name?, platform?, ad?, motion?)` reads the template's recipe and measures its text with real font metrics:
 - text inside the platform's safe zone (`generic`, `youtube`, `reels`, `tiktok`, `shorts`), not too small to read on a phone, and not on top of other text;
 - no transition style twice in a row, no camera move three times in a row;

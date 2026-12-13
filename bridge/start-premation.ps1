@@ -25,8 +25,10 @@ if ($Headless) {
 if (-not $env:PREMATION_ENGINE_PATH) { $env:PREMATION_ENGINE_PATH = Join-Path $App 'resources\engine\premation-engine.exe' }
 # The release's own ffmpeg; without it export fails ("the executable was not found").
 if (-not $env:FFMPEG_PATH) { $env:FFMPEG_PATH = Join-Path $App 'resources\ffmpeg\ffmpeg.exe' }
-# The release's bundled fonts (Inter, …); a repo build ships none, so renders would fall back to system fonts.
-$Fonts = Join-Path $App 'resources\fonts\fonts.json'
+# Fonts: the repo's resources\fonts (the full set, with the style-pack families — node scripts\fetchFonts.cjs), else the
+# release's bundled ones. The template server reads the same folder, so what it measures is what renders.
+$Fonts = Join-Path $Repo 'resources\fonts\fonts.json'
+if (-not (Test-Path $Fonts)) { $Fonts = Join-Path $App 'resources\fonts\fonts.json' }
 if (-not $env:PREMATION_FONTS_MANIFEST -and (Test-Path $Fonts)) { $env:PREMATION_FONTS_MANIFEST = $Fonts }
 # Real GPU: make sure no SwiftShader ICD override leaks in from the environment.
 Remove-Item Env:VK_ICD_FILENAMES -ErrorAction SilentlyContinue

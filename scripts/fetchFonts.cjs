@@ -64,6 +64,27 @@ const DESIGN = [
     ['Poppins-Bold.ttf', 700, 'normal'], ['Poppins-ExtraBold.ttf', 800, 'normal'], ['Poppins-Black.ttf', 900, 'normal'],
     ['Poppins-Italic.ttf', 400, 'italic'], ['Poppins-BoldItalic.ttf', 700, 'italic'],
   ]],
+  // Style packs (bridge/template-mcp/director.mjs typeFor): sport / tech / luxury-editorial / expressive / playful / cinematic.
+  ['Archivo', 'archivo', [['Archivo[wdth,wght].ttf', 400, 'normal']]],
+  ['Barlow Condensed', 'barlowcondensed', [
+    ['BarlowCondensed-Regular.ttf', 400, 'normal'], ['BarlowCondensed-SemiBold.ttf', 600, 'normal'], ['BarlowCondensed-Bold.ttf', 700, 'normal'],
+    ['BarlowCondensed-ExtraBold.ttf', 800, 'normal'], ['BarlowCondensed-Black.ttf', 900, 'normal'],
+  ]],
+  ['Big Shoulders Display', 'bigshouldersdisplay', [['BigShouldersDisplay[wght].ttf', 400, 'normal']]],
+  ['Orbitron', 'orbitron', [['Orbitron[wght].ttf', 400, 'normal']]],
+  ['Rajdhani', 'rajdhani', [
+    ['Rajdhani-Regular.ttf', 400, 'normal'], ['Rajdhani-Medium.ttf', 500, 'normal'], ['Rajdhani-SemiBold.ttf', 600, 'normal'], ['Rajdhani-Bold.ttf', 700, 'normal'],
+  ]],
+  ['JetBrains Mono', 'jetbrainsmono', [['JetBrainsMono[wght].ttf', 400, 'normal']]],
+  ['Cormorant', 'cormorant', [['Cormorant[wght].ttf', 400, 'normal'], ['Cormorant-Italic[wght].ttf', 400, 'italic']]],
+  ['Bodoni Moda', 'bodonimoda', [['BodoniModa[opsz,wght].ttf', 400, 'normal'], ['BodoniModa-Italic[opsz,wght].ttf', 400, 'italic']]],
+  ['Instrument Serif', 'instrumentserif', [['InstrumentSerif-Regular.ttf', 400, 'normal'], ['InstrumentSerif-Italic.ttf', 400, 'italic']]],
+  ['Fraunces', 'fraunces', [['Fraunces[SOFT,WONK,opsz,wght].ttf', 400, 'normal']]],
+  ['Unbounded', 'unbounded', [['Unbounded[wght].ttf', 400, 'normal']]],
+  ['Syne', 'syne', [['Syne[wght].ttf', 400, 'normal']]],
+  ['Bricolage Grotesque', 'bricolagegrotesque', [['BricolageGrotesque[opsz,wdth,wght].ttf', 400, 'normal']]],
+  ['Fredoka', 'fredoka', [['Fredoka[wdth,wght].ttf', 400, 'normal']]],
+  ['Cinzel', 'cinzel', [['Cinzel[wght].ttf', 400, 'normal']]],
 ];
 
 function get(url, dest) {

@@ -111,32 +111,68 @@ export function cutGrid(plan, t0, t1, { max = 12, min = 1 } = {}) {
 
 // ── transitions and sound ────────────────────────────────────────────────────────────────────────────────────────
 
-const TRANS = {
-  calm: ['blur', 'light_leak', 'liquid', 'cut', 'burn'],
-  phrase: ['zoom_blur', 'spin', 'circle', 'bars', 'split', 'camera_roll', 'slide', 'cut'],
-  hit: ['cut', 'flash', 'shake_zoom', 'pixelate', 'slide'],
-  drop: ['flash', 'glitch', 'mad_zoom', 'shake_zoom'],
+/** Transition families: members are tpl_transition styles; a film uses few families, many members. */
+export const FAMILIES = {
+  whip: ['whip_left', 'whip_right', 'whip_up', 'whip_down'],
+  zoom: ['zoom_in', 'zoom_out'],
+  spin: ['spin_cw', 'spin_ccw'],
+  light: ['light_leak', 'blur', 'burn'],
+  shape: ['circle', 'bars', 'split', 'slide'],
+  digital: ['glitch', 'pixelate'],
+  impact: ['flash', 'shake_zoom'],
+  liquid: ['liquid', 'blur'],
 };
-// the sound each transition carries (built-ins of tpl_sfx), and whether it gets one at all
-const TRANS_SFX = { zoom_blur: 'sfx-whoosh', spin: 'sfx-whoosh-h', circle: 'sfx-swipe', bars: 'sfx-swipe', split: 'sfx-swipe', camera_roll: 'sfx-whoosh-h', slide: 'sfx-swipe',
-  blur: null, light_leak: null, liquid: 'sfx-reverse', burn: 'sfx-reverse', cut: null, flash: 'sfx-impact', shake_zoom: 'sfx-thud', pixelate: 'sfx-glass', glitch: 'sfx-glass', mad_zoom: 'sfx-boom' };
+// several sounds per family (built-ins of tpl_sfx); null = a silent transition is right for it
+const FAMILY_SFX = {
+  whip: ['sfx-whip', 'sfx-swipe', 'sfx-whoosh', 'sfx-whoosh-air'], zoom: ['sfx-whoosh-h', 'sfx-whoosh-up', 'sfx-whoosh-low', 'sfx-reverse'], spin: ['sfx-whoosh-down', 'sfx-whoosh-h', 'sfx-whoosh-air'],
+  light: [null, 'sfx-shimmer', 'sfx-reverse'], shape: ['sfx-swipe', 'sfx-pop', 'sfx-shutter', 'sfx-click'], digital: ['sfx-glitch', 'sfx-data', 'sfx-glass', 'sfx-bleep'],
+  impact: ['sfx-impact', 'sfx-impact-hard', 'sfx-impact-soft', 'sfx-thud', 'sfx-boom', 'sfx-braam'], liquid: ['sfx-reverse', 'sfx-downlifter', null], cut: [null],
+};
+/** A riser fitted to the time available before a hit: short (0.8 s), standard (1.6 s) or long (3.2 s). */
+export const riserFor = (seconds) => (seconds >= 3.4 ? { sound: 'sfx-riser-long', length: 3.2 } : seconds >= 1.8 ? { sound: 'sfx-riser', length: 1.6 } : { sound: 'sfx-riser-short', length: 0.8 });
+const familyOf = (style) => Object.keys(FAMILIES).find((f) => FAMILIES[f].includes(style)) ?? 'cut';
 
 /**
- * A transition for each cut, by the music at the cut (energy, downbeat, phrase, drop) — never one of the last three
- * used, with its sound and a level relative to the music there (quiet music → quiet effects).
+ * A film's transition signature: ONE primary family, ONE accent family, and plain cuts — chosen from the music's
+ * overall energy and the seeded generator, so a film is coherent and two films differ. { primary, accent, calm }.
  */
-export function transitions(plan, cuts, R, { avoid = [] } = {}) {
-  const hist = [...avoid], out = [];
-  for (const t of cuts) {
+export function signature(plan, R, { avoid = [] } = {}) {
+  let e = 0, n = 0; for (let t = 0; t < plan.T; t += 1) { e += plan.energyAt(t); n++; }
+  const mean = e / Math.max(1, n), hot = mean > 0.5;
+  const pick = (pool) => R.pick(pool.filter((f) => !avoid.includes(f)).length ? pool.filter((f) => !avoid.includes(f)) : pool);
+  const primary = pick(hot ? ['whip', 'zoom', 'spin', 'digital'] : ['zoom', 'shape', 'light', 'whip']);
+  const accent = pick((hot ? ['impact', 'digital', 'shape', 'spin'] : ['liquid', 'light', 'impact', 'shape']).filter((f) => f !== primary));
+  return { primary, accent, calm: primary === 'light' ? 'liquid' : 'light', hot };
+}
+
+/**
+ * A transition for each cut from the film's signature: the primary family on phrase starts and strong beats, the
+ * accent on the drop and now and then, the calm family where the music is quiet, plain cuts in between (about half
+ * primary, a fifth accent, the rest cuts). Members alternate, so no style comes twice in a row; `dirs` (one per cut:
+ * 'left' | 'right' | 'up' | 'down' | undefined — the outgoing camera move) steers whips. Each carries a sound from its
+ * family's pool (never one of the last two) at a level relative to the music there.
+ */
+export function transitions(plan, cuts, R, { sig = signature(plan, R), dirs = [] } = {}) {
+  const out = [], sounds = [];
+  let last = null, sinceCut = 2;
+  cuts.forEach((t, i) => {
     const e = plan.energyAt(t), isDrop = plan.drop != null && Math.abs(t - plan.drop) < plan.beat * 0.6;
-    const isPhrase = plan.phrases.some((p) => Math.abs(p - t) < plan.beat * 0.6) || plan.downbeats.some((d, i) => i % 4 === 0 && Math.abs(d - t) < plan.beat * 0.4);
-    const cls = isDrop ? 'drop' : e < 0.35 ? 'calm' : isPhrase ? 'phrase' : 'hit';
-    const pool = TRANS[cls].filter((x) => !hist.slice(-3).includes(x) || x === 'cut' && hist[hist.length - 1] !== 'cut');
-    const style = R.pick(pool.length ? pool : TRANS[cls]);
-    hist.push(style);
-    const sfx = TRANS_SFX[style];
-    out.push({ t: r3(t), style, cls, energy: r3(e), sfx, level: r3(clamp(-24 + e * 14, -24, -8)), duration: r3(cls === 'calm' ? clamp(plan.beat * 1.5, 0.5, 1.2) : cls === 'drop' ? 0.3 : clamp(plan.beat * 0.6, 0.18, 0.4)) });
-  }
+    const isPhrase = plan.phrases.some((p) => Math.abs(p - t) < plan.beat * 0.6) || plan.downbeats.some((d, k) => k % 4 === 0 && Math.abs(d - t) < plan.beat * 0.4);
+    const roll = R.next();
+    let fam = isDrop ? sig.accent : e < 0.28 ? sig.calm : isPhrase ? sig.primary : roll < 0.45 ? sig.primary : roll < 0.62 ? sig.accent : 'cut';
+    if (fam === 'cut' && sinceCut < 1) fam = sig.primary; // never two plain cuts in a row: the film would go flat
+    let style = 'cut';
+    if (fam !== 'cut') {
+      const want = fam === 'whip' && dirs[i] ? `whip_${dirs[i]}` : null, pool = FAMILIES[fam].filter((s) => s !== last);
+      style = want && want !== last ? want : R.pick(pool.length ? pool : FAMILIES[fam]);
+    }
+    sinceCut = style === 'cut' ? 0 : sinceCut + 1; if (style !== 'cut') last = style;
+    const sp = (FAMILY_SFX[familyOf(style)] ?? [null]).filter((s) => s === null || !sounds.slice(-2).includes(s)), sfx = R.pick(sp.length ? sp : [null]);
+    if (sfx) sounds.push(sfx);
+    const calm = fam === sig.calm || familyOf(style) === 'light' || familyOf(style) === 'liquid';
+    out.push({ t: r3(t), style, family: familyOf(style), cls: isDrop ? 'drop' : calm ? 'calm' : isPhrase ? 'phrase' : 'hit', energy: r3(e), sfx, level: r3(clamp(-24 + e * 14, -24, -8)),
+      duration: r3(calm ? clamp(plan.beat * 1.5, 0.5, 1.2) : familyOf(style) === 'impact' ? 0.3 : clamp(plan.beat * 0.9, 0.36, 0.7)) });
+  });
   return out;
 }
 
@@ -268,4 +304,50 @@ export function checkPlan({ shots = [], trans = [], texts = [], W, H, floorPx = 
   trans.forEach((t, i) => { if (i && t.style !== 'cut' && t.style === trans[i - 1].style) bad.push(`transition ${i + 1} repeats ${t.style}`); });
   for (const t of texts) if (t.x - t.w / 2 < W * 0.05 || t.x + t.w / 2 > W * 0.95 || t.y - t.h / 2 < H * 0.05 || t.y + t.h / 2 > H * 0.95) bad.push(`text "${t.id}" leaves title-safe`);
   return bad;
+}
+
+// ── type and palette by style ────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Style packs: display faces (headlines), text faces (labels, body) and palettes per style. Every family ships with
+ * Premation (resources/fonts, SIL OFL). [font, weight, tracking px per 100 px of size].
+ */
+export const STYLES = {
+  sport: { display: [['Anton', 400, 1], ['Barlow Condensed', 800, 1], ['Big Shoulders Display', 900, 1], ['Bebas Neue', 400, 2], ['Archivo', 900, 0]], text: [['Barlow Condensed', 600], ['Inter', 600], ['Archivo', 500]], upper: true,
+    palettes: [{ primary: '#FF4D1F', secondary: '#FFD23F', dark: '#0C0C0C', light: '#FFFFFF' }, { primary: '#C6FF3D', secondary: '#FFFFFF', dark: '#0B1210', light: '#F4FFE0' }, { primary: '#00D1FF', secondary: '#FF2E63', dark: '#0A0F1C', light: '#FFFFFF' }] },
+  tech: { display: [['Space Grotesk', 700, 0], ['Orbitron', 800, 3], ['Rajdhani', 700, 2], ['Unbounded', 700, 0]], text: [['Inter', 500], ['Space Grotesk', 500], ['JetBrains Mono', 500]], upper: false,
+    palettes: [{ primary: '#22E1FF', secondary: '#7C5CFF', dark: '#05070D', light: '#EAF2FF' }, { primary: '#5EF38C', secondary: '#22E1FF', dark: '#06110B', light: '#E9FFF1' }, { primary: '#FF6B35', secondary: '#FFD166', dark: '#0B0D12', light: '#F3F4F6' }] },
+  luxury: { display: [['Bodoni Moda', 600, 2], ['Cormorant', 600, 3], ['Playfair Display', 700, 1], ['Cinzel', 600, 6]], text: [['Montserrat', 400], ['DM Sans', 400], ['Raleway', 500]], upper: false,
+    palettes: [{ primary: '#C9A96E', secondary: '#8A6F3E', dark: '#0B0B0A', light: '#F5F1EA' }, { primary: '#E8D5B7', secondary: '#B08D57', dark: '#10140F', light: '#FBF8F2' }, { primary: '#D9B8A0', secondary: '#7A4E3A', dark: '#120E0D', light: '#F7EFEA' }] },
+  editorial: { display: [['Instrument Serif', 400, 0], ['Fraunces', 700, 0], ['Playfair Display', 800, 0], ['Bricolage Grotesque', 700, 0]], text: [['Inter', 500], ['DM Sans', 500]], upper: false,
+    palettes: [{ primary: '#E4572E', secondary: '#17BEBB', dark: '#111111', light: '#F7F3EA' }, { primary: '#2D5BFF', secondary: '#FFB800', dark: '#0E0E12', light: '#F4F1EC' }, { primary: '#1F7A5C', secondary: '#F2C14E', dark: '#101411', light: '#F6F4EE' }] },
+  playful: { display: [['Fredoka', 600, 0], ['Poppins', 800, 0], ['Bricolage Grotesque', 800, 0], ['Outfit', 800, 0]], text: [['Poppins', 500], ['Outfit', 500], ['Fredoka', 500]], upper: false,
+    palettes: [{ primary: '#FF5D8F', secondary: '#FFD166', dark: '#2B2D42', light: '#FFFFFF' }, { primary: '#7B61FF', secondary: '#3DDC97', dark: '#1B1A2E', light: '#FFFDF7' }, { primary: '#FF8A00', secondary: '#00C2FF', dark: '#22223B', light: '#FFF8F0' }] },
+  cinematic: { display: [['Cinzel', 700, 8], ['Bebas Neue', 400, 6], ['Oswald', 600, 5], ['Cormorant', 600, 6]], text: [['Montserrat', 500], ['Raleway', 500]], upper: true,
+    palettes: [{ primary: '#D4AF37', secondary: '#8C1C13', dark: '#050505', light: '#EDE6DA' }, { primary: '#9FB8C8', secondary: '#E0A458', dark: '#070A0D', light: '#E9EEF2' }, { primary: '#E26D5C', secondary: '#F2CC8F', dark: '#0A0808', light: '#F4EDE4' }] },
+  minimal: { display: [['Inter', 700, -1], ['Outfit', 600, 0], ['DM Sans', 700, -1], ['Syne', 700, 0]], text: [['Inter', 400], ['DM Sans', 400]], upper: false,
+    palettes: [{ primary: '#3B82F6', secondary: '#111827', dark: '#0F1115', light: '#FAFAFA' }, { primary: '#111111', secondary: '#6B7280', dark: '#111111', light: '#F5F5F4' }, { primary: '#10B981', secondary: '#0F172A', dark: '#0B0F14', light: '#F8FAFC' }] },
+  retro: { display: [['Syne', 800, 0], ['Unbounded', 800, 0], ['Big Shoulders Display', 800, 1], ['Fraunces', 900, 0]], text: [['Space Grotesk', 500], ['DM Sans', 500]], upper: false,
+    palettes: [{ primary: '#F2542D', secondary: '#F5DFBB', dark: '#0E3B43', light: '#FFF6E5' }, { primary: '#FFB703', secondary: '#FB8500', dark: '#023047', light: '#FFF8E7' }, { primary: '#E76F51', secondary: '#2A9D8F', dark: '#264653', light: '#FDF6EC' }] },
+};
+
+/**
+ * The type and palette for a style, picked by the seeded generator: { style, display: { font, weight, tracking },
+ * text: { font, weight, bold }, upper, palette }. Two templates in the same style get different faces; one template
+ * always gets the same.
+ */
+export function typeFor(style, R) {
+  const name = STYLES[style] ? style : R.pick(Object.keys(STYLES)), s = STYLES[name];
+  const [df, dw, dt] = R.pick(s.display), textPool = s.text.filter(([f]) => f !== df), [tf, tw] = R.pick(textPool.length ? textPool : s.text);
+  return { style: name, display: { font: df, weight: dw, tracking: dt }, text: { font: tf, weight: tw, bold: Math.min(900, tw + 200) }, upper: s.upper, palette: R.pick(s.palettes) };
+}
+
+/**
+ * The face a text gets under a type style when its call names no font: headline-sized text (≥ type.big px) or heavy
+ * text takes the display face at its own weight, the rest the text face (regular, or bold for a weight ≥ 600).
+ */
+export function resolveType(type, size, weight) {
+  if (!type) return null;
+  if (size >= (type.big ?? 60)) return { font: type.display.font, weight: type.display.weight, tracking: Math.round(((type.display.tracking ?? 0) * size) / 100) || undefined };
+  return { font: type.text.font, weight: (weight ?? 400) >= 600 ? type.text.bold : type.text.weight };
 }
