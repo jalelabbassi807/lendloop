@@ -284,7 +284,25 @@ from your photos, laid out from what the reader finds in them (every step stays 
   measured on its real cut-out: a line is at most ¼ hidden and no two neighbouring letters are lost; otherwise the
   headline comes in front. A side the photo crops sits on the frame edge. Wide frames split into a headline column
   and a performer half.
-Example: `bridge/tests/template-mcp/photo-kits.json`.
+- `action_reel` — a FOOTAGE edit on a beat grid (`bpm`, 32 beats), 16:9 or 9:16 (`clips`: video files or
+  `{file, in}`; `files[0]`: an athlete photo):
+  - cold-open hook, then whip / flash / glitch quick cuts with captions (`items`);
+  - the title as a window onto a clip (stacked words on vertical frames), which the camera flies through into the
+    same clip;
+  - split screen sliding in from opposite sides;
+  - the athlete cut out over blurred footage, with a stat counter in Anton;
+  - a one-beat burst, then an end card over darkened footage;
+  - built-in sound effects on every hit.
+
+  Each shot starts on its clip's busiest unused moment (motion energy). The clips are imported in ONE call, which
+  Premation asks the user to Allow; if it's refused, the slots stay as labelled fields "Clip n".
+Example: `bridge/tests/template-mcp/photo-kits.json`, `bridge/tests/template-mcp/action-reels.json`.
+
+**Reading video** — `tpl_read_video(file)` reads a clip in code (ffmpeg filters, no model): duration, brightness,
+its own cuts, its busiest moments (1 s windows by mean frame difference) and a motion curve per half second
+(`video-read.mjs`, cached beside the layer reads). `tpl_media_slot` takes `media` (fill now) and `in` (the clip
+time that plays when the slot starts: a trim), and so does `tpl_text_media` (plus start / end).
+`tpl_counter(font)` counts in a real font: one text layer per shown value, grouped under its id.
 
 Gallery test (`bridge/tests/template-mcp/layers-gallery.mjs`): reads every picture of
 `template-pack/tests/web` (Wikimedia Commons, licences in sources.json) + the brand and PSD / SVG samples,

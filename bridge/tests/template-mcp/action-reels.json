@@ -1,0 +1,131 @@
+[
+ {
+  "tool": "tpl_open_pack",
+  "args": {
+   "name": "Showcase"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit Reel",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_photo_kit",
+  "args": {
+   "kind": "action_reel",
+   "name": "Kit Reel",
+   "files": [
+    "E:\\AI\\template-pack\\tests\\web\\fp-cyclist.png"
+   ],
+   "clips": [
+    {
+     "file": "E:\\AI\\template-pack\\tests\\video\\v-fmx-flip.mp4",
+     "in": 5.3
+    },
+    "E:\\AI\\template-pack\\tests\\video\\v-bmx-charge.mp4",
+    "E:\\AI\\template-pack\\tests\\video\\v-wake-carve.mp4",
+    "E:\\AI\\template-pack\\tests\\video\\v-mtb-pov.mp4",
+    "E:\\AI\\template-pack\\tests\\video\\v-fall-dive.mp4",
+    "E:\\AI\\template-pack\\tests\\video\\v-surf-dingle.mp4",
+    "E:\\AI\\template-pack\\tests\\video\\v-fall-drop.mp4",
+    "E:\\AI\\template-pack\\tests\\video\\v-surf-telaviv.mp4"
+   ],
+   "bpm": 120,
+   "texts": {
+    "eyebrow": "No brakes",
+    "title": "Send it",
+    "subtitle": "Summer Sessions",
+    "date": "July 18–20",
+    "place": "Riverside Park",
+    "cta": "Get tickets",
+    "stat": "64",
+    "statLabel": "km/h top speed"
+   },
+   "items": [
+    "",
+    "BMX · Papendal",
+    "",
+    "",
+    "",
+    "Downhill · Forest line",
+    "",
+    "Surf · Dingle"
+   ],
+   "colors": {
+    "accent": "#FF4D1F",
+    "dark": "#0C0C0C"
+   }
+  }
+ },
+ {
+  "tool": "tpl_export",
+  "args": {
+   "format": "mp4",
+   "fileName": "Kit Reel"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit Reel Story",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_photo_kit",
+  "args": {
+   "kind": "action_reel",
+   "name": "Kit Reel Story",
+   "width": 1080,
+   "height": 1920,
+   "files": [
+    "E:\\\\AI\\\\template-pack\\\\tests\\\\web\\\\fp-surfers.png"
+   ],
+   "clips": [
+    "E:\\\\AI\\\\template-pack\\\\tests\\\\video\\\\v-wake-carve.mp4",
+    "E:\\\\AI\\\\template-pack\\\\tests\\\\video\\\\v-surf-dingle.mp4",
+    "E:\\\\AI\\\\template-pack\\\\tests\\\\video\\\\v-fall-dive.mp4",
+    "E:\\\\AI\\\\template-pack\\\\tests\\\\video\\\\v-surf-telaviv.mp4",
+    "E:\\\\AI\\\\template-pack\\\\tests\\\\video\\\\v-fall-drop.mp4",
+    "E:\\\\AI\\\\template-pack\\\\tests\\\\video\\\\v-fmx-flip.mp4",
+    "E:\\\\AI\\\\template-pack\\\\tests\\\\video\\\\v-bmx-charge.mp4",
+    "E:\\\\AI\\\\template-pack\\\\tests\\\\video\\\\v-mtb-pov.mp4"
+   ],
+   "bpm": 100,
+   "texts": {
+    "eyebrow": "Get wet",
+    "title": "Big water",
+    "subtitle": "Coast Weekender",
+    "date": "Aug 9–10",
+    "place": "North Beach",
+    "cta": "Join the crew",
+    "stat": "3.2",
+    "statLabel": "metre swell"
+   },
+   "items": [
+    "",
+    "Surf · Dingle",
+    "",
+    "",
+    "",
+    "Wake · Arakawa",
+    "",
+    "Falls · Vøringsfossen"
+   ],
+   "colors": {
+    "accent": "#22D3C5",
+    "dark": "#04161A"
+   }
+  }
+ },
+ {
+  "tool": "tpl_export",
+  "args": {
+   "format": "mp4",
+   "fileName": "Kit Reel Story"
+  }
+ }
+]

@@ -48,17 +48,20 @@ async function call(name, args = {}) {
 }
 /** First balanced {...} or [...] block of a tool's text answer. */
 function json(s) {
-  const o = s.indexOf('{'), a = s.indexOf('[');
-  const start = a >= 0 && (o < 0 || a < o) ? a : o;
-  let depth = 0, inStr = false;
-  for (let i = start; i >= 0 && i < s.length; i++) {
-    const ch = s[i];
-    if (inStr) { if (ch === '\\') i++; else if (ch === '"') inStr = false; continue; }
-    if (ch === '"') inStr = true;
-    else if (ch === '{' || ch === '[') depth++;
-    else if ((ch === '}' || ch === ']') && --depth === 0) return JSON.parse(s.slice(start, i + 1));
+  // The answer may have prose before its JSON, and the prose may itself contain braces ("create_media { assetId }"):
+  // try each opening bracket in turn until a balanced span parses.
+  let lastErr = null;
+  for (let start = s.search(/[{[]/); start >= 0; start = (() => { const r = s.slice(start + 1).search(/[{[]/); return r < 0 ? -1 : start + 1 + r; })()) {
+    let depth = 0, inStr = false;
+    for (let i = start; i < s.length; i++) {
+      const ch = s[i];
+      if (inStr) { if (ch === '\\') i++; else if (ch === '"') inStr = false; continue; }
+      if (ch === '"') inStr = true;
+      else if (ch === '{' || ch === '[') depth++;
+      else if ((ch === '}' || ch === ']') && --depth === 0) { try { return JSON.parse(s.slice(start, i + 1)); } catch (e) { lastErr = e; } break; }
+    }
   }
-  throw new Error('No JSON in answer: ' + s.slice(0, 200));
+  throw new Error('No JSON in answer: ' + s.slice(0, 200) + (lastErr ? ` (${lastErr.message})` : ''));
 }
 /** list_projects answers with a bare array. */
 const projectsOf = (v) => (Array.isArray(v) ? v : v.projects ?? []);
@@ -79,10 +82,11 @@ async function activeComp() {
   const c = await comps();
   return c.compositions.find((x) => x.id === c.active);
 }
-async function setTiming(nodeId, start, end) {
-  if (start === undefined && end === undefined) return;
+async function setTiming(nodeId, start, end, srcIn) {
+  if (start === undefined && end === undefined && srcIn === undefined) return;
   const comp = await activeComp();
-  await call('set_layer_timing', { items: [{ nodeId, inSec: start ?? 0, outSec: end ?? comp.durationSeconds }] });
+  // srcIn: the clip's own time that plays at the bar's start (a trim); startSec = when the clip's frame 0 would play
+  await call('set_layer_timing', { items: [{ nodeId, inSec: start ?? 0, outSec: end ?? comp.durationSeconds, ...(srcIn !== undefined ? { startSec: (start ?? 0) - srcIn } : {}) }] });
 }
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 
@@ -258,7 +262,8 @@ tools.push(
     inputSchema: { type: 'object', required: ['id', 'x', 'y', 'width', 'height'], properties: {
       id: ID, x: NUM, y: NUM, width: NUM, height: NUM, fit: { type: 'string', enum: ['cover', 'contain', 'native'], default: 'cover' },
       label: { type: 'string', description: 'Field label, e.g. "Gameplay clip".' }, shape: { type: 'string', enum: ['rect', 'circle'], default: 'rect', description: 'circle: an ellipse mask (an avatar).' },
-      placeholder: { ...COLOR, description: 'Colour of a frame drawn behind the slot (omit for none).' }, ...TIMING } } },
+      placeholder: { ...COLOR, description: 'Colour of a frame drawn behind the slot (omit for none).' },
+      media: { type: 'string', description: 'Fill it now with an imported clip / picture (name, path or asset id).' }, in: { type: 'number', description: 'Video: the clip time (s) that plays when the slot starts — a trim.' }, ...TIMING } } },
   { name: 'tpl_import', description: 'Bring video / image / audio files into the pack by full path, so slots can use them. Premation asks the user to Allow once per call: import everything you need in ONE call.',
     inputSchema: { type: 'object', required: ['paths'], properties: { paths: { type: 'array', minItems: 1, maxItems: 20, items: STR } } } },
   { name: 'tpl_media', description: 'Put an imported clip or picture into a media slot. `media` = the file name (as imported), its path, or its asset id.',
@@ -320,7 +325,7 @@ tools.push(
   { name: 'tpl_duplicate', description: 'Copy a shape or text layer (with its keyframes) as newId, offset by dx/dy px and shifted by dt seconds.',
     inputSchema: { type: 'object', required: ['id', 'newId'], properties: { id: ID, newId: STR, dx: { type: 'number', default: 0 }, dy: { type: 'number', default: 0 }, dt: { type: 'number', default: 0 } } } },
   { name: 'tpl_counter', description: 'A number that counts from `from` to `to` (score, views, subscribers) at x/y.',
-    inputSchema: { type: 'object', required: ['id', 'from', 'to', 'x', 'y'], properties: { id: ID, from: NUM, to: NUM, x: NUM, y: NUM, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 1.5 }, size: { type: 'number', default: 120 }, color: COLOR, decimals: { type: 'integer', default: 0 }, commas: { type: 'boolean', default: true }, ...TIMING } } },
+    inputSchema: { type: 'object', required: ['id', 'from', 'to', 'x', 'y'], properties: { id: ID, from: NUM, to: NUM, x: NUM, y: NUM, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 1.5 }, size: { type: 'number', default: 120 }, color: COLOR, decimals: { type: 'integer', default: 0 }, commas: { type: 'boolean', default: true }, font: { type: 'string', description: 'A font family: the counter is then real text in that font (one text layer per value, grouped under id).' }, weight: NUM, ...TIMING } } },
 );
 
 // ── saved library: palette colours and text styles ──────────────────────────
@@ -584,13 +589,15 @@ H.tpl_export = async ({ format = 'mov', at, fileName }) => {
     // The release's bundled fonts (Inter, …): a repo build has none, so exports would fall back to a system font.
     ...(fs.existsSync(path.join(appDir, 'resources', 'fonts', 'fonts.json')) ? { PREMATION_FONTS_MANIFEST: process.env.PREMATION_FONTS_MANIFEST || path.join(appDir, 'resources', 'fonts', 'fonts.json') } : {}) };
   if (process.platform !== 'win32') args.splice(1, 0, '--no-sandbox');
-  const log = await new Promise((resolve, reject) => {
+  const render = () => new Promise((resolve, reject) => {
     const p = spawn(electron, args, { env, cwd: REPO });
     let out = '';
     p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
     p.on('error', reject);
     p.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(`render exited ${code}: ${out.slice(-600)}`))));
   });
+  // A render that dies once (seen on long footage edits) is tried again once before it counts as a failure.
+  const log = await render().catch(() => render());
   const line = String(log).split(/\r|\n/).reverse().find((x) => x.startsWith('Wrote')) ?? `Wrote ${file}`;
   return ok(line);
   } finally {
@@ -1212,6 +1219,19 @@ H.tpl_duplicate = async ({ id, newId, dx = 0, dy = 0, dt = 0 }) => {
 H.tpl_counter = async (a) => {
   await ensureUnique(a.id);
   const comp = await activeComp();
+  if (a.font) {
+    // In a real font: a flipbook of text layers, one per shown value (easing out), grouped under the counter's id.
+    const at = a.at ?? 0, d = a.duration ?? 1.5, start = a.start ?? 0, end = a.end ?? comp.durationSeconds, dec = a.decimals ?? 0;
+    const fmt = (v) => { const [i, f] = v.toFixed(dec).split('.'); return ((a.commas ?? true) ? i.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : i) + (f ? '.' + f : ''); };
+    const steps = [], nS = Math.max(2, Math.round(d * 20));
+    for (let k = 0; k <= nS; k++) { const p = k / nS, txt = fmt(a.from + (a.to - a.from) * (1 - (1 - p) ** 3)); if (!steps.length || steps[steps.length - 1].txt !== txt) steps.push({ t: +(at + p * d).toFixed(3), txt }); }
+    steps[0].t = start;
+    const ids = [];
+    for (const [k, st] of steps.entries()) { const id = `${a.id} ${k + 1}`; ids.push(id);
+      await H.tpl_text({ id, text: st.txt, x: a.x, y: a.y, size: a.size ?? 120, font: a.font, weight: a.weight ?? 400, color: a.color ?? '#FFFFFF', start: st.t, end: k < steps.length - 1 ? steps[k + 1].t : end }); }
+    await H.tpl_group({ id: a.id, children: ids, x: a.x, y: a.y });
+    return ok(`Counter "${a.id}" in ${a.font}: ${a.from} → ${a.to} from ${at}s over ${d}s (${steps.length} values).`);
+  }
   // The Numbers effect draws on its layer's own canvas: a transparent full-frame shape (an adjustment layer shows nothing).
   await call('create_layer', { kind: 'shape', shape: 'rect', name: a.id, x: comp.width / 2, y: comp.height / 2, width: comp.width, height: comp.height, fill: 'none' });
   const l = await layer(a.id);
@@ -1233,7 +1253,9 @@ H.tpl_media_slot = async (a) => {
   }
   await call('create_media_slot', { name: a.id, x: a.x, y: a.y, width: a.width, height: a.height, fit: a.fit ?? 'cover' });
   const l = await layer(a.id);
-  await setTiming(l.id, a.start, a.end);
+  // filled before its bar is set: a clip's own length bounds the bar it can have
+  if (a.media) await call('fill_media_slot', { nodeId: l.id, assetId: (await assetFor(a.media)).id });
+  await setTiming(l.id, a.start, a.end, a.media || a.in !== undefined ? (a.in ?? 0) : undefined);
   if (a.shape === 'circle') {
     for (const n of [a.id, ...(a.placeholder ? [`${a.id} frame`] : [])]) await call('create_mask', { nodeId: (await layer(n)).id, shape: 'ellipse', feather: 1 });
   }
@@ -1335,7 +1357,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
 // in another pack — all without code.
 const NOT_RECORDED = new Set(['tpl_open_pack', 'tpl_new', 'tpl_select', 'tpl_delete_template', 'tpl_list', 'tpl_preview', 'tpl_filmstrip',
   'tpl_save', 'tpl_export', 'tpl_batch', 'tpl_fill', 'tpl_reset', 'tpl_fields', 'tpl_info', 'tpl_timeline', 'tpl_library', 'tpl_sounds',
-  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_read_layers', 'tpl_split_layer', 'tpl_layer_info', 'tpl_photo_kit', 'tpl_techniques', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
+  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_read_layers', 'tpl_read_video', 'tpl_split_layer', 'tpl_layer_info', 'tpl_photo_kit', 'tpl_techniques', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
 const RECIPE_DIR = path.join(OUT_DIR, 'recipes');
 const recipeFile = (key) => path.join(RECIPE_DIR, 'packs', `${key.replace(/[\\/:*?"<>|]+/g, '_')}.json`);
 function readRecipe(key) { try { return JSON.parse(fs.readFileSync(recipeFile(key), 'utf8')); } catch { return null; } }
@@ -2816,7 +2838,7 @@ tools.push(
   { name: 'tpl_slideshow', description: 'A full-frame slideshow of media slots (each an editable field "Photo n"): each holds `each` seconds with a Ken Burns move, joined by a transition.',
     inputSchema: { type: 'object', required: ['id', 'count'], properties: { id: ID, count: { type: 'integer', minimum: 2, maximum: 12 }, each: { type: 'number', default: 2.5 }, transition: { type: 'string', enum: TRANSITIONS, default: 'zoom_blur' }, fit: { type: 'string', enum: ['cover', 'contain'], default: 'cover' }, labels: { type: 'array', items: STR }, placeholders: { type: 'array', items: COLOR } } } },
   { name: 'tpl_text_media', description: 'Video / picture inside text: a media slot seen through the letters (a track matte). Until filled, a colour shows through.',
-    inputSchema: { type: 'object', required: ['id', 'text'], properties: { id: ID, text: STR, x: NUM, y: NUM, size: { type: 'number', default: 260 }, weight: { type: 'number', default: 900 }, font: STR, label: { type: 'string', default: 'Video in text' }, placeholder: COLOR } } },
+    inputSchema: { type: 'object', required: ['id', 'text'], properties: { id: ID, text: STR, x: NUM, y: NUM, size: { type: 'number', default: 260 }, weight: { type: 'number', default: 900 }, font: STR, label: { type: 'string', default: 'Video in text' }, placeholder: COLOR, media: { type: 'string', description: 'Fill it now with an imported clip.' }, in: { type: 'number', description: 'Clip time (s) at the start.' }, ...TIMING } } },
   { name: 'tpl_kinetic', description: 'Kinetic typography: lines appear one after another in the centre, each with its own move (punch, slide, rotate, rise), holding `each` seconds.',
     inputSchema: { type: 'object', required: ['id', 'lines'], properties: { id: ID, lines: { type: 'array', items: STR, minItems: 1, maxItems: 16 }, each: { type: 'number', default: 0.9 }, size: { type: 'number', default: 150 }, colors: { type: 'array', items: COLOR }, at: { type: 'number', default: 0 }, styles: { type: 'array', items: { type: 'string', enum: ['punch', 'slide', 'rotate', 'rise'] } } } } },
   { name: 'tpl_overlay', description: `A finishing overlay over everything below: ${OVERLAYS.join(', ')}.`,
@@ -3045,10 +3067,11 @@ H.tpl_text_media = async (a) => {
   const comp = await activeComp();
   const x = a.x ?? comp.width / 2, y = a.y ?? comp.height / 2, size = a.size ?? 260;
   // Bottom → top: frame, its matte text, the slot, its matte text (a track matte uses the layer right above).
-  await H.tpl_shape({ id: `${a.id} fill`, shape: 'rect', x, y, width: comp.width, height: comp.height, fill: a.placeholder ?? '#FFCF2E' });
-  await H.tpl_text({ id: `${a.id} matte 1`, text: a.text, x, y, size, weight: a.weight ?? 900, font: a.font, color: '#FFFFFF' });
-  await H.tpl_media_slot({ id: a.id, x, y, width: comp.width, height: comp.height, fit: 'cover', label: a.label ?? 'Video in text' });
-  await H.tpl_text({ id: `${a.id} matte 2`, text: a.text, x, y, size, weight: a.weight ?? 900, font: a.font, color: '#FFFFFF' });
+  const tm = { start: a.start, end: a.end };
+  await H.tpl_shape({ id: `${a.id} fill`, shape: 'rect', x, y, width: comp.width, height: comp.height, fill: a.placeholder ?? '#FFCF2E', ...tm });
+  await H.tpl_text({ id: `${a.id} matte 1`, text: a.text, x, y, size, weight: a.weight ?? 900, font: a.font, color: '#FFFFFF', ...tm });
+  await H.tpl_media_slot({ id: a.id, x, y, width: comp.width, height: comp.height, fit: 'cover', label: a.label ?? 'Video in text', media: a.media, in: a.in, ...tm });
+  await H.tpl_text({ id: `${a.id} matte 2`, text: a.text, x, y, size, weight: a.weight ?? 900, font: a.font, color: '#FFFFFF', ...tm });
   await call('update_layer', { nodeId: (await layer(`${a.id} fill`)).id, matte: { mode: 'alpha', sourceId: (await layer(`${a.id} matte 1`)).id } });
   await call('update_layer', { nodeId: (await layer(a.id)).id, matte: { mode: 'alpha', sourceId: (await layer(`${a.id} matte 2`)).id } });
   await H.tpl_order({ id: `${a.id} matte 1`, position: 'above', relativeTo: `${a.id} fill` });
@@ -3752,15 +3775,21 @@ async function cameraParallax({ strength = 900, move = 'drift_parallax', at = 0,
 };
 
 // ── photo kits: complete templates from your own pictures, laid out from what the picture holds ─
-const PHOTO_KITS = ['product_reveal', 'photo_opener', 'destination_series', 'event_poster'];
+tools.push({ name: 'tpl_read_video', description: 'Read a video clip in code (ffmpeg, no model): duration, brightness, its own cuts, the busiest moments (1 s windows by motion energy) and a motion curve per half second — to pick each shot\'s moment from the footage.',
+  inputSchema: { type: 'object', required: ['file'], properties: { file: STR, top: { type: 'integer', default: 5 } } } });
+H.tpl_read_video = async (a) => { const { readVideo, summarize } = await import('./video-read.mjs'); if (!fs.existsSync(a.file)) throw new Error(`Not found: ${a.file}`);
+  return ok(JSON.stringify(summarize(readVideo(a.file, FFMPEG(), { cacheFile: layersDir(a.file) + '-motion.json' }), a.top ?? 5), null, 1)); };
+
+const PHOTO_KITS = ['product_reveal', 'photo_opener', 'destination_series', 'event_poster', 'action_reel'];
 tools.push({ name: 'tpl_photo_kit', description: 'A complete, designed template from your own photo(s), laid out from what the reader finds in them: ' +
     'product_reveal — the product cut out on a studio backdrop, a light sweep, callouts placed along the product\'s own axis, title / specs / price / call to action; ' +
     'photo_opener — depth parallax with the title BEHIND the subject, kicker and place line; ' +
     'destination_series — one scene per photo (the first in depth if it has one clean compact subject — depth:false turns it off — the rest Ken Burns), chapter captions, light-leak transitions, end card. ' +
     'event_poster — the headliner (file 1) cut out in front of a stacked full-width headline and a colour glow, an optional texture plate (file 2, duotone), date / venue, price sticker, lineup ticker (items); any aspect ratio. ' +
-    'texts: eyebrow, title, subtitle, specs, price, cta, place, region, date; items: callout labels (product) or "PLACE|REGION" per photo (series). Every step is a recipe step (tpl_edit_step, tpl_retheme…).',
-  inputSchema: { type: 'object', required: ['kind', 'name', 'files'], properties: { kind: { type: 'string', enum: PHOTO_KITS }, name: STR, files: { type: 'array', items: STR, minItems: 1, maxItems: 8 },
-    texts: { type: 'object', properties: { eyebrow: STR, title: STR, subtitle: STR, specs: STR, price: STR, cta: STR, place: STR, region: STR, date: STR } }, items: { type: 'array', items: STR },
+    'action_reel — a FOOTAGE edit on a beat grid (bpm): cold-open hook, whip / flash / glitch quick cuts, the title as a window onto a clip that the camera flies through, split screen, a cut-out athlete photo (file 1) over blurred footage with a stat counter, a one-beat burst, end card; sound on every hit. clips: video files (or {file, in}). ' +
+    'texts: eyebrow, title, subtitle, specs, price, cta, place, region, date, stat, statLabel; items: callout labels (product) or "PLACE|REGION" per photo (series). Every step is a recipe step (tpl_edit_step, tpl_retheme…).',
+  inputSchema: { type: 'object', required: ['kind', 'name', 'files'], properties: { kind: { type: 'string', enum: PHOTO_KITS }, name: STR, files: { type: 'array', items: STR, minItems: 0, maxItems: 8 }, clips: { type: 'array', items: {}, maxItems: 16, description: 'Video files (path, or {file, in: seconds}).' }, bpm: { type: 'number', default: 120 },
+    texts: { type: 'object', properties: { eyebrow: STR, title: STR, subtitle: STR, specs: STR, price: STR, cta: STR, place: STR, region: STR, date: STR, stat: STR, statLabel: STR } }, items: { type: 'array', items: STR },
     colors: { type: 'object', properties: { accent: COLOR, dark: COLOR, light: COLOR } }, depth: { type: 'boolean' }, width: { type: 'integer', default: 1920 }, height: { type: 'integer', default: 1080 }, duration: NUM } } });
 
 /** A picture's layers and their placement in a W×H frame (x, y = picture centre; width = picture width in the frame). */
@@ -3788,7 +3817,7 @@ async function subjectAxis(dir, layer, doc) {
 H.tpl_photo_kit = async (a) => {
   const W = a.width ?? 1920, Hh = a.height ?? 1080, t = a.texts ?? {}, c = { accent: '#C9A96E', dark: '#0B0B0A', light: '#F5F1EA', ...(a.colors ?? {}) };
   const calls = [], add = (tool, args) => calls.push({ tool, args });
-  let duration = a.duration;
+  let duration = a.duration, note = '';
   const block = (n, total, place, region, t0, t1) => { const p = `S${n} `; return [
     ['tpl_shape', { id: `${p}Scrim`, shape: 'ellipse', x: W * 0.17, y: Hh * 0.935, width: W * 0.78, height: Hh * 0.57, fill: '#000000', opacity: 60, start: t0, end: t1 }],
     ['tpl_effect', { id: `${p}Scrim`, type: 'gaussian-blur', params: { blurriness: 140 } }],
@@ -3975,6 +4004,121 @@ H.tpl_photo_kit = async (a) => {
       add('tpl_animate', { id: 'Price', preset: 'pop_in', at: 1.8, duration: 0.5 }); add('tpl_animate', { id: 'Price', preset: 'wiggle_rotate', amount: 4, at: 2.4, duration: duration - 2.4 }); }
     if (tickH) add('tpl_ticker', { id: 'Lineup', items: a.items.map((x) => x.toUpperCase()), y: Hh - tickH / 2, height: tickH, speed: Math.round(W * 0.09), bar: c.accent, color: c.dark, size: Math.round(tickH * 0.42) });
     add('tpl_overlay', { id: 'Grain', kind: 'grain', amount: 14 }); add('tpl_overlay', { id: 'Vignette', kind: 'vignette', amount: 30 });
+  } else if (a.kind === 'action_reel') {
+    // An edit on a beat grid: every shot moves, cuts land on beats, sound on the hits.
+    const clips = (a.clips ?? []).map((c) => (typeof c === 'string' ? { file: c, in: 0 } : c)), n = clips.length;
+    if (n < 2) throw new Error('action_reel needs `clips`: at least 2 video files (4–8 reads best).');
+    const B = 60 / (a.bpm ?? 120), vertical = Hh > W, u = Math.min(W, Hh);
+    duration = duration ?? 32 * B;
+    // the footage in the pack: what is missing is imported in ONE call (Premation asks the user to Allow it)
+    const have = new Set((json(await call('list_assets')).assets ?? []).flatMap((x) => [x.name, x.name.replace(/\.[^.]+$/, '')]));
+    const missing = [...new Set(clips.map((c) => c.file).filter((f) => !have.has(path.basename(f)) && !have.has(path.basename(f).replace(/\.[^.]+$/, ''))))];
+    let footage = true;
+    if (missing.length) { try { await H.tpl_import({ paths: missing }); } catch (e) { footage = false; note = ` Footage NOT in the pack (${String(e.message).split('.')[0]}): the clip slots are empty fields "Clip 1…${n}" — import the clips (the user allows it in Premation) and run this again, or fill the fields.`; } }
+    const base = [], mattes = [], fx = [], gfx = [], snd = [], uses = new Array(n).fill(0), PH = ['#1E2A38', '#2B1E38', '#1E3830', '#38301E'];
+    const B_ = (x) => +(x * B).toFixed(3);
+    // one shot = one media slot playing clip i from its next unused moment, with a slow push so it never sits still
+    // each shot starts on its clip's busiest moment that this edit has not used yet (motion energy, tpl_read_video);
+    // a clip given as {file, in} keeps its in-point
+    const { readVideo, bestWindow } = await import('./video-read.mjs'), usedW = clips.map(() => []);
+    const vinfo = clips.map((c) => { try { return readVideo(c.file, FFMPEG(), { cacheFile: layersDir(c.file) + '-motion.json' }); } catch { return null; } });
+    const pick = (i, len) => { const k = i % n, c = clips[k]; let s0;
+      if (c.in !== undefined || !vinfo[k]) s0 = (c.in ?? 0) + uses[k] * 3.3; else s0 = bestWindow(vinfo[k], len, usedW[k]);
+      usedW[k].push([s0, s0 + len]); return +s0.toFixed(2); };
+    const shot = (k, i, t0, t1, box = {}) => {
+      const c = clips[i % n], inPt = pick(i, t1 - t0), use = uses[i % n]++, id = `Shot ${k}`;
+      base.push(['tpl_media_slot', { id, x: box.x ?? W / 2, y: box.y ?? Hh / 2, width: box.w ?? W, height: box.h ?? Hh, fit: 'cover', label: use ? `Clip ${(i % n) + 1} · shot ${k}` : `Clip ${(i % n) + 1}`,
+        ...(footage ? { media: path.basename(c.file), in: inPt } : { placeholder: PH[k % PH.length] }), start: t0, end: t1 }]);
+      base.push(['tpl_ken_burns', { id, from: box.from ?? 1.02, to: box.to ?? 1.12, at: t0, duration: t1 - t0 }]);
+      return { id, inPt };
+    };
+    const whoosh = (t, s = 'sfx-whoosh') => snd.push(['tpl_sfx', { sound: s, at: Math.max(0, t - 0.12) }]);
+    const caption = (k, text, t0, t1) => { if (!text) return; const x0 = u * 0.06, yb = Hh - u * 0.08;
+      gfx.push(['tpl_shape', { id: `Cap ${k} bar`, shape: 'rect', x: x0 + 4, y: yb - u * 0.028, width: 8, height: u * 0.07, fill: c.accent, start: t0, end: t1 }]);
+      gfx.push(['tpl_text', { id: `Cap ${k}`, text: text.toUpperCase(), x: x0 + 22, y: yb, size: Math.round(u * 0.052), font: 'Anton', weight: 400, color: '#FFFFFF', tracking: 3, align: 'left', start: t0, end: t1 }]);
+      gfx.push(['tpl_style', { id: `Cap ${k}`, style: 'shadow', color: '#000000', opacity: 0.5, distance: 3, size: 14 }]);
+      gfx.push(['tpl_animate', { id: `Cap ${k}`, preset: 'slide_in', direction: 'left', distance: 50, at: t0 + 0.08, duration: 0.35 }]);
+      gfx.push(['tpl_animate', { id: `Cap ${k} bar`, preset: 'grow_y', at: t0, duration: 0.25 }]); };
+    const it = a.items ?? [];
+    // 0–4: cold open on the first clip, the hook punches in on the beat
+    shot(1, 0, 0, B_(4), { from: 1.12, to: 1.0 });
+    fx.push(['tpl_flash', { id: 'Hit 0', at: 0, duration: 0.3, color: '#FFFFFF', peak: 80 }]); snd.push(['tpl_sfx', { sound: 'sfx-impact', at: 0 }]);
+    if (t.eyebrow) { gfx.push(['tpl_text', { id: 'Hook', text: t.eyebrow.toUpperCase(), x: W / 2, y: Hh * 0.55, size: Math.round(u * 0.2), font: 'Anton', weight: 400, color: '#FFFFFF', tracking: 4, start: B_(1), end: B_(3.6) }]);
+      gfx.push(['tpl_fit_text', { id: 'Hook', maxWidth: W * 0.86, minSize: 60 }]); gfx.push(['tpl_style', { id: 'Hook', style: 'shadow', color: '#000000', opacity: 0.45, distance: 6, size: 30 }]);
+      gfx.push(['tpl_animate', { id: 'Hook', preset: 'zoom_in', at: B_(1), duration: 0.25, from: 2.2 }]); gfx.push(['tpl_animate', { id: 'Hook', preset: 'fade_out', at: B_(3.3), duration: 0.15 }]);
+      snd.push(['tpl_sfx', { sound: 'sfx-thud', at: B_(1) }]); }
+    // 4–8: quick cuts — 2 beats, 1, 1 — whip, flash, glitch
+    shot(2, 1, B_(4), B_(6)); caption(2, it[1], B_(4), B_(6));
+    shot(3, 2, B_(6), B_(7), { from: 1.0, to: 1.08 }); shot(4, 3, B_(7), B_(8), { from: 1.15, to: 1.05 });
+    fx.push(['tpl_transition', { id: 'Whip 1', style: 'zoom_blur', at: B_(4) - 0.2, duration: 0.4 }]); whoosh(B_(4));
+    fx.push(['tpl_flash', { id: 'Hit 1', at: B_(6), duration: 0.14, color: '#FFFFFF', peak: 70 }]); whoosh(B_(6), 'sfx-swipe');
+    fx.push(['tpl_glitch', { id: 'Glitch 1', at: B_(7) - 0.05, duration: 0.2, amount: 70 }]); whoosh(B_(7), 'sfx-swipe');
+    // 8–12: the title as a window onto the footage, then the camera flies through the letters into the shot
+    const mi = 4 % n, mc = clips[mi], min = pick(mi, 8 * B), muse = uses[mi]++, mt = (t.title ?? 'SEND IT').toUpperCase();
+    // a vertical frame stacks the title's words, so the window onto the footage fills the frame instead of a thin strip
+    const wl = vertical && mt.includes(' ') ? mt.split(/\s+/) : [mt], wlong = Math.max(...wl.map((x) => x.length));
+    mattes.push(['tpl_text_media', { id: 'Window', text: wl.join('\n'), size: Math.round(Math.min(u * (vertical ? 0.5 : 0.42), (W * 0.86) / (wlong * 0.58), (Hh * 0.8) / (wl.length * 1.05))), /* 0.58: Anton's widest caps (W, M, A) set the fit */ font: 'Anton', weight: 400, placeholder: c.accent, label: `Clip ${mi + 1} · title`, start: B_(8), end: B_(12), ...(footage ? { media: path.basename(mc.file), in: min } : {}) }]);
+    for (const m of ['Window matte 1', 'Window matte 2']) mattes.push(['tpl_keys', { id: m, prop: 'scale', keys: [{ t: B_(8), value: 0.7, easing: 'overshoot' }, { t: B_(8) + 0.35, value: 1, easing: 'linear' }, { t: B_(11), value: 1.12, easing: 'easeIn' }, { t: B_(12), value: 22 }] }]);
+    fx.push(['tpl_flash', { id: 'Hit 2', at: B_(8), duration: 0.18, color: c.accent, peak: 70 }]); snd.push(['tpl_sfx', { sound: 'sfx-riser', at: B_(9.6) }]);
+    // 12–16: the same clip continues full frame (the letters opened onto it), on the drop
+    const s5 = clips[mi]; base.push(['tpl_media_slot', { id: 'Shot 5', x: W / 2, y: Hh / 2, width: W, height: Hh, fit: 'cover', label: `Clip ${mi + 1} · shot 5`, ...(footage ? { media: path.basename(s5.file), in: +(min + 4 * B).toFixed(2) } : { placeholder: PH[1] }), start: B_(12), end: B_(16) }]);
+    base.push(['tpl_ken_burns', { id: 'Shot 5', from: 1.18, to: 1.04, at: B_(12), duration: 4 * B }]);
+    fx.push(['tpl_screen_shake', { id: 'Shake 1', at: B_(12), duration: 0.5, amount: Math.round(u * 0.02) }]); snd.push(['tpl_sfx', { sound: 'sfx-boom', at: B_(12) }]);
+    caption(5, it[4 % Math.max(1, it.length)] && it[4], B_(12.5), B_(16));
+    // 16–20: two clips at once — side by side (stacked on a vertical frame), sliding in from opposite sides
+    const half = vertical ? { w: W, h: Hh / 2 } : { w: W / 2, h: Hh };
+    const L = shot(6, 5, B_(16), B_(20), { x: vertical ? W / 2 : W / 4, y: vertical ? Hh / 4 : Hh / 2, ...half }), R = shot(7, 6, B_(16), B_(20), { x: vertical ? W / 2 : (W * 3) / 4, y: vertical ? (Hh * 3) / 4 : Hh / 2, ...half });
+    if (vertical) { base.push(['tpl_keys', { id: L.id, prop: 'x', keys: [{ t: B_(16), value: -W / 2, easing: 'easeOut' }, { t: B_(16) + 0.35, value: W / 2 }] }]); base.push(['tpl_keys', { id: R.id, prop: 'x', keys: [{ t: B_(16), value: W * 1.5, easing: 'easeOut' }, { t: B_(16) + 0.35, value: W / 2 }] }]); }
+    else { base.push(['tpl_keys', { id: L.id, prop: 'y', keys: [{ t: B_(16), value: -Hh / 2, easing: 'easeOut' }, { t: B_(16) + 0.35, value: Hh / 2 }] }]); base.push(['tpl_keys', { id: R.id, prop: 'y', keys: [{ t: B_(16), value: Hh * 1.5, easing: 'easeOut' }, { t: B_(16) + 0.35, value: Hh / 2 }] }]); }
+    gfx.push(['tpl_shape', { id: 'Split line', shape: 'rect', x: W / 2, y: Hh / 2, width: vertical ? W : 10, height: vertical ? 10 : Hh, fill: c.accent, start: B_(16), end: B_(20) }]);
+    gfx.push(['tpl_animate', { id: 'Split line', preset: vertical ? 'grow_x' : 'grow_y', at: B_(16) + 0.2, duration: 0.3 }]); whoosh(B_(16), 'sfx-whoosh-h');
+    // 20–24: the athlete (a photo, cut out) over blurred footage, with the stat counting up
+    shot(8, 7, B_(20), B_(24), { from: 1.1, to: 1.2 });
+    base.push(['tpl_effect', { id: 'Shot 8', type: 'gaussian-blur', params: { blurriness: 22 } }]);
+    base.push(['tpl_shape', { id: 'Shade', shape: 'rect', x: W / 2, y: Hh / 2, width: W, height: Hh, fill: '#000000', opacity: 45, start: B_(20), end: B_(24) }]);
+    if (a.files?.[0]) {
+      const probe = await photoLayout(a.files[0], 'subject', W, Hh, { width: W, x: W / 2, y: Hh / 2 });
+      // the athlete: the nearest subject that does not span the frame (a crowd strip does), with what overlaps it at
+      // a similar depth (the bike under the rider) — grouped as one "Athlete"
+      const D = probe.doc, subs = D.layers.filter((l) => l.name !== 'Background' && l.bbox.width < D.width * 0.85);
+      const lead = [...subs].sort((p, q) => (q.depth ?? 0) - (p.depth ?? 0))[0];
+      const ov = (p, q) => { const w = Math.min(p.x + p.width, q.x + q.width) - Math.max(p.x, q.x), h = Math.min(p.y + p.height, q.y + q.height) - Math.max(p.y, q.y); return w > 0 && h > 0 ? (w * h) / (q.width * q.height) : 0; };
+      const parts = lead ? subs.filter((l) => l === lead || (ov(lead.bbox, l.bbox) > 0.3 && Math.abs((l.depth ?? 0) - (lead.depth ?? 0)) < 0.25)) : [];
+      if (parts.length) { const x0 = Math.min(...parts.map((l) => l.bbox.x)), y0 = Math.min(...parts.map((l) => l.bbox.y)), b = { x: x0, y: y0, width: Math.max(...parts.map((l) => l.bbox.x + l.bbox.width)) - x0, height: Math.max(...parts.map((l) => l.bbox.y + l.bbox.height)) - y0 };
+        const reg = vertical ? { x0: W * 0.08, x1: W * 0.92, y0: Hh * 0.36, y1: Hh * 0.98 } : { x0: W * 0.44, x1: W * 0.97, y0: Hh * 0.06, y1: Hh * 0.98 };
+        const s = Math.min((reg.x1 - reg.x0) / b.width, (reg.y1 - reg.y0) / b.height);
+        const px = (reg.x0 + reg.x1) / 2, py = reg.y1 - (b.height * s) / 2; // the athlete's own centre, standing on the region's bottom
+        const names = Object.fromEntries(parts.map((l, k) => [l.name, `Athlete ${k + 1}`]));
+        base.push(['tpl_import_layers', { file: a.files[0], mode: 'subject', only: parts.map((l) => l.name), rename: names, width: D.width * s, x: px - (b.x + b.width / 2 - D.width / 2) * s, y: py - (b.y + b.height / 2 - D.height / 2) * s, start: B_(20), end: B_(24) }]);
+        for (const id of Object.values(names)) base.push(['tpl_style', { id, style: 'shadow', color: '#000000', opacity: 0.6, distance: 0, size: 50 }]);
+        base.push(['tpl_group', { id: 'Athlete', children: Object.values(names), x: px, y: py }]);
+        base.push(['tpl_keys', { id: 'Athlete', prop: vertical ? 'y' : 'x', keys: [{ t: B_(20), value: (vertical ? py : px) + (vertical ? Hh : W) * 0.5, easing: 'easeOut' }, { t: B_(20) + 0.4, value: vertical ? py : px, easing: 'linear' }, { t: B_(24), value: (vertical ? py : px) - u * 0.03 }] }]);
+        fx.push(['tpl_screen_shake', { id: 'Shake 2', at: B_(20) + 0.38, duration: 0.4, amount: Math.round(u * 0.015) }]); snd.push(['tpl_sfx', { sound: 'sfx-impact', at: B_(20) + 0.36 }]); }
+    }
+    if (t.stat) { const sx = vertical ? W / 2 : W * 0.24, sy = vertical ? Hh * 0.2 : Hh * 0.47, num = parseFloat(String(t.stat).replace(/[^\d.]/g, '')) || 0;
+      gfx.push(['tpl_counter', { id: 'Stat', from: 0, to: num, x: sx, y: sy, at: B_(20.5), duration: 1.4, size: Math.round(u * 0.3), font: 'Anton', color: '#FFFFFF', decimals: String(t.stat).includes('.') ? 1 : 0, start: B_(20), end: B_(24) }]);
+      if (t.statLabel) { gfx.push(['tpl_text', { id: 'Stat label', text: t.statLabel.toUpperCase(), x: sx, y: sy + u * 0.2, size: Math.round(u * 0.046), font: 'DM Sans', weight: 800, color: c.accent, tracking: 10, start: B_(20), end: B_(24) }]); gfx.push(['tpl_animate', { id: 'Stat label', preset: 'fade_in', at: B_(21), duration: 0.4 }]); }
+      for (let q = 0; q < 6; q++) snd.push(['tpl_sfx', { sound: 'sfx-tick', at: B_(20.5) + q * 0.22, level: -8 }]); }
+    fx.push(['tpl_transition', { id: 'Whip 2', style: 'mad_zoom', at: B_(20) - 0.25, duration: 0.5 }]); whoosh(B_(20), 'sfx-whoosh-h');
+    // 24–28: the burst — four one-beat cuts, each hit different
+    for (let q = 0; q < 4; q++) { const t0 = B_(24 + q); shot(9 + q, 8 + q, t0, t0 + B, { from: q % 2 ? 1.2 : 1.0, to: q % 2 ? 1.05 : 1.15 });
+      fx.push(q % 2 ? ['tpl_glitch', { id: `Glitch ${q + 2}`, at: t0 - 0.04, duration: 0.16, amount: 60 }] : ['tpl_flash', { id: `Hit ${q + 3}`, at: t0, duration: 0.12, color: '#FFFFFF', peak: 65 }]);
+      whoosh(t0, 'sfx-swipe'); }
+    // 28–32: end card over the opening clip, darkened, on the sub drop
+    shot(13, 0, B_(28), duration, { from: 1.0, to: 1.1 });
+    base.push(['tpl_shape', { id: 'End shade', shape: 'rect', x: W / 2, y: Hh / 2, width: W, height: Hh, fill: c.dark, opacity: 62, start: B_(28), end: duration }]);
+    base.push(['tpl_animate', { id: 'End shade', preset: 'fade_in', at: B_(28), duration: 0.3 }]);
+    fx.push(['tpl_flash', { id: 'Hit end', at: B_(28), duration: 0.3, color: c.accent, peak: 60 }]); snd.push(['tpl_sfx', { sound: 'sfx-subdrop', at: B_(28) }]);
+    const ey = Hh * 0.47;
+    gfx.push(['tpl_text', { id: 'End title', text: mt, x: W / 2, y: ey, size: Math.round(Math.min(u * 0.26, (W * 0.86) / (mt.length * 0.46))), font: 'Anton', weight: 400, color: '#FFFFFF', tracking: 4, start: B_(28), end: duration }]);
+    gfx.push(['tpl_fit_text', { id: 'End title', maxWidth: W * 0.86, minSize: 60 }]); gfx.push(['tpl_text_fx', { id: 'End title', effect: 'tracking_in', at: B_(28), duration: 0.8, amount: 120 }]); gfx.push(['tpl_animate', { id: 'End title', preset: 'fade_in', at: B_(28), duration: 0.3 }]);
+    if (t.subtitle) { gfx.push(['tpl_text', { id: 'End kicker', text: t.subtitle.toUpperCase(), x: W / 2, y: ey - u * 0.2, size: Math.round(u * 0.03), font: 'DM Sans', weight: 800, color: c.accent, tracking: 14, start: B_(28), end: duration }]); gfx.push(['tpl_animate', { id: 'End kicker', preset: 'fade_in', at: B_(28.5), duration: 0.4 }]); }
+    const info = [t.date, t.place].filter(Boolean).join('  ·  ');
+    if (info) { gfx.push(['tpl_text', { id: 'End info', text: info.toUpperCase(), x: W / 2, y: ey + u * 0.1, size: Math.round(u * 0.034), font: 'DM Sans', weight: 700, color: '#FFFFFF', tracking: 8, start: B_(28), end: duration }]); gfx.push(['tpl_animate', { id: 'End info', preset: 'slide_in', direction: 'down', distance: 30, at: B_(29), duration: 0.4 }]); }
+    if (t.cta) { gfx.push(['tpl_badge', { id: 'End cta', kind: 'pill', x: W / 2, y: ey + u * 0.22, width: Math.max(u * 0.3, t.cta.length * u * 0.024), height: u * 0.075, color: c.accent, text: t.cta.toUpperCase(), textColor: c.dark, size: Math.round(u * 0.03), weight: 800, start: B_(29.5), end: duration }]); gfx.push(['tpl_animate', { id: 'End cta', preset: 'pop_in', at: B_(29.5), duration: 0.35 }]); snd.push(['tpl_sfx', { sound: 'sfx-pop', at: B_(29.5) }]); }
+    for (const [tool, args] of [...base, ...mattes, ...fx, ...gfx]) add(tool, args);
+    add('tpl_overlay', { id: 'Grain', kind: 'grain', amount: 10 }); add('tpl_overlay', { id: 'Vignette', kind: 'vignette', amount: 28 });
+    for (const [tool, args] of snd) add(tool, args);
   } else if (a.kind === 'destination_series') {
     const n = a.files.length, per = 3.1, endLen = 1.5; duration = duration ?? n * per + endLen;
     for (const [i, file] of a.files.entries()) {
@@ -4015,7 +4159,7 @@ H.tpl_photo_kit = async (a) => {
   const { failed } = await buildFromRecipe(recipe, { name: a.name });
   writeRecipe(await keyOf(a.name), recipe);
   await call('save_project').catch(() => {});
-  return ok(`Photo kit "${a.kind}" built as "${a.name}" (${W}×${Hh}, ${duration}s, ${calls.length} steps from ${a.files.length} picture(s)).${skipped(failed)}`);
+  return ok(`Photo kit "${a.kind}" built as "${a.name}" (${W}×${Hh}, ${duration}s, ${calls.length} steps from ${a.files.length} picture(s)${a.clips?.length ? ` and ${a.clips.length} clip(s)` : ''}).${note}${skipped(failed)}`);
 };
 
 /** Record a successful building call into the active template's recipe. */
