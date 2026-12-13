@@ -1,13 +1,14 @@
 [
   {"tool":"tpl_read_layers","args":{"file":"E:\\AI\\template-pack\\brand\\og-logo.jpg"}},
   {"tool":"tpl_split_layer","args":{"file":"E:\\AI\\template-pack\\brand\\og-logo.jpg","layer":"Black object (centre)","name":"Hat","polygon":[[52,222],[60,204],[118,186],[132,178],[130,58],[278,58],[278,150],[310,150],[338,170],[330,212],[290,210],[262,204],[200,205],[140,209],[100,217]]}},
+  {"tool":"tpl_split_layer","args":{"file":"E:\\AI\\template-pack\\brand\\og-logo.jpg","layer":"Black object (centre)","name":"Head cap remnant","polygon":[[30,30],[370,30],[370,232],[284,230],[266,218],[200,209],[150,208],[112,208],[30,214]]}},
   {"tool":"tpl_open_pack","args":{"name":"OG Production"}},
   {"tool":"tpl_delete_template","args":{"name":"Mascot Shades","missingOk":true}},
   {"tool":"tpl_new","args":{"name":"Mascot Shades","duration":6,"width":1080,"height":1080,"background":"#C8102E"}},
   {"tool":"tpl_import_layers","args":{"file":"E:\\AI\\template-pack\\brand\\og-logo.jpg",
     "rename":{"Black object (centre)":"Head","Hat":"Hat","White object (bottom centre)":"Face","White object (bottom centre) 2":"Collar","Black object (bottom centre)":"Shoulders","Black object (bottom centre) 2":"Lapel"},
     "only":["Background","Magenta object (middle right)","Red part (top right)","Red part (middle left)","Red object (bottom left)","Red object (bottom left) 2","Red object (middle left)","Red part (middle left) 2","Red object (bottom left) 3","Black object (centre)","Black object (bottom centre)","Black object (bottom centre) 2","White object (bottom centre)","White object (bottom centre) 2","Hat"]}},
-  {"tool":"tpl_path","args":{"id":"Head top","scale":2.7,"box":[128,160,146,56],"paths":[{"d":"M132 214 C130 182 158 164 198 164 C238 164 268 180 270 206 L270 214 Z","fill":"#0E0D0D"}]}},
+  {"tool":"tpl_path","args":{"id":"Head top","scale":2.7,"box":[110,164,162,60],"paths":[{"d":"M113 222 C112 190 136 168 186 166 C236 166 268 186 268 222 Z","fill":"#0E0D0D"},{"d":"M113 216 C112 196 122 180 142 172 L147 171 C146 186 146 200 147 216 Z","fill":"#FBFAFA"}]}},
   {"tool":"tpl_order","args":{"id":"Head top","position":"above","relativeTo":"Head"}},
   {"tool":"tpl_order","args":{"id":"Hat","position":"front"}},
   {"tool":"tpl_particles","args":{"id":"Stars","kind":"stars","color":"#FFD6DE","amount":30,"size":3}},
@@ -17,7 +18,7 @@
   {"tool":"tpl_keys","args":{"id":"Hat","prop":"x","keys":[{"t":1.4,"value":500,"easing":"easeIn"},{"t":2.0,"value":1120}]}},
   {"tool":"tpl_keys","args":{"id":"Hat","prop":"rotation","keys":[{"t":0.8,"value":0,"easing":"easeOut"},{"t":1.15,"value":-10,"easing":"easeInOut"},{"t":1.4,"value":-7,"easing":"easeIn"},{"t":2.0,"value":48}]}},
 
-  {"tool":"tpl_path","args":{"id":"Smile","scale":2.7,"box":[112,272,54,34],"paths":[{"d":"M117 285 Q134 308 159 280","stroke":"#0A0A0A","strokeWidth":4.6},{"d":"M156 276 L161 285","stroke":"#0A0A0A","strokeWidth":3}],"start":2.3}},
+  {"tool":"tpl_path","args":{"id":"Smile","scale":2.7,"box":[126,278,40,40],"paths":[{"d":"M131 303 Q144 313 155 303","stroke":"#0A0A0A","strokeWidth":3.2},{"d":"M155 303 L158 297","stroke":"#0A0A0A","strokeWidth":3},{"d":"M147 282 Q152 291 151 297","stroke":"#0A0A0A","strokeWidth":2.2}],"start":2.3}},
   {"tool":"tpl_animate","args":{"id":"Smile","preset":"grow_x","at":2.3,"duration":0.3}},
 
   {"tool":"tpl_path","args":{"id":"Glasses","scale":2.7,"box":[106,224,166,42],"start":3.0,"paths":[
@@ -39,6 +40,7 @@
   {"tool":"tpl_cam","args":{"id":"Punch","move":"bounce_zoom","at":3.42,"duration":1.2,"intensity":0.5}},
   {"tool":"tpl_flash","args":{"id":"Flash","at":3.42,"duration":0.18,"color":"#FFD6DE","peak":35}},
   {"tool":"tpl_save","args":{}},
+  {"tool":"tpl_preview","args":{"at":2.8,"size":1080}},
   {"tool":"tpl_filmstrip","args":{"cells":12}},
   {"tool":"tpl_export","args":{"format":"mp4","fileName":"OG Mascot Shades (real layers)"}}
 ]
