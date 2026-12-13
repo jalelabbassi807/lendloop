@@ -1,0 +1,15 @@
+[
+  {"tool":"tpl_select","args":{"name":"Lower Third"}},
+  {"tool":"tpl_recipe","args":{}},
+  {"tool":"tpl_delete_template","args":{"name":"Lower Third Vertical","missingOk":true}},
+  {"tool":"tpl_copy_template","args":{"name":"Lower Third","newName":"Lower Third Vertical","width":1080,"height":1920}},
+  {"tool":"tpl_fields","args":{}},
+  {"tool":"tpl_filmstrip","args":{"cells":4}},
+  {"tool":"tpl_save_recipe","args":{"name":"Lower Third","file":"lower-third"}},
+  {"tool":"tpl_delete_template","args":{"name":"Lower Third Copy","missingOk":true}},
+  {"tool":"tpl_load_recipe","args":{"file":"lower-third","name":"Lower Third Copy"}},
+  {"tool":"tpl_fill","args":{"values":{"Name":"QUACKSBLOX"}}},
+  {"tool":"tpl_preview","args":{"at":2,"size":960}},
+  {"tool":"tpl_list","args":{}},
+  {"tool":"tpl_save","args":{}}
+]

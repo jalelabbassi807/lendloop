@@ -1270,12 +1270,139 @@ H.tpl_batch = async ({ rows, format = 'mp4', at }) => {
 // ── server ───────────────────────────────────────────────────────────────────
 const server = new Server({ name: 'premation-templates', version: '1.0.0' }, { capabilities: { tools: {} } });
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
+// ── recipes: every building call is recorded per template ────────────────────
+// A recipe is the template as the list of function calls that built it, so a
+// template can be copied, rebuilt at another size, or saved to a file and loaded
+// in another pack — all without code.
+const NOT_RECORDED = new Set(['tpl_open_pack', 'tpl_new', 'tpl_select', 'tpl_delete_template', 'tpl_list', 'tpl_preview', 'tpl_filmstrip',
+  'tpl_save', 'tpl_export', 'tpl_batch', 'tpl_fill', 'tpl_reset', 'tpl_fields', 'tpl_info', 'tpl_timeline', 'tpl_library', 'tpl_sounds',
+  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
+const RECIPE_DIR = path.join(OUT_DIR, 'recipes');
+const recipeFile = (key) => path.join(RECIPE_DIR, 'packs', `${key.replace(/[\\/:*?"<>|]+/g, '_')}.json`);
+function readRecipe(key) { try { return JSON.parse(fs.readFileSync(recipeFile(key), 'utf8')); } catch { return null; } }
+function writeRecipe(key, r) { fs.mkdirSync(path.dirname(recipeFile(key)), { recursive: true }); fs.writeFileSync(recipeFile(key), JSON.stringify(r, null, 1)); }
+async function keyOf(templateName) {
+  const state = json(await call('get_app_state'));
+  return `${state.project?.name}/${templateName ?? (await activeComp()).name}`;
+}
+
+const SX = ['x', 'x1', 'x2'], SY = ['y', 'y1', 'y2'];
+const SS = ['width', 'height', 'size', 'strokeWidth', 'cornerRadius', 'distance', 'padX', 'padY', 'maxWidth', 'maxHeight', 'minWidth',
+  'margin', 'marginX', 'marginY', 'gap', 'gapX', 'gapY', 'offsetX', 'offsetY', 'minSize', 'maxSize'];
+/** Map one call's coordinates from a WxH frame onto another. Sizes scale uniformly by s.
+ *  fit: the whole design scaled and centred (letterboxed).
+ *  pin: each position keeps its distance to the nearest edge — left / centre / right third,
+ *       top / middle / bottom third — so a lower third stays at the bottom of a vertical frame. */
+function mapX(v, m) {
+  if (m.mode === 'fit') return v * m.s + m.ox;
+  return v < m.W / 3 ? v * m.s : v > (2 * m.W) / 3 ? m.W2 - (m.W - v) * m.s : m.W2 / 2 + (v - m.W / 2) * m.s;
+}
+function mapY(v, m) {
+  if (m.mode === 'fit') return v * m.s + m.oy;
+  return v < m.H / 3 ? v * m.s : v > (2 * m.H) / 3 ? m.H2 - (m.H - v) * m.s : m.H2 / 2 + (v - m.H / 2) * m.s;
+}
+function mapArgs(tool, args, m) {
+  if (!m) return args;
+  const out = { ...args };
+  for (const k of SX) if (typeof out[k] === 'number') out[k] = Math.round(mapX(out[k], m));
+  for (const k of SY) if (typeof out[k] === 'number') out[k] = Math.round(mapY(out[k], m));
+  for (const k of SS) if (typeof out[k] === 'number') out[k] = Math.round(out[k] * m.s * 100) / 100;
+  if (tool === 'tpl_keys' && Array.isArray(out.keys)) {
+    const f = out.prop === 'x' ? (v) => mapX(v, m) : out.prop === 'y' ? (v) => mapY(v, m) : null;
+    if (f) out.keys = out.keys.map((k) => ({ ...k, value: Math.round(f(k.value)) }));
+  }
+  return out;
+}
+async function replay(calls, m) {
+  const failed = [];
+  for (const c of calls) {
+    try { await H[c.tool](resolveColors(mapArgs(c.tool, c.args, m), lib().palette)); } catch (err) { failed.push(`${c.tool}: ${String(err?.message ?? err).slice(0, 120)}`); }
+  }
+  return failed;
+}
+async function buildFromRecipe(recipe, { name, width, height, fps, duration, background, mode = 'pin' }) {
+  const head = recipe.template;
+  const W = width ?? head.width ?? 1920, Hh = height ?? head.height ?? 1080;
+  await H.tpl_new({ name, duration: duration ?? head.duration, width: W, height: Hh, fps: fps ?? head.fps ?? 60, background: background ?? head.background });
+  const s = Math.min(W / (head.width ?? 1920), Hh / (head.height ?? 1080));
+  const W0 = head.width ?? 1920, H0 = head.height ?? 1080;
+  const m = W === W0 && Hh === H0 ? null : { mode, s, W: W0, H: H0, W2: W, H2: Hh, ox: (W - W0 * s) / 2, oy: (Hh - H0 * s) / 2 };
+  const failed = await replay(recipe.calls, m);
+  return { W, Hh, failed };
+}
+
+tools.push(
+  { name: 'tpl_recipe', description: 'Show the recorded recipe (the function calls that built it) of the active template, or of `name`.',
+    inputSchema: { type: 'object', properties: { name: STR } } },
+  { name: 'tpl_copy_template', description: 'Copy a template as newName by replaying its recipe — optionally at another size (e.g. 1080×1920 vertical: the design is scaled to fit and tpl_place layers re-anchor to the new frame), length or background.',
+    inputSchema: { type: 'object', required: ['name', 'newName'], properties: { name: STR, newName: STR, width: { type: 'integer' }, height: { type: 'integer' }, mode: { type: 'string', enum: ['pin', 'fit'], default: 'pin', description: 'pin: keep each element near its edge (default); fit: scale the whole design to fit.' }, fps: NUM, duration: NUM, background: COLOR } } },
+  { name: 'tpl_save_recipe', description: `Save a template's recipe to ${path.join(OUT_DIR, 'recipes')}\\<file>.json — a portable, code-free template definition.`,
+    inputSchema: { type: 'object', required: ['file'], properties: { name: { type: 'string', description: 'Template (default: active).' }, file: STR } } },
+  { name: 'tpl_load_recipe', description: 'Build a template in the open pack from a saved recipe file, optionally renamed / resized.',
+    inputSchema: { type: 'object', required: ['file'], properties: { file: STR, name: STR, width: { type: 'integer' }, height: { type: 'integer' }, mode: { type: 'string', enum: ['pin', 'fit'], default: 'pin' }, duration: NUM, background: COLOR } } },
+);
+
+H.tpl_recipe = async ({ name }) => {
+  const r = readRecipe(await keyOf(name));
+  if (!r) return ok(`No recipe recorded for ${name ?? 'this template'} (only templates built through these functions have one).`);
+  return ok(`${r.template.name}: ${r.calls.length} calls\n${r.calls.map((c, i) => `${String(i + 1).padStart(3)}. ${c.tool} ${JSON.stringify(c.args)}`).join('\n')}`);
+};
+H.tpl_copy_template = async ({ name, newName, ...size }) => {
+  const r = readRecipe(await keyOf(name));
+  if (!r) throw new Error(`No recipe for "${name}", so it cannot be copied (it was not built through these functions).`);
+  const { W, Hh, failed } = await buildFromRecipe(r, { name: newName, ...size });
+  return ok(`"${newName}" (${W}×${Hh}) rebuilt from ${r.calls.length} calls of "${name}".${failed.length ? `\nSkipped:\n${failed.join('\n')}` : ''}`);
+};
+H.tpl_save_recipe = async ({ name, file }) => {
+  const r = readRecipe(await keyOf(name));
+  if (!r) throw new Error(`No recipe for ${name ?? 'the active template'}.`);
+  const out = path.join(RECIPE_DIR, `${file.replace(/\.json$/i, '')}.json`);
+  fs.mkdirSync(RECIPE_DIR, { recursive: true });
+  fs.writeFileSync(out, JSON.stringify(r, null, 1));
+  return ok(`Saved ${r.calls.length} calls to ${out}.`);
+};
+H.tpl_load_recipe = async ({ file, name, ...size }) => {
+  const f = fs.existsSync(file) ? file : path.join(RECIPE_DIR, `${file.replace(/\.json$/i, '')}.json`);
+  if (!fs.existsSync(f)) throw new Error(`No recipe file ${f}.`);
+  const r = JSON.parse(fs.readFileSync(f, 'utf8'));
+  const { W, Hh, failed } = await buildFromRecipe(r, { name: name ?? r.template.name, ...size });
+  return ok(`Built "${name ?? r.template.name}" (${W}×${Hh}) from ${r.calls.length} calls.${failed.length ? `\nSkipped:\n${failed.join('\n')}` : ''}`);
+};
+
+/** Record a successful building call into the active template's recipe. */
+async function record(tool, args) {
+  if (NOT_RECORDED.has(tool) || recording.paused) return;
+  const key = await keyOf();
+  const r = readRecipe(key);
+  if (!r) return; // a template not started with tpl_new has no recipe
+  r.calls.push({ tool, args });
+  writeRecipe(key, r);
+}
+const recording = { paused: false };
+
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const fn = H[req.params.name];
   if (!fn) return { content: [{ type: 'text', text: `Unknown tool ${req.params.name}` }], isError: true };
   try {
-    const args = req.params.name === 'tpl_palette' ? req.params.arguments ?? {} : resolveColors(req.params.arguments ?? {}, lib().palette);
-    return await fn(args);
+    const rawArgs = req.params.arguments ?? {};
+    const args = req.params.name === 'tpl_palette' ? rawArgs : resolveColors(rawArgs, lib().palette);
+    // Replays inside copy / load call the handlers directly, so they never record twice.
+    const res = await fn(args);
+    if (!res?.isError) {
+      if (req.params.name === 'tpl_new') {
+        writeRecipe(await keyOf(rawArgs.name), { template: { name: rawArgs.name, width: rawArgs.width ?? 1920, height: rawArgs.height ?? 1080, fps: rawArgs.fps ?? 60, duration: rawArgs.duration, background: rawArgs.background ?? '#14213D' }, calls: [] });
+      } else if (req.params.name === 'tpl_copy_template' || req.params.name === 'tpl_load_recipe') {
+        // The new template's recipe is the source's, at the new size it was built at.
+        const src = req.params.name === 'tpl_copy_template' ? readRecipe(await keyOf(rawArgs.name)) : JSON.parse(fs.readFileSync(fs.existsSync(rawArgs.file) ? rawArgs.file : path.join(RECIPE_DIR, `${rawArgs.file.replace(/\.json$/i, '')}.json`), 'utf8'));
+        const comp = await activeComp();
+        if (src && !rawArgs.width && !rawArgs.height) writeRecipe(await keyOf(), { template: { ...src.template, name: comp.name, duration: comp.durationSeconds }, calls: src.calls });
+      } else if (req.params.name === 'tpl_delete_template') {
+        try { fs.unlinkSync(recipeFile(await keyOf(rawArgs.name))); } catch { /* none */ }
+      } else {
+        await record(req.params.name, rawArgs);
+      }
+    }
+    return res;
   } catch (err) {
     return { content: [{ type: 'text', text: String(err?.message ?? err) }], isError: true };
   }
