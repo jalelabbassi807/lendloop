@@ -19,11 +19,14 @@ import { layerStyleEffectId, LAYER_STYLE_COLOR_PARAMS, LAYER_STYLE_NUMBER_PARAMS
 import { effectPropPath, parseColorChannels } from '@core/effects/effects';
 import { glassPropPath } from '@core/effects/glassResolve';
 import { GLASS_PROPERTIES, STYLE_FIELDS } from '@core/engine/effectFieldSpecs';
-import { memberWrites } from '@core/engine/propRefs';
+import { compTime, memberWrites } from '@core/engine/propRefs';
+import { numbersOfValue } from '@core/mirror/trackIndex';
+import { fittedBoxFor } from '@core/template/mediaSlots';
+import type { SlotFit } from '@core/template/templateTypes';
 import { activePlayheadSeconds, apiColorOfHex } from '@core/engine/trackWrites';
 import type { MaskPath } from '@core/effects/mask';
 import { activeCompRootId } from '@core/scene/activeComp';
-import { build3DPrimitive, buildMedia, isSvgAsset, readSvgText, type Primitive3DKind } from '@core/scene/layerBuilders';
+import { build3DPrimitive, buildMedia, buildMediaSlot, isSvgAsset, readSvgText, type Primitive3DKind } from '@core/scene/layerBuilders';
 import type { PrimitiveSpec } from '@core/scene/primitiveLayer';
 import { documentMirror } from '@stores/documentMirror';
 import { engineIdle } from '@core/engine/engineInstance';
@@ -432,6 +435,41 @@ export async function insertAssetLayer(session: AiEngineSession, asset: Imported
   const id = await pasteFragment(session, comp, b.build(), made.id);
   made.report();
   return id;
+}
+
+/** An empty template media slot (layerBuilders.ts `buildMediaSlot`), inserted with ONE `pasteLayers`. */
+export async function insertMediaSlot(
+  session: AiEngineSession, name: string,
+  box: { x: number; y: number; width: number; height: number }, fit: 'contain' | 'cover' | 'native',
+): Promise<string | null> {
+  const comp = activeCompRootId() as string;
+  const b = new FragmentBuilder({ idPrefix: 'ai' });
+  const id = buildMediaSlot(b, insertFrame(comp), name, box, fit);
+  return pasteFragment(session, comp, b.build(), id);
+}
+
+/**
+ * Fill a template media slot with an imported asset: swap the slot layer's
+ * source (keeping its box), and answer the box the source should take inside
+ * the AUTHORED slot rect under the slot's fit policy (mediaSlots.ts
+ * `fittedBoxFor`) — the same framing as the Essential Graphics panel's fill.
+ * Null box = the source size or slot rect is unknown (the slot keeps its box).
+ */
+export async function fillMediaSlot(
+  session: AiEngineSession, nodeId: string, asset: ImportedAsset,
+): Promise<{ width: number; height: number } | null> {
+  const paths = ['layer/slotFit', 'layer/slotWidth', 'layer/slotHeight'];
+  const res = await session.query({ type: 'getPropertyValues', props: paths.map((path) => ({ layer: nodeId, path })), time: compTime(0), evaluated: false });
+  const byPath = new Map(res.values.map((v) => [v.prop.path, v.value]));
+  const num = (p: string): number | undefined => { const n = numbersOfValue(byPath.get(p))[0]; return n !== undefined && n > 0 ? n : undefined; };
+  const fitValue = byPath.get('layer/slotFit');
+  const stored = fitValue?.kind === 'choice' ? fitValue.value : 'contain';
+  const fit: SlotFit = stored === 'cover' || stored === 'native' ? stored : 'contain';
+  await session.apply([{ type: 'replaceLayerSource', layer: nodeId, source: asset.id, keepSize: true } as Command], 'Fill media slot');
+  const w = asset.metadata?.width, h = asset.metadata?.height;
+  const sw = num('layer/slotWidth'), sh = num('layer/slotHeight');
+  if (!w || !h || !sw || !sh) return null;
+  return fittedBoxFor({ width: Math.round(w * (asset.interpret?.par ?? 1)), height: h }, { width: sw, height: sh }, fit);
 }
 
 /**

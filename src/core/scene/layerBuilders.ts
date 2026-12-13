@@ -1496,6 +1496,24 @@ export function buildMedia(
   return { id, report: () => {} };
 }
 
+/**
+ * A template MEDIA SLOT: an image layer with no source yet, sized to the slot
+ * rect, carrying the slot rect and fit policy (`slotW`/`slotH`/`slotFit` →
+ * `layer/slotWidth|slotHeight|slotFit`) so whatever clip later fills it is
+ * framed the way the template author meant (mediaSlots.ts). Returns its id.
+ */
+export function buildMediaSlot(
+  sink: LayerSink, frame: InsertFrame, name: string,
+  box: { x: number; y: number; width: number; height: number }, fit: 'contain' | 'cover' | 'native',
+): string {
+  const node = makeNode('image', name);
+  placeInFrame(node, frame, { customW: box.width, customH: box.height, exactSize: true });
+  const t = node.components.find((c) => c.type === 'Transform');
+  if (t) Object.assign(t.props, { x: box.x, y: box.y, src: '', assetId: '', slotFit: fit, slotW: box.width, slotH: box.height });
+  sink.addChild(frame.comp, node);
+  return node.id;
+}
+
 /** {@link insertMedia}'s image / video layer (native size, scaled down to fit; PAR) laid into `sink`; returns its id. */
 export function buildFootage(sink: LayerSink, frame: InsertFrame, asset: ImportedAsset, at?: { x: number; y: number }): string {
   const kind = asset.type === 'video' ? 'video' : 'image';

@@ -1194,6 +1194,42 @@ export const setTemplateFieldsDef: AiToolDef = {
   },
 };
 
+export const createMediaSlotDef: AiToolDef = {
+  name: 'create_media_slot',
+  kind: 'write',
+  description:
+    "A template MEDIA SLOT (After Effects' placeholder / a MOGRT media replacement): an empty image layer at x/y " +
+    '(centre, comp px) sized width×height, where whoever fills the template drops their own clip or picture. ' +
+    'fit decides how a dropped source is framed: cover fills the box and crops (default), contain shows all of it, ' +
+    'native keeps its pixel size. Expose it with set_template_fields kind "media" so it appears in the fill-in panel.',
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['name', 'x', 'y', 'width', 'height'],
+    properties: {
+      id: { type: 'string', description: 'Optional handle for later calls in the same batch.' },
+      name: { type: 'string' },
+      x: { type: 'number' }, y: { type: 'number' },
+      width: { type: 'number', minimum: 1 }, height: { type: 'number', minimum: 1 },
+      fit: { type: 'string', enum: ['cover', 'contain', 'native'], default: 'cover' },
+    },
+  },
+};
+
+export const fillMediaSlotDef: AiToolDef = {
+  name: 'fill_media_slot',
+  kind: 'write',
+  description:
+    'Put an imported image or video (assetId from list_assets) into a media slot layer, framed by the slot\'s fit — ' +
+    'what filling the slot in the Essential Graphics panel does.',
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['nodeId', 'assetId'],
+    properties: { nodeId: { type: 'string' }, assetId: { type: 'string' } },
+  },
+};
+
 export const applyPresetDef: AiToolDef = {
   name: 'apply_preset',
   kind: 'write',
@@ -1678,6 +1714,8 @@ export const WRITE_TOOL_DEFS: readonly AiToolDef[] = [
   updateMaskDef,
   updateCompositionDef,
   setTemplateFieldsDef,
+  createMediaSlotDef,
+  fillMediaSlotDef,
   applyPresetDef,
   createPuppetRigDef,
   setPuppetPinKeyframesDef,

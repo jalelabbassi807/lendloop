@@ -92,7 +92,7 @@ import { isPrimitiveMeshType, type PrimitiveSpec } from '@core/scene/primitiveLa
 import { parseCssColor } from '@core/text/cssColor';
 import {
   addMaskFromPath, addPathOperator, addTextAnimatorGroup, applyLayerTiming, convertSvgLayer, ensurePathOperator, importAssetBytes,
-  insertAssetLayer, insertModelPlaceholder, insertPrimitive3DLayer, insertSvgMarkupLayer, patchLayerStyle, patchPathOperator, patchTextAnimator,
+  fillMediaSlot, insertAssetLayer, insertMediaSlot, insertModelPlaceholder, insertPrimitive3DLayer, insertSvgMarkupLayer, patchLayerStyle, patchPathOperator, patchTextAnimator,
   pathOperators, textAnimators, patchMask, keyMaskPath, removeMask, type LayerTimingSeconds, type MaskPatch,
 } from './hostWrites';
 import { flicksToSeconds, secondsToFlicks, type BezierPath, type Command, type PropertyWrite } from '@motion/engine-api';
@@ -2241,6 +2241,30 @@ const setTemplateFields: AiTool['handler'] = async (input, ctx) => {
   return ok(`Template has ${fields.length} exposed field(s): ${fields.map((f) => `${f.label} (${f.kind})`).join(', ')}.`);
 };
 
+const createMediaSlot: AiTool['handler'] = async (input, ctx) => {
+  const { id: alias, name, x, y, width, height, fit = 'cover' } = input as {
+    id?: string; name: string; x: number; y: number; width: number; height: number; fit?: 'contain' | 'cover' | 'native';
+  };
+  const id = await insertMediaSlot(ctx.engine, name, { x, y, width, height }, fit);
+  if (!id) return fail('Created the media slot but could not resolve its layer id.');
+  bindAlias(ctx, alias, id);
+  return ok(`Media slot "${name}" (${width}×${height}, fit ${fit}) at ${x},${y} with id '${id}'. ` +
+    `Expose it with set_template_fields: kind "media", target {nodeId:'${id}', componentType:'Transform', prop:'src'}, fit "${fit}".`, { id });
+};
+
+const fillMediaSlotTool: AiTool['handler'] = async (input, ctx) => {
+  const { nodeId, assetId } = input as { nodeId: string; assetId: string };
+  if (!await ctx.scene.has(nodeId)) return fail(await unknownNode(ctx, nodeId));
+  const asset = useAssetStore.getState().assets.find((a) => a.id === assetId);
+  if (!asset) {
+    const avail = useAssetStore.getState().assets.map((a) => a.id).join(', ') || '(none imported)';
+    return fail(`No imported asset with id '${assetId}'. Import it first (import_media), then list_assets. Available ids: ${avail}.`);
+  }
+  const box = await fillMediaSlot(ctx.engine, nodeId, asset);
+  if (box) await updateLayer({ nodeId, width: Math.round(box.width), height: Math.round(box.height) }, ctx);
+  return ok(`Filled '${nodeId}' with "${asset.name}"${box ? `, framed ${Math.round(box.width)}×${Math.round(box.height)} in its slot` : ''}.`);
+};
+
 const getTemplateFields: AiTool['handler'] = async (_input, ctx) => {
   const fields = await ctx.comp.templateFields();
   return ok(fields.length ? JSON.stringify({ fields }) : JSON.stringify({ fields: [], note: 'This composition is not a template yet.' }));
@@ -3140,7 +3164,7 @@ const addPathMorph: AiTool['handler'] = async (input, ctx) => {
 export const ENGINE_ROUTED_TOOLS: ReadonlySet<string> = new Set([
   'create_layer', 'delete_layer', 'reparent_layer', 'reorder_layer', 'set_audio', 'paint_strokes', 'update_layer',
   'set_keyframes', 'remove_keyframes', 'set_easing', 'set_expression', 'set_layer_timing',
-  'add_effect', 'update_effect', 'update_effect_param', 'update_composition', 'set_template_fields', 'apply_preset',
+  'add_effect', 'update_effect', 'update_effect_param', 'update_composition', 'set_template_fields', 'create_media_slot', 'fill_media_slot', 'apply_preset',
   'set_spring', 'set_motion_blur', 'create_precomp', 'set_time_remap', 'set_light', 'set_shadow_stack',
   'create_puppet_rig', 'set_puppet_pin_keyframes', 'pose_skeleton',
   // B5 finish: text animators, masks, media, SVG, path operators, rigs, layer
@@ -3168,6 +3192,8 @@ const HANDLERS: Record<string, AiTool['handler']> = {
   recolor_lottie_vector: recolorLottieVectorHandler,
   describe_scene: describeScene,
   get_template_fields: getTemplateFields,
+  create_media_slot: createMediaSlot,
+  fill_media_slot: fillMediaSlotTool,
 
   read_tracks: readTracks,
   evaluate_at: evaluateAt,

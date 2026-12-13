@@ -1,0 +1,32 @@
+[
+  {"tool":"tpl_open_pack","args":{"name":"Ducky Templates"}},
+  {"tool":"tpl_delete_template","args":{"name":"Gameplay Frame","missingOk":true}},
+  {"tool":"tpl_new","args":{"name":"Gameplay Frame","duration":5,"background":"#14213D"}},
+  {"tool":"tpl_background","args":{"id":"Backdrop","colors":["#1E3160","#14213D","#0B1328"],"kind":"radial"}},
+  {"tool":"tpl_shape","args":{"id":"Border","shape":"rect","x":960,"y":500,"width":1360,"height":785,"cornerRadius":28,"fill":"$yellow"}},
+  {"tool":"tpl_media_slot","args":{"id":"Gameplay","x":960,"y":500,"width":1320,"height":745,"fit":"cover","label":"Gameplay clip","placeholder":"#0B1328"}},
+  {"tool":"tpl_text","args":{"id":"Title","text":"BEST MOMENTS","x":960,"y":975,"size":84,"weight":900,"color":"$yellow","stroke":"$navy","strokeWidth":10}},
+  {"tool":"tpl_icon","args":{"id":"Play","icon":"play","x":290,"y":975,"size":70,"color":"$orange"}},
+  {"tool":"tpl_align","args":{"ids":["Play"],"edge":"left_of","to":"Title","gap":24}},
+
+  {"tool":"tpl_animate","args":{"id":"Border","preset":"zoom_in","at":0,"duration":0.5,"from":0.85}},
+  {"tool":"tpl_animate","args":{"id":"Gameplay frame","preset":"zoom_in","at":0,"duration":0.5,"from":0.85}},
+  {"tool":"tpl_animate","args":{"id":"Gameplay","preset":"zoom_in","at":0.05,"duration":0.5,"from":0.85}},
+  {"tool":"tpl_animate","args":{"id":"Title","preset":"letters_in","at":0.4,"duration":0.5}},
+  {"tool":"tpl_animate","args":{"id":"Play","preset":"pop_in","at":0.6,"duration":0.4}},
+  {"tool":"tpl_loop","args":{"id":"Play","motion":"pulse","speed":1,"amount":0.08}},
+
+  {"tool":"tpl_expose","args":{"id":"Title","label":"Title","kind":"text"}},
+  {"tool":"tpl_expose","args":{"id":"Border","label":"Border colour","kind":"color"}},
+  {"tool":"tpl_fields","args":{}},
+  {"tool":"tpl_save","args":{}},
+  {"tool":"tpl_preview","args":{"at":2.0,"size":960}},
+
+  {"tool":"tpl_import","args":{"paths":["E:\\AI\\intro-work\\clips\\shot1.mp4","E:\\AI\\intro-work\\clips\\shot3.mp4"]}},
+  {"tool":"tpl_media","args":{"id":"Gameplay","media":"shot1.mp4"}},
+  {"tool":"tpl_preview","args":{"at":2.0,"size":960}},
+  {"tool":"tpl_batch","args":{"format":"png","at":0.9,"rows":[
+    {"fileName":"frame-elim","values":{"Gameplay clip":"shot1.mp4","Title":"FIRST ELIMINATION"}},
+    {"fileName":"frame-glide","values":{"Gameplay clip":"shot3.mp4","Title":"SKY DIVE","Border colour":"#FF7A1A"}}
+  ]}}
+]

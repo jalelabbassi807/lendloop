@@ -250,6 +250,21 @@ tools.push(
     inputSchema: { type: 'object', required: ['rows'], properties: { rows: { type: 'array', maxItems: 100, items: { type: 'object', required: ['values'], properties: { values: { type: 'object' }, fileName: STR } } }, format: { type: 'string', enum: ['mov', 'mp4', 'png'], default: 'mp4' }, at: NUM } } },
 );
 
+tools.push(
+  { name: 'tpl_media_slot', description:
+      'A MEDIA SLOT: a box (x/y centre, width × height) where whoever uses the template drops their own video or picture. ' +
+      'fit: cover fills the box and crops (default), contain shows the whole clip, native keeps its pixel size. ' +
+      '`label` also makes it an editable field. `placeholder` draws a frame behind it, so the empty slot shows in previews.',
+    inputSchema: { type: 'object', required: ['id', 'x', 'y', 'width', 'height'], properties: {
+      id: ID, x: NUM, y: NUM, width: NUM, height: NUM, fit: { type: 'string', enum: ['cover', 'contain', 'native'], default: 'cover' },
+      label: { type: 'string', description: 'Field label, e.g. "Gameplay clip".' },
+      placeholder: { ...COLOR, description: 'Colour of a frame drawn behind the slot (omit for none).' }, ...TIMING } } },
+  { name: 'tpl_import', description: 'Bring video / image / audio files into the pack by full path, so slots can use them. Premation asks the user to Allow once per call: import everything you need in ONE call.',
+    inputSchema: { type: 'object', required: ['paths'], properties: { paths: { type: 'array', minItems: 1, maxItems: 20, items: STR } } } },
+  { name: 'tpl_media', description: 'Put an imported clip or picture into a media slot. `media` = the file name (as imported), its path, or its asset id.',
+    inputSchema: { type: 'object', required: ['id', 'media'], properties: { id: ID, media: STR } } },
+);
+
 // ── saved library: palette colours and text styles ──────────────────────────
 const LIB_FILE = path.join(OUT_DIR, 'template-library.json');
 function lib() {
@@ -666,13 +681,14 @@ H.tpl_loop = async ({ id, motion, speed = 0.5, amount }) => {
   const w = `(time * ${speed} * 2 * Math.PI)`;
   const set = (prop, expression) => call('set_expression', { nodeId: l.id, prop, expression });
   if (motion === 'none') {
-    for (const p of ['y', 'rotation', 'scale', 'x', 'opacity']) await set(p, '').catch(() => {});
+    for (const p of ['y', 'rotation', 'scaleX', 'scaleY', 'x', 'opacity']) await set(p, '').catch(() => {});
     return ok(`"${id}": loops removed.`);
   }
   if (motion === 'float') await set('y', `value + Math.sin(${w}) * ${amount ?? 12}`);
   if (motion === 'sway') await set('rotation', `value + Math.sin(${w}) * ${amount ?? 6}`);
   if (motion === 'spin') await set('rotation', `value + time * ${speed} * 360`);
-  if (motion === 'pulse') await set('scale', `value * (1 + Math.sin(${w}) * ${amount ?? 0.05})`);
+  // Expressions address scaleX / scaleY (not the uniform scale track).
+  if (motion === 'pulse') for (const p of ['scaleX', 'scaleY']) await set(p, `value * (1 + Math.sin(${w}) * ${amount ?? 0.05})`);
   if (motion === 'wiggle') { await set('x', `wiggle(${speed * 4}, ${amount ?? 6})`); await set('y', `wiggle(${speed * 4}, ${amount ?? 6})`); }
   if (motion === 'blink') await set('opacity', `Math.sin(${w}) > 0 ? value : 0`);
   return ok(`"${id}": ${motion} loop (${speed}/s${amount !== undefined ? `, ${amount}` : ''}).`);
@@ -742,6 +758,43 @@ H.tpl_motion_blur = async ({ on, ids = [], shutterAngle = 180 }) => {
   return ok(`Motion blur ${on ? 'on' : 'off'}${ids.length ? ` (${ids.join(', ')})` : ''}.`);
 };
 
+// ── media slots ──────────────────────────────────────────────────────────────
+H.tpl_media_slot = async (a) => {
+  await ensureUnique(a.id);
+  if (a.placeholder) {
+    await H.tpl_shape({ id: `${a.id} frame`, shape: 'rect', x: a.x, y: a.y, width: a.width, height: a.height, fill: a.placeholder, start: a.start, end: a.end });
+  }
+  await call('create_media_slot', { name: a.id, x: a.x, y: a.y, width: a.width, height: a.height, fit: a.fit ?? 'cover' });
+  const l = await layer(a.id);
+  await setTiming(l.id, a.start, a.end);
+  if (a.label) {
+    await call('set_template_fields', { mode: 'merge', fields: [{ id: `${a.id}_media`, label: a.label, kind: 'media', group: 'Media', default: '', fit: a.fit ?? 'cover', target: { nodeId: l.id, componentType: 'Transform', prop: 'src' } }] });
+  }
+  return ok(`Media slot "${a.id}" ${a.width}×${a.height} at ${a.x},${a.y} (fit ${a.fit ?? 'cover'})${a.label ? `, field "${a.label}"` : ''}${a.placeholder ? `, frame "${a.id} frame"` : ''}.`);
+};
+
+H.tpl_import = async ({ paths }) => {
+  const missing = paths.filter((p) => !fs.existsSync(p));
+  if (missing.length) throw new Error(`Not found: ${missing.join(', ')}`);
+  await call('import_media', { paths, placeOnTimeline: false });
+  return ok(`Imported ${paths.length} file(s): ${paths.map((p) => path.basename(p)).join(', ')}. Use them with tpl_media.`);
+};
+
+async function assetFor(media) {
+  const r = json(await call('list_assets'));
+  const assets = r.assets ?? [];
+  const base = path.basename(media);
+  const a = assets.find((x) => x.id === media || x.name === media || x.name === base || x.name === base.replace(/\.[^.]+$/, ''));
+  if (!a) throw new Error(`"${media}" is not imported yet. Imported: ${assets.map((x) => x.name).join(', ') || '(none)'} — use tpl_import first.`);
+  return a;
+}
+
+H.tpl_media = async ({ id, media }) => {
+  const l = await layer(id);
+  const a = await assetFor(media);
+  return ok(await call('fill_media_slot', { nodeId: l.id, assetId: a.id }));
+};
+
 // ── using a template ─────────────────────────────────────────────────────────
 async function fieldList() {
   return json(await call('get_template_fields')).fields ?? [];
@@ -751,6 +804,12 @@ H.tpl_fields = async () => {
   return ok(f.length ? f.map((x) => `${x.id} — "${x.label}" (${x.kind}) default ${JSON.stringify(x.default)}`).join('\n') : 'This template has no editable fields yet (tpl_expose).');
 };
 async function writeField(f, value) {
+  if (f.kind === 'media' || f.kind === 'image') {
+    // A media slot: the value is an imported file name / path / asset id.
+    const asset = await assetFor(String(value));
+    await call('fill_media_slot', { nodeId: f.target.nodeId, assetId: asset.id });
+    return;
+  }
   for (const t of [f.target, ...(f.alsoTargets ?? [])]) {
     const patch = f.kind === 'text' ? { text: String(value) }
       : f.kind === 'color' ? { [t.prop === 'stroke' ? 'stroke' : 'fill']: String(value) }
@@ -775,7 +834,8 @@ H.tpl_fill = async ({ values }) => {
 };
 H.tpl_reset = async () => {
   const fields = await fieldList();
-  for (const f of fields) await writeField(f, f.default);
+  // Media slots keep their last clip: an empty slot has no source to go back to.
+  for (const f of fields) if (f.kind !== 'media' && f.kind !== 'image') await writeField(f, f.default);
   return ok(`Reset ${fields.length} field(s) to their defaults.`);
 };
 H.tpl_batch = async ({ rows, format = 'mp4', at }) => {

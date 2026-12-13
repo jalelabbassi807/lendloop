@@ -114,14 +114,13 @@ Node 26.13, npm 11.20. `npm install`, `build:local`, `electron:compile` clean.
 
 ## Template MCP (2026-12-13)
 
-`bridge/template-mcp/` (`premation-templates` in `.mcp.json`): 40 functions to build
+`bridge/template-mcp/` (`premation-templates` in `.mcp.json`): 43 functions to build
 After Effects-style templates by calling functions with parameters, no code:
 shapes, text, icons, backgrounds, animation presets, editable (Essential Graphics)
 fields, preview, export (ProRes 4444 + alpha / mp4 / png). Backed by a new Premation
 tool, `set_template_fields` (replace / merge / remove). Proven by
 `bridge/tests/template-mcp/lower-third.json` (30 calls → animated lower third with
-6 fields, exported 300 frames in 18 s). Media slots still missing (no placeholder
-image layer over MCP).
+6 fields, exported 300 frames in 18 s). Media slots: create_media_slot / fill_media_slot in Premation, tpl_media_slot / tpl_import / tpl_media in the MCP (filling needs the user to Allow the import).
 
 ## Next step
 

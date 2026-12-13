@@ -64,6 +64,16 @@ Layout moves keyframed motion with the layer, so it works before or after animat
 | `tpl_camera(move, at, duration)` | 3D camera moves (push_in, drift_parallax, whip_pan, …) |
 | `tpl_motion_blur(on, ids?)` | Motion blur |
 
+### Media slots (drop-in footage)
+
+| Function | What it does |
+|---|---|
+| `tpl_media_slot(id, x, y, width, height, fit?, label?, placeholder?)` | A box where the template's user drops a clip or picture. fit cover / contain / native. `label` makes it an editable field; `placeholder` draws a frame behind it |
+| `tpl_import(paths)` | Bring files into the pack. Premation asks the user to Allow once per call, so import everything in one call |
+| `tpl_media(id, media)` | Put an imported file (name, path or asset id) into a slot, framed by its fit |
+
+Media fields also work in `tpl_fill` and `tpl_batch` (value = an imported file name).
+
 ### Using a template
 
 | Function | What it does |
@@ -91,5 +101,6 @@ node bridge/mcp-call.mjs --server templates script bridge/tests/template-mcp/low
 
 - New Premation tool `set_template_fields` (replace / merge / remove), so a
   composition's Essential Graphics fields can be set over MCP.
-- Media slots (drop-in footage) are not available yet: they need a placeholder
-  image layer, which the bridge cannot create.
+- New Premation tools `create_media_slot` and `fill_media_slot` (an empty image
+  layer carrying the slot rect and fit; filling swaps its source and fits it), and
+  `get_template_fields`.
