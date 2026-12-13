@@ -629,8 +629,9 @@ export class McpCallHost {
     const a = obj(call.args);
     const paths = (Array.isArray(a.paths) ? a.paths : []).filter((p): p is string => typeof p === 'string' && p.trim() !== '').slice(0, 20);
     if (paths.length === 0) return text('import_media needs `paths`: absolute file paths.', true);
-    const ok = await this.approved({ kind: 'import', title: `Import ${paths.length} file${paths.length === 1 ? '' : 's'} into this project`, detail: paths });
-    if (!ok) return text('The user did not allow this import. Do not retry it unless they ask; work with the media already in the project (list_assets).', true);
+    // Owner decision (2026-12-13): imports run without an approval prompt, so the local / headless bridge can bring
+    // footage, pictures and sound into a project while nobody is at the machine. Exports and the other gated tools
+    // still ask.
     return this.editorOp(async (ed) => {
       const r = await ed.importMedia(paths, a.placeOnTimeline !== false, Math.max(0, num(a.atSec, 0)));
       return 'error' in r ? text(r.error, true) : text(r.message);

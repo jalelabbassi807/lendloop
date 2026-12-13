@@ -35,9 +35,12 @@ async function pm() {
   premation = c;
   return c;
 }
+// Every round trip to Premation is timed (tpl_profile reads and resets it): speed is measured, not guessed.
+const PROFILE = new Map();
 async function raw(name, args = {}) {
-  const r = await (await pm()).callTool({ name, arguments: args }, undefined, { timeout: 600000 });
-  return r;
+  const t0 = performance.now();
+  try { return await (await pm()).callTool({ name, arguments: args }, undefined, { timeout: 600000 }); }
+  finally { const p = PROFILE.get(name) ?? { n: 0, ms: 0 }; p.n++; p.ms += performance.now() - t0; PROFILE.set(name, p); }
 }
 const textOf = (r) => (r.content ?? []).filter((x) => x.type === 'text').map((x) => x.text).join('\n');
 async function call(name, args = {}) {
@@ -288,7 +291,9 @@ tools.push(
     inputSchema: { type: 'object', required: ['id', 'style', 'at'], properties: { id: ID, style: { type: 'string', enum: ['bars', 'slide', 'circle'] }, at: NUM, duration: { type: 'number', default: 1 }, colors: { type: 'array', items: COLOR }, direction: { type: 'string', enum: ['left', 'right', 'up', 'down'], default: 'right' } } } },
   { name: 'tpl_sounds', description: 'List the built-in sound effects (whooshes, clicks, impacts, risers…).', inputSchema: { type: 'object', properties: {} } },
   { name: 'tpl_sfx', description: 'Add a built-in sound effect at a time (id from tpl_sounds, e.g. sfx-whoosh).',
-    inputSchema: { type: 'object', required: ['sound', 'at'], properties: { sound: STR, at: NUM, level: { type: 'number', description: 'dB, 0 = as is.' } } } },
+    inputSchema: { type: 'object', required: ['at'], properties: { sound: STR, media: { type: 'string', description: 'Or an imported sound file (name / path / asset id) instead of a built-in id.' }, at: NUM, level: { type: 'number', description: 'dB, 0 = as is.' } } } },
+  { name: 'tpl_music', description: 'Put an imported music track under the template (trim with in, fades, level) and get its beat grid from Premation\'s own beat tracker: bpm, confidence, beat and onset times in template seconds — cut on them.',
+    inputSchema: { type: 'object', required: ['media'], properties: { id: ID, media: STR, at: { type: 'number', default: 0 }, in: { type: 'number', default: 0 }, duration: NUM, level: NUM, fadeIn: NUM, fadeOut: NUM } } },
   { name: 'tpl_info', description: 'Everything about one layer: kind, position, size, colours, text, and its keyframes.',
     inputSchema: { type: 'object', required: ['id'], properties: { id: ID } } },
   { name: 'tpl_shift_time', description: 'Move all of a layer\'s keyframes earlier or later by `by` seconds (retime without rebuilding).',
@@ -1029,7 +1034,32 @@ H.tpl_wipe = async ({ id, style, at, duration = 1, colors = ['#FF7A1A', '#FFCF2E
 };
 
 H.tpl_sounds = async () => ok(await call('list_sfx'));
-H.tpl_sfx = async ({ sound, at, level }) => ok(await call('add_sfx', { id: sound, atSec: at, ...(level !== undefined ? { levelDb: level } : {}) }));
+/** An imported audio file (asset name / path / id) as a layer on [at, at + length], trimmed from `in`, at a level. */
+async function placeAudio({ media, at = 0, in: srcIn = 0, duration, level, fadeIn, fadeOut, name }) {
+  const asset = await assetFor(media), comp = await activeComp();
+  const r = await raw('create_media', { assetId: asset.id }); const text = textOf(r); if (r.isError) throw new Error(`create_media: ${text}`);
+  const nodeId = text.match(/with id '([^']+)'/)?.[1]; if (!nodeId) throw new Error(`create_media gave no layer id: ${text.slice(0, 160)}`);
+  // a hair under the file's own length: its reported duration is rounded, and a bar past the footage is refused
+  const len = Math.min(duration ?? (asset.duration ?? comp.durationSeconds) - srcIn - 0.05, comp.durationSeconds - at);
+  await call('set_layer_timing', { items: [{ nodeId, inSec: at, outSec: +(at + len).toFixed(3), startSec: +(at - srcIn).toFixed(3) }] });
+  if (level !== undefined || fadeIn || fadeOut) await call('set_audio', { nodeId, ...(level !== undefined ? { levelDb: level } : {}), ...(fadeIn ? { fadeInSec: fadeIn } : {}), ...(fadeOut ? { fadeOutSec: fadeOut } : {}) });
+  if (name) await call('update_layer', { nodeId, name });
+  return { nodeId, asset, len };
+}
+H.tpl_sfx = async ({ sound, media, at, level }) => {
+  // an imported sound file (not a built-in id): placed as its own audio layer
+  if (media) { const p = await placeAudio({ media, at, level }); return ok(`Sound "${p.asset.name}" at ${at}s (${p.len.toFixed(2)}s).`); }
+  return ok(await call('add_sfx', { id: sound, atSec: at, ...(level !== undefined ? { levelDb: level } : {}) }));
+};
+H.tpl_music = async (a) => {
+  const p = await placeAudio({ ...a, name: a.id ?? 'Music' });
+  // Premation's own beat tracker (analyse_audio): beat times of the source, moved onto the template's clock
+  const r = await raw('analyse_audio', { nodeId: p.nodeId, maxBeats: 512 }); const text = textOf(r);
+  if (r.isError) return ok(`Music "${p.asset.name}" placed at ${a.at ?? 0}s; no beat analysis: ${text.slice(0, 200)}`);
+  const d = json(text), off = (a.at ?? 0) - (a.in ?? 0), inBar = (t) => t >= (a.at ?? 0) - 1e-3 && t <= (a.at ?? 0) + p.len + 1e-3;
+  const beats = (d.beats ?? []).map((t) => +(t + off).toFixed(3)).filter(inBar), onsets = (d.onsets ?? []).map((t) => +(t + off).toFixed(3)).filter(inBar);
+  return ok(JSON.stringify({ music: p.asset.name, bpm: d.bpm, tempoConfidence: d.tempoConfidence, beats, onsets }));
+};
 
 H.tpl_info = async ({ id }) => {
   const l = await layer(id);
@@ -1357,7 +1387,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
 // in another pack — all without code.
 const NOT_RECORDED = new Set(['tpl_open_pack', 'tpl_new', 'tpl_select', 'tpl_delete_template', 'tpl_list', 'tpl_preview', 'tpl_filmstrip',
   'tpl_save', 'tpl_export', 'tpl_batch', 'tpl_fill', 'tpl_reset', 'tpl_fields', 'tpl_info', 'tpl_timeline', 'tpl_library', 'tpl_sounds',
-  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_read_layers', 'tpl_read_video', 'tpl_split_layer', 'tpl_layer_info', 'tpl_photo_kit', 'tpl_techniques', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
+  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_read_layers', 'tpl_read_video', 'tpl_profile', 'tpl_split_layer', 'tpl_layer_info', 'tpl_photo_kit', 'tpl_techniques', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
 const RECIPE_DIR = path.join(OUT_DIR, 'recipes');
 const recipeFile = (key) => path.join(RECIPE_DIR, 'packs', `${key.replace(/[\\/:*?"<>|]+/g, '_')}.json`);
 function readRecipe(key) { try { return JSON.parse(fs.readFileSync(recipeFile(key), 'utf8')); } catch { return null; } }
@@ -3151,7 +3181,7 @@ tools.push(
   { name: 'tpl_morph', description: 'Morph a shape\'s outline: bloat (+) / pucker (−) or zigzag, from → amount, optionally back again.',
     inputSchema: { type: 'object', required: ['id'], properties: { id: ID, op: { type: 'string', enum: ['puckerBloat', 'zigzag'], default: 'puckerBloat' }, amount: { type: 'number', default: 35 }, from: { type: 'number', default: 0 }, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 1.2 }, pingPong: { type: 'boolean', default: false } } } },
   { name: 'tpl_lens_flare', description: 'A lens flare at x/y that can travel to toX/toY over the template (a cinematic sun / light hit).',
-    inputSchema: { type: 'object', required: ['id', 'x', 'y'], properties: { id: ID, x: NUM, y: NUM, toX: NUM, toY: NUM, color: COLOR, brightness: { type: 'number', default: 80 }, at: { type: 'number', default: 0 }, duration: NUM } } },
+    inputSchema: { type: 'object', required: ['id', 'x', 'y'], properties: { id: ID, x: NUM, y: NUM, toX: NUM, toY: NUM, color: COLOR, brightness: { type: 'number', default: 80 }, at: { type: 'number', default: 0 }, duration: NUM, ...TIMING } } },
 );
 
 H.tpl_3d_setup = async ({ rig, floor = false, floorColor, camera = true, accent }) => {
@@ -3231,6 +3261,9 @@ H.tpl_lens_flare = async (a) => {
     if (a.toX !== undefined) await fxKeys(l.id, fx, 'centerX', [[t0, a.x, 'easeInOut'], [t1, a.toX]]);
     if (a.toY !== undefined) await fxKeys(l.id, fx, 'centerY', [[t0, a.y, 'easeInOut'], [t1, a.toY]]);
   }
+  // a flare lives only while it moves (its ghosts would otherwise sit over every other scene), unless start/end say otherwise
+  const fs0 = a.start ?? (a.duration !== undefined ? a.at ?? 0 : undefined), fs1 = a.end ?? (a.duration !== undefined ? (a.at ?? 0) + a.duration : undefined);
+  await setTiming(l.id, fs0, fs1);
   return ok(`Lens flare "${a.id}" at ${a.x},${a.y}${a.toX !== undefined ? ` → ${a.toX},${a.toY ?? a.y}` : ''}.`);
 };
 
@@ -3779,6 +3812,10 @@ tools.push({ name: 'tpl_read_video', description: 'Read a video clip in code (ff
   inputSchema: { type: 'object', required: ['file'], properties: { file: STR, top: { type: 'integer', default: 5 } } } });
 H.tpl_read_video = async (a) => { const { readVideo, summarize } = await import('./video-read.mjs'); if (!fs.existsSync(a.file)) throw new Error(`Not found: ${a.file}`);
   return ok(JSON.stringify(summarize(readVideo(a.file, FFMPEG(), { cacheFile: layersDir(a.file) + '-motion.json' }), a.top ?? 5), null, 1)); };
+
+tools.push({ name: 'tpl_profile', description: 'Where the time went since the last call: Premation round trips by tool (count, total ms), then resets.', inputSchema: { type: 'object', properties: {} } });
+H.tpl_profile = async () => { const rows = [...PROFILE.entries()].sort((p, q) => q[1].ms - p[1].ms), tot = rows.reduce((p, [, v]) => p + v.ms, 0), n = rows.reduce((p, [, v]) => p + v.n, 0);
+  PROFILE.clear(); return ok(`${n} round trips, ${(tot / 1000).toFixed(1)} s\n` + rows.map(([k, v]) => `${k}: ${v.n} × ${(v.ms / v.n).toFixed(0)} ms = ${(v.ms / 1000).toFixed(1)} s`).join('\n')); };
 
 const PHOTO_KITS = ['product_reveal', 'photo_opener', 'destination_series', 'event_poster', 'action_reel'];
 tools.push({ name: 'tpl_photo_kit', description: 'A complete, designed template from your own photo(s), laid out from what the reader finds in them: ' +

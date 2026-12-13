@@ -240,16 +240,13 @@ describe('approvals and project operations', () => {
     expect(seen).toEqual([false, true]);
   });
 
-  it('imports only after the user allows it', async () => {
+  it('imports without asking (owner decision: the headless bridge imports while nobody is at the machine)', async () => {
     const ed = editor();
-    const denied = setup({ editor: ed.ops, approve: async () => false });
-    const r = await denied.call('import_media', { paths: ['C:/a.png'] });
-    expect(r.isError).toBe(true);
-    expect(textOf(r)).toMatch(/did not allow/);
-    expect(ed.calls).toEqual([]);
-    const allowed = setup({ editor: ed.ops, approve: async () => true });
-    expect(textOf(await allowed.call('import_media', { paths: ['C:/a.png'] }))).toBe('Imported 1');
+    let asked = 0;
+    const host = setup({ editor: ed.ops, approve: async () => { asked++; return false; } });
+    expect(textOf(await host.call('import_media', { paths: ['C:/a.png'] }))).toBe('Imported 1');
     expect(ed.calls).toEqual(['import:C:/a.png']);
+    expect(asked).toBe(0);
   });
 
   it('places imported media at the time the call names, 0 by default — not at the user\'s playhead (The Last Blade)', async () => {
