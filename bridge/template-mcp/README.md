@@ -12,6 +12,14 @@ Claude Code ──MCP──▶ bridge/template-mcp/server.mjs ──MCP──▶
 Registered in `.mcp.json` as `premation-templates`. Premation must be running
 (`bridge/start-premation.ps1` on Windows, `bridge/start-premation.sh` on Linux).
 
+## Fastest start: kits
+
+`tpl_kit(kind, name, texts?, colors?, width?, height?, duration?)` builds a complete animated
+template with editable fields in one call: **lower_third, subscribe, title_card, chapter,
+end_screen, stinger, social_handle, countdown**. texts: title, subtitle (number / left / right where
+they apply); colors: primary, secondary, dark, light. A kit is an ordinary template with a recipe,
+so every function below refines it (`tpl_edit_step`, `tpl_retheme`, `tpl_copy_template` to 9:16…).
+
 ## Functions
 
 | Function | What it does |
@@ -145,7 +153,7 @@ design: `tpl_animate {"id":"Name bar","preset":"slide_in","at":0.1,"direction":"
 
 `bridge/tests/template-mcp/lower-third.json` builds a complete lower third
 (bars, name, subtitle, icon, in/out animation, six editable fields) from 30
-function calls; `subscribe.json`, `gameplay-frame.json`, `level-up.json`, `stats-card.json`, `recipes.json` and `recipe-edits.json` exercise the other functions (palette, styles,
+function calls; `subscribe.json`, `gameplay-frame.json`, `level-up.json`, `stats-card.json`, `recipes.json`, `recipe-edits.json` and `kits.json` exercise the other functions (palette, styles,
 layout, group, stagger, loops, reveal, line, repeater, fill and a two-row batch).
 Run one without Claude:
 

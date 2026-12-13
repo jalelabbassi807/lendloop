@@ -908,7 +908,9 @@ H.tpl_progress_bar = async (a) => {
 H.tpl_particles = async (a) => {
   await ensureUnique(a.id);
   const comp = await activeComp();
-  await call('create_layer', { kind: 'adjustment', name: a.id, x: comp.width / 2, y: comp.height / 2, width: comp.width, height: comp.height });
+  // Generated particles draw on a transparent layer of their own; only sparkles needs the picture below (an adjustment layer).
+  if (a.kind === 'sparkles') await call('create_layer', { kind: 'adjustment', name: a.id, x: comp.width / 2, y: comp.height / 2, width: comp.width, height: comp.height });
+  else await call('create_layer', { kind: 'shape', shape: 'rect', name: a.id, x: comp.width / 2, y: comp.height / 2, width: comp.width, height: comp.height, fill: 'none' });
   const l = await layer(a.id);
   const amt = a.amount ?? 50, c = a.color;
   const fx = {
@@ -1471,6 +1473,181 @@ H.tpl_retheme = async ({ colors }) => {
 H.tpl_retime = async ({ factor }) => {
   const { next, failed } = await rebuildWith((r) => { r.calls = r.calls.map((c) => ({ ...c, args: c.tool === 'tpl_loop' ? { ...c.args, speed: (c.args.speed ?? 0.5) / factor } : retimeArgs(c.args, factor) })); r.template.duration = Math.round(r.template.duration * factor * 1000) / 1000; return r; });
   return ok(`Retimed ×${factor}: now ${next.template.duration}s.${skipped(failed)}`);
+};
+
+// ── starter kits: a whole template in one call ───────────────────────────────
+const KITS = ['lower_third', 'subscribe', 'title_card', 'chapter', 'end_screen', 'stinger', 'social_handle', 'countdown'];
+/** A kit's recipe for a W×H frame. Texts and colours come from the call; layout uses tpl_place so it fits any size. */
+function kitRecipe(kind, o) {
+  const W = o.width, Hh = o.height, u = Math.min(W, Hh) / 1080;          // u: 1 at 1080p
+  const c = { primary: '#FFCF2E', secondary: '#FF7A1A', dark: '#14213D', light: '#FAFAF7', ...o.colors };
+  const t = o.texts ?? {};
+  const R = (n) => Math.round(n * u);
+  const D = o.duration;
+  const calls = [];
+  const add = (tool, args) => calls.push({ tool, args });
+  const outAt = Math.max(0.6, D - 0.6);
+  switch (kind) {
+    case 'lower_third': {
+      add('tpl_shape', { id: 'Bar', shape: 'rect', x: R(420), y: Hh - R(210), width: R(640), height: R(100), cornerRadius: R(10), fill: c.primary });
+      add('tpl_shape', { id: 'Tick', shape: 'rect', x: R(92), y: Hh - R(210), width: R(18), height: R(100), fill: c.secondary });
+      add('tpl_text', { id: 'Name', text: t.title ?? 'YOUR NAME', x: R(130), y: Hh - R(208), size: R(54), weight: 900, color: c.dark, align: 'left' });
+      add('tpl_fit_text', { id: 'Name', maxWidth: R(560), minSize: R(24) });
+      add('tpl_shape', { id: 'Sub bar', shape: 'rect', x: R(370), y: Hh - R(128), width: R(540), height: R(52), cornerRadius: R(8), fill: c.dark });
+      add('tpl_text', { id: 'Subtitle', text: t.subtitle ?? 'WHAT YOU DO', x: R(130), y: Hh - R(127), size: R(30), weight: 700, color: c.light, align: 'left', tracking: 2 });
+      add('tpl_fit_text', { id: 'Subtitle', maxWidth: R(480), minSize: R(16) });
+      add('tpl_animate', { id: 'Tick', preset: 'grow_y', at: 0, duration: 0.35 });
+      add('tpl_animate', { id: 'Bar', preset: 'slide_in', at: 0.1, duration: 0.5, direction: 'left', distance: R(120) });
+      add('tpl_text_fx', { id: 'Name', effect: 'words_in', at: 0.3, duration: 0.4 });
+      add('tpl_animate', { id: 'Sub bar', preset: 'slide_in', at: 0.35, duration: 0.45, direction: 'left', distance: R(120) });
+      add('tpl_animate', { id: 'Subtitle', preset: 'fade_in', at: 0.55, duration: 0.3 });
+      add('tpl_stagger', { ids: ['Subtitle', 'Name'], preset: 'fade_out', at: outAt - 0.15, step: 0.05, duration: 0.25 });
+      add('tpl_stagger', { ids: ['Sub bar', 'Bar'], preset: 'slide_out', at: outAt - 0.1, step: 0.1, duration: 0.4, direction: 'left', distance: R(120) });
+      add('tpl_animate', { id: 'Tick', preset: 'shrink_y', at: outAt + 0.3, duration: 0.25 });
+      add('tpl_expose', { id: 'Name', label: 'Name', kind: 'text' });
+      add('tpl_expose', { id: 'Subtitle', label: 'Subtitle', kind: 'text' });
+      add('tpl_expose', { id: 'Bar', label: 'Main colour', kind: 'color' });
+      add('tpl_expose', { id: 'Tick', label: 'Accent colour', kind: 'color' });
+      break;
+    }
+    case 'subscribe': {
+      add('tpl_shape', { id: 'Button', shape: 'rect', x: W / 2 - R(80), y: Hh - R(170), width: R(420), height: R(104), cornerRadius: R(52), fill: c.secondary });
+      add('tpl_text', { id: 'Label', text: t.title ?? 'SUBSCRIBE', x: W / 2 - R(80), y: Hh - R(168), size: R(48), weight: 900, color: c.light });
+      add('tpl_fit_box', { box: 'Button', text: 'Label', padX: R(56), minWidth: R(300) });
+      add('tpl_shape', { id: 'Bell bg', shape: 'ellipse', x: W / 2 + R(220), y: Hh - R(170), width: R(104), height: R(104), fill: c.primary });
+      add('tpl_icon', { id: 'Bell', icon: 'bell', x: W / 2 + R(220), y: Hh - R(170), size: R(60), color: c.dark });
+      add('tpl_text', { id: 'Channel', text: t.subtitle ?? 'YOURCHANNEL', x: W / 2, y: Hh - R(275), size: R(34), weight: 800, color: c.light, tracking: 6, shadow: true });
+      add('tpl_group', { id: 'Callout', children: ['Button', 'Label', 'Bell bg', 'Bell'] });
+      add('tpl_animate', { id: 'Callout', preset: 'slide_in', at: 0, duration: 0.55, direction: 'down', distance: R(240) });
+      add('tpl_reveal', { id: 'Channel', style: 'wipe_right', at: 0.3, duration: 0.4 });
+      add('tpl_animate', { id: 'Button', preset: 'pulse', at: 1.4, duration: 0.3, amount: 0.92 });
+      add('tpl_animate', { id: 'Bell', preset: 'wiggle_rotate', at: 1.8, duration: 0.7, amount: 18 });
+      add('tpl_animate', { id: 'Channel', preset: 'fade_out', at: outAt - 0.1, duration: 0.3 });
+      add('tpl_animate', { id: 'Callout', preset: 'slide_out', at: outAt, duration: 0.45, direction: 'down', distance: R(240) });
+      add('tpl_expose', { id: 'Label', label: 'Button text', kind: 'text' });
+      add('tpl_expose', { id: 'Channel', label: 'Channel name', kind: 'text' });
+      add('tpl_expose', { id: 'Button', label: 'Button colour', kind: 'color' });
+      break;
+    }
+    case 'title_card': {
+      add('tpl_background', { id: 'Backdrop', colors: [c.dark, '#0B1328'], kind: 'radial' });
+      add('tpl_particles', { id: 'Sparkles', kind: 'stars', amount: 30, color: c.primary });
+      add('tpl_text', { id: 'Kicker', text: t.subtitle ?? 'EPISODE 1', x: W / 2, y: Hh / 2 - R(130), size: R(40), weight: 800, color: c.secondary, tracking: 10 });
+      add('tpl_text', { id: 'Title', text: t.title ?? 'YOUR TITLE', x: W / 2, y: Hh / 2, size: R(150), weight: 900, color: c.primary, stroke: c.dark, strokeWidth: R(10) });
+      add('tpl_fit_text', { id: 'Title', maxWidth: W * 0.86, minSize: R(48) });
+      add('tpl_line', { id: 'Rule', x1: W / 2 - R(260), y1: Hh / 2 + R(110), x2: W / 2 + R(260), y2: Hh / 2 + R(110), color: c.secondary, width: R(8), drawAt: 0.5, drawDuration: 0.5 });
+      add('tpl_text_fx', { id: 'Kicker', effect: 'tracking_in', at: 0.1, duration: 0.5 });
+      add('tpl_text_fx', { id: 'Title', effect: 'scale_letters', at: 0.25, duration: 0.6 });
+      add('tpl_text_fx', { id: 'Title', effect: 'color_sweep', at: 1.3, duration: 0.8, color: c.light });
+      add('tpl_animate', { id: 'Title', preset: 'zoom_in', at: 0.25, duration: D - 0.25, from: 0.96 });
+      add('tpl_stagger', { ids: ['Rule', 'Kicker', 'Title'], preset: 'fade_out', at: outAt, step: 0.06, duration: 0.3 });
+      add('tpl_expose', { id: 'Title', label: 'Title', kind: 'text' });
+      add('tpl_expose', { id: 'Kicker', label: 'Kicker', kind: 'text' });
+      add('tpl_expose', { id: 'Title', label: 'Title colour', kind: 'color' });
+      break;
+    }
+    case 'chapter': {
+      add('tpl_background', { id: 'Backdrop', colors: [c.dark] });
+      add('tpl_shape', { id: 'Stripe', shape: 'rect', x: W / 2, y: Hh / 2, width: W * 1.5, height: R(360), fill: '#0B1328', rotation: -8 });
+      add('tpl_text', { id: 'Number', text: t.number ?? '01', x: W / 2 - R(420), y: Hh / 2, size: R(300), weight: 900, color: c.primary });
+      add('tpl_shape', { id: 'Rule', shape: 'rect', x: W / 2 - R(200), y: Hh / 2, width: R(10), height: R(240), fill: c.secondary });
+      add('tpl_text', { id: 'Tag', text: t.subtitle ?? 'CHAPTER', x: W / 2 - R(150), y: Hh / 2 - R(80), size: R(38), weight: 800, color: c.primary, align: 'left', tracking: 10 });
+      add('tpl_text', { id: 'Title', text: t.title ?? 'THE BEGINNING', x: W / 2 - R(150), y: Hh / 2 + R(30), size: R(110), weight: 900, color: c.light, align: 'left' });
+      add('tpl_fit_text', { id: 'Title', maxWidth: W / 2 + R(100), minSize: R(40) });
+      add('tpl_animate', { id: 'Stripe', preset: 'slide_in', at: 0, duration: 0.55, direction: 'right', distance: W });
+      add('tpl_animate', { id: 'Number', preset: 'zoom_in', at: 0.15, duration: 0.4, from: 1.5 });
+      add('tpl_animate', { id: 'Rule', preset: 'grow_y', at: 0.3, duration: 0.4 });
+      add('tpl_text_fx', { id: 'Tag', effect: 'tracking_in', at: 0.45, duration: 0.4 });
+      add('tpl_text_fx', { id: 'Title', effect: 'words_in', at: 0.55, duration: 0.5 });
+      add('tpl_stagger', { ids: ['Title', 'Tag', 'Rule', 'Number'], preset: 'fade_out', at: outAt, step: 0.05, duration: 0.25 });
+      add('tpl_expose', { id: 'Number', label: 'Number', kind: 'text' });
+      add('tpl_expose', { id: 'Tag', label: 'Tag', kind: 'text' });
+      add('tpl_expose', { id: 'Title', label: 'Title', kind: 'text' });
+      add('tpl_expose', { id: 'Backdrop', label: 'Background', kind: 'color' });
+      break;
+    }
+    case 'end_screen': {
+      add('tpl_background', { id: 'Backdrop', colors: ['#1E3160', c.dark, '#0B1328'], kind: 'radial' });
+      add('tpl_text', { id: 'Heading', text: t.title ?? 'THANKS FOR WATCHING!', x: W / 2, y: R(170), size: R(100), weight: 900, color: c.primary, stroke: c.dark, strokeWidth: R(8) });
+      add('tpl_fit_text', { id: 'Heading', maxWidth: W * 0.9, minSize: R(40) });
+      const bw = Math.min(R(720), W * 0.42), bh = bw * 9 / 16;
+      add('tpl_shape', { id: 'Video left', shape: 'rect', x: W / 2 - bw / 2 - R(30), y: Hh / 2 + R(20), width: bw, height: bh, cornerRadius: R(18), fill: '#0B1328', stroke: c.primary, strokeWidth: R(8) });
+      add('tpl_duplicate', { id: 'Video left', newId: 'Video right', dx: bw + R(60) });
+      add('tpl_text', { id: 'Left label', text: t.left ?? 'NEXT VIDEO', x: W / 2 - bw / 2 - R(30), y: Hh / 2 + R(20) + bh / 2 + R(40), size: R(34), weight: 800, color: c.light, tracking: 6 });
+      add('tpl_duplicate', { id: 'Left label', newId: 'Right label', dx: bw + R(60) });
+      add('tpl_set', { id: 'Right label', text: t.right ?? 'BEST VIDEO' });
+      add('tpl_text', { id: 'Footer', text: t.subtitle ?? 'SUBSCRIBE FOR MORE', x: W / 2, y: Hh - R(90), size: R(34), weight: 800, color: c.light, tracking: 8 });
+      add('tpl_text_fx', { id: 'Heading', effect: 'scale_letters', at: 0.1, duration: 0.6 });
+      add('tpl_stagger', { ids: ['Video left', 'Video right'], preset: 'pop_in', at: 0.5, step: 0.12, duration: 0.45 });
+      add('tpl_stagger', { ids: ['Left label', 'Right label', 'Footer'], preset: 'fade_in', at: 0.9, step: 0.1, duration: 0.3 });
+      add('tpl_loop', { id: 'Heading', motion: 'float', speed: 0.4, amount: R(6) });
+      add('tpl_expose', { id: 'Heading', label: 'Heading', kind: 'text' });
+      add('tpl_expose', { id: 'Left label', label: 'Left label', kind: 'text' });
+      add('tpl_expose', { id: 'Right label', label: 'Right label', kind: 'text' });
+      add('tpl_expose', { id: 'Footer', label: 'Footer', kind: 'text' });
+      add('tpl_expose', { id: 'Heading', label: 'Accent', kind: 'color' });
+      break;
+    }
+    case 'stinger': {
+      add('tpl_wipe', { id: 'Wipe', style: o.style ?? 'bars', at: 0, duration: D, colors: [c.secondary, c.primary, c.light], direction: o.direction ?? 'right' });
+      add('tpl_sfx', { sound: 'sfx-whoosh', at: 0 });
+      break;
+    }
+    case 'social_handle': {
+      add('tpl_shape', { id: 'Pill', shape: 'rect', x: W / 2, y: Hh - R(150), width: R(520), height: R(96), cornerRadius: R(48), fill: c.dark, stroke: c.primary, strokeWidth: R(5) });
+      add('tpl_shape', { id: 'Icon bg', shape: 'ellipse', x: W / 2 - R(210), y: Hh - R(150), width: R(76), height: R(76), fill: c.primary });
+      add('tpl_icon', { id: 'Icon', icon: o.icon ?? 'play', x: W / 2 - R(210), y: Hh - R(150), size: R(42), color: c.dark });
+      add('tpl_text', { id: 'Handle', text: t.title ?? '@yourhandle', x: W / 2 - R(155), y: Hh - R(148), size: R(46), weight: 800, color: c.light, align: 'left' });
+      add('tpl_fit_text', { id: 'Handle', maxWidth: R(900), minSize: R(24) });
+      add('tpl_fit_box', { box: 'Pill', text: 'Handle', padX: R(40), minWidth: R(420) });
+      add('tpl_group', { id: 'Handle group', children: ['Pill', 'Icon bg', 'Icon', 'Handle'] });
+      add('tpl_animate', { id: 'Handle group', preset: 'pop_in', at: 0, duration: 0.45 });
+      add('tpl_text_fx', { id: 'Handle', effect: 'scramble', at: 0.25, duration: 0.6 });
+      add('tpl_loop', { id: 'Icon', motion: 'sway', speed: 0.6, amount: 8 });
+      add('tpl_animate', { id: 'Handle group', preset: 'pop_out', at: outAt, duration: 0.35 });
+      add('tpl_expose', { id: 'Handle', label: 'Handle', kind: 'text' });
+      add('tpl_expose', { id: 'Icon bg', label: 'Icon colour', kind: 'color' });
+      break;
+    }
+    case 'countdown': {
+      add('tpl_background', { id: 'Backdrop', colors: [c.dark, '#0B1328'], kind: 'radial' });
+      const n = o.from ?? 3, each = D / (n + 0.5);
+      for (let i = 0; i < n; i++) {
+        const id = `Count ${n - i}`, at = i * each;
+        add('tpl_shape', { id: `${id} ring`, shape: 'ellipse', x: W / 2, y: Hh / 2, width: R(420), height: R(420), fill: 'none', stroke: i % 2 ? c.secondary : c.primary, strokeWidth: R(16), start: at, end: at + each });
+        add('tpl_text', { id, text: String(n - i), x: W / 2, y: Hh / 2, size: R(300), weight: 900, color: c.light, start: at, end: at + each });
+        add('tpl_animate', { id: `${id} ring`, preset: 'pop_in', at, duration: 0.35 });
+        add('tpl_animate', { id, preset: 'zoom_in', at, duration: 0.35, from: 1.6 });
+        add('tpl_animate', { id, preset: 'fade_out', at: at + each - 0.15, duration: 0.15 });
+      }
+      add('tpl_text', { id: 'Go', text: t.title ?? 'GO!', x: W / 2, y: Hh / 2, size: R(260), weight: 900, color: c.primary, start: n * each });
+      add('tpl_animate', { id: 'Go', preset: 'pop_in', at: n * each, duration: 0.3 });
+      add('tpl_expose', { id: 'Go', label: 'Final word', kind: 'text' });
+      break;
+    }
+    default: throw new Error(`Unknown kit "${kind}". Kits: ${KITS.join(', ')}`);
+  }
+  return calls;
+}
+tools.push({ name: 'tpl_kit', description:
+    `Build a complete, animated template with editable fields in ONE call: ${KITS.join(', ')}. texts: title, subtitle (and number / left / right where they apply); ` +
+    'colors: primary, secondary, dark, light. The result is an ordinary template (recipe included), so every other function can refine it.',
+  inputSchema: { type: 'object', required: ['kind', 'name'], properties: {
+    kind: { type: 'string', enum: KITS }, name: STR, duration: NUM, width: { type: 'integer', default: 1920 }, height: { type: 'integer', default: 1080 }, fps: { type: 'number', default: 60 },
+    texts: { type: 'object', properties: { title: STR, subtitle: STR, number: STR, left: STR, right: STR } },
+    colors: { type: 'object', properties: { primary: COLOR, secondary: COLOR, dark: COLOR, light: COLOR } },
+    icon: { type: 'string', enum: Object.keys(ICONS) }, style: { type: 'string', enum: ['bars', 'slide', 'circle'] }, direction: { type: 'string', enum: ['left', 'right', 'up', 'down'] },
+    from: { type: 'integer', minimum: 1, maximum: 10, description: 'countdown: start number.' }, background: COLOR } } });
+NOT_RECORDED.add('tpl_kit');
+const KIT_LENGTH = { lower_third: 5, subscribe: 4, title_card: 4, chapter: 3.5, end_screen: 10, stinger: 1.2, social_handle: 4, countdown: 4 };
+H.tpl_kit = async (a) => {
+  const width = a.width ?? 1920, height = a.height ?? 1080, duration = a.duration ?? KIT_LENGTH[a.kind];
+  const calls = kitRecipe(a.kind, { ...a, width, height, duration });
+  const recipe = { template: { name: a.name, width, height, fps: a.fps ?? 60, duration, background: a.background ?? '#3A4A6B' }, calls };
+  const { failed } = await buildFromRecipe(recipe, { name: a.name });
+  writeRecipe(await keyOf(a.name), recipe);
+  await call('save_project').catch(() => {});
+  return ok(`Kit "${a.kind}" built as "${a.name}" (${width}×${height}, ${duration}s, ${calls.length} steps).${skipped(failed)}`);
 };
 
 /** Record a successful building call into the active template's recipe. */

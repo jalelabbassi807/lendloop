@@ -1,0 +1,222 @@
+[
+ {
+  "tool": "tpl_open_pack",
+  "args": {
+   "name": "Ducky Kits"
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit lower_third",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "lower_third",
+   "name": "Kit lower_third",
+   "texts": {
+    "title": "DUCKYTHEGAMER",
+    "subtitle": "FORTNITE MOBILE • iPHONE 18 PRO"
+   }
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit subscribe",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "subscribe",
+   "name": "Kit subscribe",
+   "texts": {
+    "title": "SUBSCRIBE",
+    "subtitle": "DUCKYTHEGAMER"
+   }
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit title_card",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "title_card",
+   "name": "Kit title_card",
+   "texts": {
+    "title": "iPHONE 18 PRO",
+    "subtitle": "FORTNITE MOBILE"
+   }
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit chapter",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "chapter",
+   "name": "Kit chapter",
+   "texts": {
+    "number": "02",
+    "title": "FIRST DROP",
+    "subtitle": "CHAPTER"
+   }
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit end_screen",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "end_screen",
+   "name": "Kit end_screen",
+   "texts": {
+    "title": "THANKS FOR WATCHING!"
+   }
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit stinger",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "stinger",
+   "name": "Kit stinger",
+   "texts": {}
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit social_handle",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "social_handle",
+   "name": "Kit social_handle",
+   "texts": {
+    "title": "@duckythegamer"
+   }
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Kit countdown",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "countdown",
+   "name": "Kit countdown",
+   "texts": {
+    "title": "GO!"
+   }
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 6
+  }
+ },
+ {
+  "tool": "tpl_kit",
+  "args": {
+   "kind": "lower_third",
+   "name": "Kit lower_third vertical",
+   "width": 1080,
+   "height": 1920,
+   "texts": {
+    "title": "DUCKYTHEGAMER",
+    "subtitle": "FORTNITE MOBILE • iPHONE 18 PRO"
+   },
+   "colors": {
+    "primary": "#22D3EE",
+    "secondary": "#F472B6"
+   }
+  }
+ },
+ {
+  "tool": "tpl_filmstrip",
+  "args": {
+   "cells": 4
+  }
+ },
+ {
+  "tool": "tpl_save",
+  "args": {}
+ }
+]
