@@ -114,7 +114,7 @@ Node 26.13, npm 11.20. `npm install`, `build:local`, `electron:compile` clean.
 
 ## Template MCP (2026-12-13)
 
-`bridge/template-mcp/` (`premation-templates` in `.mcp.json`): 116 functions (incl. tpl_kit: 44 one-call templates, 6 of them real 3D) to build
+`bridge/template-mcp/` (`premation-templates` in `.mcp.json`): 118 functions (incl. tpl_kit: 44 one-call templates, 6 of them real 3D; tpl_technique: 28 named looks) to build
 After Effects-style templates by calling functions with parameters, no code:
 shapes, text, icons, backgrounds, animation presets, editable (Essential Graphics)
 fields, preview, export (ProRes 4444 + alpha / mp4 / png). Backed by a new Premation
@@ -131,6 +131,8 @@ tool, `set_template_fields` (replace / merge / remove). Proven by
 - `add_camera_move` turns every shape / text layer 3D, so a full-frame background ends up at z 0
   slicing through the 3D scene. The template MCP turns backgrounds back to 2D.
 - `inspect_layers` reports left / right-aligned text as if centred on its x.
+- `add_effect` rejects params the effect catalogue lists: radial-blur `blurType`, motion-tile `scale`
+  ("effect parameter write the engine does not take").
 
 ## Next step
 

@@ -204,6 +204,13 @@ means a palette colour only in colour parameters.
 still camera when a move brings its own, and rebases camera x / y keys that Premation's
 technique library writes as offsets around 0 (an upstream bug, see PLAN_NOTES).
 
+### Named visual techniques (after the Eyecandy technique library)
+
+| Function | What it does |
+|---|---|
+| `tpl_techniques(search?)` | The vocabulary: each technique, what it looks like, when to use it |
+| `tpl_technique(id, technique, target?, at?, duration?, amount?)` | echo_print, step_print, stutter, datamosh, kaleidoscope, tilt_shift, thermal, x_ray, night_vision, pixel_art, dither, ascii, halftone, color_shift, wigglegram, feedback, fisheye, distortions, motion_blur, strobe, vintage, vhs, halation, duplication, mirror, whip_pan, crash_cut, freeze_frame — over everything below, or on one layer |
+
 ### Using a template
 
 | Function | What it does |
@@ -219,7 +226,7 @@ design: `tpl_animate {"id":"Name bar","preset":"slide_in","at":0.1,"direction":"
 
 `bridge/tests/template-mcp/lower-third.json` builds a complete lower third
 (bars, name, subtitle, icon, in/out animation, six editable fields) from 30
-function calls; `subscribe.json`, `gameplay-frame.json`, `level-up.json`, `stats-card.json`, `recipes.json`, `recipe-edits.json`, `highlights.json`, `kits.json`, `kits-gaming.json`, `explainer.json`, `kits-general.json`, `motion.json`, `kits-motion.json`, `three-d.json` and `kits-3d.json` exercise the other functions (palette, styles,
+function calls; `subscribe.json`, `gameplay-frame.json`, `level-up.json`, `stats-card.json`, `recipes.json`, `recipe-edits.json`, `highlights.json`, `kits.json`, `kits-gaming.json`, `explainer.json`, `kits-general.json`, `motion.json`, `kits-motion.json`, `three-d.json`, `kits-3d.json` and `techniques.json` exercise the other functions (palette, styles,
 layout, group, stagger, loops, reveal, line, repeater, fill and a two-row batch).
 Run one without Claude:
 

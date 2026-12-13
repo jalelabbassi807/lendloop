@@ -1325,7 +1325,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
 // in another pack — all without code.
 const NOT_RECORDED = new Set(['tpl_open_pack', 'tpl_new', 'tpl_select', 'tpl_delete_template', 'tpl_list', 'tpl_preview', 'tpl_filmstrip',
   'tpl_save', 'tpl_export', 'tpl_batch', 'tpl_fill', 'tpl_reset', 'tpl_fields', 'tpl_info', 'tpl_timeline', 'tpl_library', 'tpl_sounds',
-  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
+  'tpl_palette', 'tpl_text_style', 'tpl_import', 'tpl_techniques', 'tpl_recipe', 'tpl_copy_template', 'tpl_save_recipe', 'tpl_load_recipe']);
 const RECIPE_DIR = path.join(OUT_DIR, 'recipes');
 const recipeFile = (key) => path.join(RECIPE_DIR, 'packs', `${key.replace(/[\\/:*?"<>|]+/g, '_')}.json`);
 function readRecipe(key) { try { return JSON.parse(fs.readFileSync(recipeFile(key), 'utf8')); } catch { return null; } }
@@ -1484,7 +1484,7 @@ H.tpl_edit_step = async ({ step, args }) => {
 /** Layer ids a call creates (so later calls that use them go with it). */
 const CREATES = new Set(['tpl_background', 'tpl_shape', 'tpl_text', 'tpl_icon', 'tpl_media_slot', 'tpl_line', 'tpl_group', 'tpl_particles', 'tpl_burst', 'tpl_badge', 'tpl_counter', 'tpl_progress_bar', 'tpl_duplicate',
   'tpl_flash', 'tpl_glitch', 'tpl_screen_shake', 'tpl_grade', 'tpl_ticker', 'tpl_callout', 'tpl_highlight', 'tpl_spotlight', 'tpl_split_screen', 'tpl_cursor_click',
-  'tpl_stat', 'tpl_arrow', 'tpl_paragraph', 'tpl_marker', 'tpl_title', 'tpl_transition', 'tpl_slideshow', 'tpl_text_media', 'tpl_kinetic', 'tpl_overlay', 'tpl_3d_text', 'tpl_3d_shape', 'tpl_lens_flare']);
+  'tpl_stat', 'tpl_arrow', 'tpl_paragraph', 'tpl_marker', 'tpl_title', 'tpl_transition', 'tpl_slideshow', 'tpl_text_media', 'tpl_kinetic', 'tpl_overlay', 'tpl_3d_text', 'tpl_3d_shape', 'tpl_lens_flare', 'tpl_technique']);
 function createdIds(c) {
   const id = c.tool === 'tpl_duplicate' ? c.args.newId : c.args.id;
   if (!id || !CREATES.has(c.tool)) return [];
@@ -3023,6 +3023,81 @@ H.tpl_lens_flare = async (a) => {
     if (a.toY !== undefined) await fxKeys(l.id, fx, 'centerY', [[t0, a.y, 'easeInOut'], [t1, a.toY]]);
   }
   return ok(`Lens flare "${a.id}" at ${a.x},${a.y}${a.toX !== undefined ? ` → ${a.toX},${a.toY ?? a.y}` : ''}.`);
+};
+
+// ── named visual techniques (a vocabulary, after the Eyecandy technique library) ─
+// Each technique: a one-line description, when to reach for it, and the effects that make it.
+// Applied over everything below (an adjustment layer) or on one `target` layer, for a time window.
+const TECHNIQUES = {
+  echo_print: ['A trail of the image lingers behind moving things, then catches up (trail printing).', 'dance, sport, fast action', [['echo', (k) => ({ echoTime: -0.035, numEchoes: Math.round(4 + 8 * k), startIntensity: 100, decay: 55, echoOperator: 'Maximum' })]]],
+  step_print: ['Choppy, smeared motion: a low frame rate with echoes, like step-printed film.', 'music videos, dreamy action', [['posterize-time', () => ({ frameRate: 8 })], ['echo', (k) => ({ echoTime: -0.06, numEchoes: Math.round(2 + 4 * k), decay: 50, echoOperator: 'Screen' })]]],
+  stutter: ['Frames repeat and skip: a jittery, glitchy rhythm on the beat.', 'beat drops, energetic edits', [['posterize-time', (k) => ({ frameRate: Math.round(14 - 8 * k) })]]],
+  datamosh: ['Compression-glitch smearing: pixels of one shot bleed into the next.', 'transitions, glitch aesthetics', [['digital-glitch', (k) => ({ amount: Math.round(40 + 50 * k), blockSize: 64, rgbSplit: 0, corruption: Math.round(50 + 40 * k), scanlines: 0, speed: 6, followCompTime: true })], ['turbulent-displace', (k) => ({ amount: Math.round(20 + 40 * k), size: 220, complexity: 2 })]]],
+  kaleidoscope: ['Mirrored, rotating symmetry, like a kaleidoscope.', 'psychedelic intros, abstract loops', [['kaleidoscope', (k) => ({ segments: Math.round(4 + 8 * k), zoom: 120 })]], { spin: ['kaleidoscope', 'rotation', 90] }],
+  tilt_shift: ['A narrow band in focus with blurred top and bottom: the scene reads as a miniature.', 'cities, aerials, crowds', [['tilt-shift', (k) => ({ focusWidth: 220, transition: 260, blurRadius: Math.round(10 + 30 * k), saturation: 140 })]]],
+  thermal: ['Heat-camera colours: cold blues to hot yellows.', 'tech, sci-fi, surveillance', [['gradient-map', () => ({ color1: '#0B0033', color2: '#7A00B5', position2: 40, color3: '#FF5A00', position3: 72, color4: '#FFF34D' })]]],
+  x_ray: ['A ghostly negative glow, like an X-ray.', 'reveals, mystery, product insides', [['invert', () => ({ amount: 100 })], ['tint', () => ({ mapBlack: '#000814', mapWhite: '#9BE7FF', amount: 100 })], ['glow', (k) => ({ radius: Math.round(10 + 30 * k), intensity: 60 })]]],
+  night_vision: ['Green amplified low-light image with noise and scanlines.', 'stealth, surveillance, horror', [['night-vision', (k) => ({ gain: Math.round(200 + 300 * k), noise: 30, scanlines: 40, followCompTime: true })]]],
+  pixel_art: ['The image breaks into big pixels, like an old game.', 'retro, gaming, transitions', [['mosaic', (k) => ({ horizontalBlocks: Math.round(160 - 120 * k), verticalBlocks: Math.round(90 - 68 * k), sharpColors: true })]]],
+  dither: ['Retro ordered-dither colour, like early computer graphics.', 'retro games, lo-fi', [['dither', (k) => ({ method: 'Bayer 4x4', levels: Math.round(8 - 5 * k), pixelSize: Math.round(2 + 4 * k) })]]],
+  ascii: ['The picture re-drawn as text characters.', 'hacker, terminal, tech', [['ascii', (k) => ({ cellSize: Math.round(8 + 10 * k), colorMode: 'Green Terminal' })]]],
+  halftone: ['Printed-comic dots.', 'pop art, comics, posters', [['color-halftone', (k) => ({ radius: Math.round(4 + 10 * k) })]]],
+  color_shift: ['Colours jump to new hues in sudden steps.', 'music beats, surreal moments', [['hue-rotate', () => ({ amount: 0 })]], { steps: ['hue-rotate', 'amount', [0, 120, 240, 60, 300, 180]] }],
+  wigglegram: ['The view jumps between slightly different angles in a fast loop (camera wiggle).', 'portraits, beats, hip-hop', [['transform', () => ({ positionX: 0 })]], { steps: ['transform', 'positionX', [-14, 14]], rate: 8 }],
+  feedback: ['Video feedback: the image repeats into itself, a trailing tunnel.', 'trippy intros, music', [['echo', (k) => ({ echoTime: -0.05, numEchoes: Math.round(6 + 10 * k), decay: 70, echoOperator: 'Screen' })], ['transform', () => ({ scale: 103, rotation: 1.5 })]]],
+  fisheye: ['Wide, bulging lens distortion.', 'skate, action, POV', [['lens-distortion', (k) => ({ curvature: Math.round(30 + 50 * k), chromatic: 20, vignette: 30, fill: true })]]],
+  distortions: ['Liquid warping and wobble.', 'dreams, drugs, transitions', [['turbulent-displace', (k) => ({ amount: Math.round(20 + 80 * k), size: 140, complexity: 3, evolution: 0 })]], { evolve: ['turbulent-displace', 'evolution', 400] }],
+  motion_blur: ['Real smear on everything that moves.', 'speed, energy', [['pixel-motion-blur', (k) => ({ shutterAngle: Math.round(180 + 360 * k), shutterSamples: 16 })]]],
+  strobe: ['Hard flashes on a beat.', 'clubs, drops, impact', [['strobe-light', (k) => ({ strobePeriod: 0.12, strobeDuty: 35, intensity: Math.round(40 + 60 * k), strobeColor: '#FFFFFF' })]]],
+  vintage: ['Old film: sepia, grain, scratches, gate weave.', 'nostalgia, flashbacks', [['old-film', (k) => ({ sepia: Math.round(60 * k), grain: 40, scratches: 40, dust: 40, flicker: 20, weave: 4, vignette: 40, followCompTime: true })]]],
+  vhs: ['VHS tape: colour bleed, tracking errors, noise.', '90s, nostalgia, lo-fi', [['vhs', (k) => ({ amount: Math.round(50 + 50 * k), followCompTime: true })]]],
+  halation: ['A warm glow bleeds around bright areas, like film.', 'cinematic, nights, neon', [['halation', (k) => ({ threshold: 60, radius: 140, amount: Math.round(100 + 250 * k), tint: '#FF6A3D' })]]],
+  duplication: ['The image repeats as a grid of clones.', 'pop, product, rhythm', [['cc-tiler', (k) => ({ scale: Math.round(50 - 25 * k) })]]],
+  mirror: ['The frame folds into a mirror image.', 'symmetry, surreal', [['mirror', () => ({ angle: 0 })]]],
+  whip_pan: ['A violent sideways blur-pan from one moment to the next.', 'transitions, comedy timing', [['directional-blur', () => ({ direction: 90, length: 0 })], ['transform', () => ({ positionX: 0 })]], { whip: true }],
+  crash_cut: ['A crash zoom into the frame, cut on the flash.', 'reveals, punchlines', [['transform', () => ({ scale: 100 })], ['radial-blur', () => ({ amount: 0, quality: 16 })]], { crash: true }],
+  freeze_frame: ['The picture holds still for a beat (up to a second).', 'character intros, punchlines', [['posterize-time', () => ({ frameRate: 1 })]]],
+};
+tools.push(
+  { name: 'tpl_techniques', description: 'The named visual techniques tpl_technique applies, each with what it looks like and when to use it.',
+    inputSchema: { type: 'object', properties: { search: STR } } },
+  { name: 'tpl_technique', description: `Apply a named visual technique over everything below (or on one target layer) for a time window: ${Object.keys(TECHNIQUES).join(', ')}. amount 0–100.`,
+    inputSchema: { type: 'object', required: ['id', 'technique'], properties: { id: ID, technique: { type: 'string', enum: Object.keys(TECHNIQUES) }, target: { type: 'string', description: 'Apply to this layer only (default: everything below).' }, at: { type: 'number', default: 0 }, duration: NUM, amount: { type: 'number', default: 60 } } } },
+);
+H.tpl_techniques = async ({ search }) => {
+  const q = (search ?? '').toLowerCase();
+  const rows = Object.entries(TECHNIQUES).filter(([n, [d, use]]) => !q || `${n} ${d} ${use}`.toLowerCase().includes(q));
+  return ok(rows.map(([n, [d, use]]) => `${n} — ${d} (good for: ${use})`).join('\n') || 'No technique matches.');
+};
+H.tpl_technique = async ({ id, technique, target, at = 0, duration, amount = 60 }) => {
+  const [, , fxList, extra = {}] = TECHNIQUES[technique];
+  const comp = await activeComp();
+  const end = duration !== undefined ? at + duration : comp.durationSeconds;
+  const k = Math.max(0, Math.min(1, amount / 100));
+  let host;
+  if (target) host = await layer(target);
+  else host = await adjustment(id, at, end);
+  const ids = {};
+  for (const [type, params] of fxList) ids[type] = await addFx(host.id, type, params(k));
+  // Motion inside the technique.
+  if (extra.spin && ids[extra.spin[0]]) await fxKeys(host.id, ids[extra.spin[0]], extra.spin[1], [[at, 0, 'linear'], [end, extra.spin[2] * (end - at)]]);
+  if (extra.evolve && ids[extra.evolve[0]]) await fxKeys(host.id, ids[extra.evolve[0]], extra.evolve[1], [[at, 0, 'linear'], [end, extra.evolve[2] * (end - at)]]);
+  if (extra.steps && ids[extra.steps[0]]) {
+    const [type, param, values] = extra.steps; const rate = extra.rate ?? 4;
+    const keys = []; for (let t = at, i = 0; t < end; t += 1 / rate, i++) keys.push([t, values[i % values.length], 'hold']);
+    await fxKeys(host.id, ids[type], param, keys.slice(0, 200));
+  }
+  if (extra.whip) {
+    const mid = (at + end) / 2;
+    await fxKeys(host.id, ids['directional-blur'], 'length', [[at, 0, 'easeIn'], [mid, 160, 'easeOut'], [end, 0]]);
+    await fxKeys(host.id, ids.transform, 'positionX', [[at, 0, 'easeIn'], [mid, -comp.width * 0.4, 'hold'], [mid + 0.001, comp.width * 0.4, 'easeOut'], [end, 0]]);
+  }
+  if (extra.crash) {
+    await fxKeys(host.id, ids.transform, 'scale', [[at, 100, 'easeIn'], [end, 100 + 260 * k]]);
+    await fxKeys(host.id, ids['radial-blur'], 'amount', [[at, 0, 'easeIn'], [end, 80]]);
+    await H.tpl_flash({ id: `${id} flash`, at: Math.max(0, end - 0.08), duration: 0.25 });
+  }
+  return ok(`"${id}": ${technique} ${target ? `on "${target}"` : 'over everything below'} ${at}s → ${end}s at ${amount}%.`);
 };
 
 /** Record a successful building call into the active template's recipe. */

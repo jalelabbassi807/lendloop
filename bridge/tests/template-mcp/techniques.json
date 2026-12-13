@@ -1,0 +1,1752 @@
+[
+ {
+  "tool": "tpl_open_pack",
+  "args": {
+   "name": "Motion Templates"
+  }
+ },
+ {
+  "tool": "tpl_techniques",
+  "args": {}
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech echo_print",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech echo_print",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "ECHO PRINT",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "echo_print",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech step_print",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech step_print",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "STEP PRINT",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "step_print",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech stutter",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech stutter",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "STUTTER",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "stutter",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech datamosh",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech datamosh",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "DATAMOSH",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "datamosh",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech kaleidoscope",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech kaleidoscope",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "KALEIDOSCOPE",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "kaleidoscope",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech tilt_shift",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech tilt_shift",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "TILT SHIFT",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "tilt_shift",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech thermal",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech thermal",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "THERMAL",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "thermal",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech x_ray",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech x_ray",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "X RAY",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "x_ray",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech night_vision",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech night_vision",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "NIGHT VISION",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "night_vision",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech pixel_art",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech pixel_art",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "PIXEL ART",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "pixel_art",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech dither",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech dither",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "DITHER",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "dither",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech ascii",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech ascii",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "ASCII",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "ascii",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech halftone",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech halftone",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "HALFTONE",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "halftone",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech color_shift",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech color_shift",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "COLOR SHIFT",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "color_shift",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech wigglegram",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech wigglegram",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "WIGGLEGRAM",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "wigglegram",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech feedback",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech feedback",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "FEEDBACK",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "feedback",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech fisheye",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech fisheye",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "FISHEYE",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "fisheye",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech distortions",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech distortions",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "DISTORTIONS",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "distortions",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech motion_blur",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech motion_blur",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "MOTION BLUR",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "motion_blur",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech strobe",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech strobe",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "STROBE",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "strobe",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech vintage",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech vintage",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "VINTAGE",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "vintage",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech vhs",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech vhs",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "VHS",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "vhs",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech halation",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech halation",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "HALATION",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "halation",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech duplication",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech duplication",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "DUPLICATION",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "duplication",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech mirror",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech mirror",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "MIRROR",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "mirror",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech whip_pan",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech whip_pan",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "WHIP PAN",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "whip_pan",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech crash_cut",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech crash_cut",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "CRASH CUT",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "crash_cut",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_delete_template",
+  "args": {
+   "name": "Tech freeze_frame",
+   "missingOk": true
+  }
+ },
+ {
+  "tool": "tpl_new",
+  "args": {
+   "name": "Tech freeze_frame",
+   "duration": 2,
+   "background": "#1B2440"
+  }
+ },
+ {
+  "tool": "tpl_animated_bg",
+  "args": {
+   "id": "Bg",
+   "style": "blobs"
+  }
+ },
+ {
+  "tool": "tpl_text",
+  "args": {
+   "id": "Word",
+   "text": "FREEZE FRAME",
+   "x": 960,
+   "y": 540,
+   "size": 150,
+   "weight": 900,
+   "color": "#FFFFFF"
+  }
+ },
+ {
+  "tool": "tpl_animate",
+  "args": {
+   "id": "Word",
+   "preset": "slide_in",
+   "at": 0,
+   "duration": 1.2,
+   "direction": "left",
+   "distance": 500
+  }
+ },
+ {
+  "tool": "tpl_technique",
+  "args": {
+   "id": "FX",
+   "technique": "freeze_frame",
+   "at": 0,
+   "duration": 2,
+   "amount": 70
+  }
+ },
+ {
+  "tool": "tpl_preview",
+  "args": {
+   "at": 0.6,
+   "size": 480
+  }
+ },
+ {
+  "tool": "tpl_save",
+  "args": {}
+ }
+]
