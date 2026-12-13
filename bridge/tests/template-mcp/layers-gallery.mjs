@@ -47,12 +47,13 @@ for (const file of overviewOnly ? [] : inputs) {
   // Compare with the original over white (transparent originals sit on white too).
   const a = rgbaOf(file, tw, th), b = rgbaOf(rebuiltPng, tw, th);
   let err = null;
-  if (a && b) {
+  // ffmpeg cannot composite a layered PSD (it decodes black): no fair reference to compare with.
+  if (a && b && doc.source !== 'psd') {
     let s = 0;
     for (let i = 0; i < tw * th; i++) { const al = a[i * 4 + 3] / 255; for (let c = 0; c < 3; c++) s += Math.abs(a[i * 4 + c] * al + 255 * (1 - al) - b[i * 4 + c]); }
     err = Math.round((s / (tw * th * 3 * 255)) * 1000) / 10;
   }
-  const row = { file, slug, source: doc.source, layers: doc.layers.length, parts: doc.layers.filter((l) => l.part).length, depth: doc.layers.some((l) => l.depth != null), error: err, ms, names: doc.layers.map((l) => l.name) };
+  const row = { file, slug, source: doc.source, layers: doc.layers.length, parts: doc.layers.filter((l) => l.part).length, depth: doc.layers.some((l) => l.depth != null), error: err, ms, names: doc.layers.map((l) => l.name), caption: doc.caption };
   rows.push(row);
   console.log(`${slug.padEnd(30)} ${doc.source.padEnd(5)} layers ${String(row.layers).padStart(3)}  parts ${row.parts}  depth ${row.depth ? 'yes' : 'no '}  error ${err}%  ${(ms / 1000).toFixed(1)}s`);
 }
@@ -65,7 +66,7 @@ const T = 260, ok = rows.filter((r) => !r.failed), body = ok.map((r, i) => {
   return `<image x="10" y="${y}" width="${T}" height="${T}" href="data:image/png;base64,${orig.toString('base64')}"/>` +
     `<image x="${T + 20}" y="${y}" width="${T}" height="${T}" href="data:image/png;base64,${fs.readFileSync(path.join(dir, 'rebuilt.png')).toString('base64')}"/>` +
     `<text x="${2 * T + 34}" y="${y + 24}" font-family="Arial" font-size="18" fill="#fff">${esc(r.slug)}</text>` +
-    `<text x="${2 * T + 34}" y="${y + 50}" font-family="Arial" font-size="15" fill="#bbb">${r.source} · ${r.layers} layers · ${r.parts} parts · depth ${r.depth ? 'yes' : 'no'} · rebuild error ${r.error}% · ${(r.ms / 1000).toFixed(0)} s</text>` +
+    (r.caption ? `<text x="${2 * T + 34}" y="${y + 250}" font-family="Arial" font-size="13" fill="#7dd3fc">${esc(r.caption).slice(0, 90)}</text>` : '') + `<text x="${2 * T + 34}" y="${y + 50}" font-family="Arial" font-size="15" fill="#bbb">${r.source} · ${r.layers} layers · ${r.parts} parts · depth ${r.depth ? 'yes' : 'no'} · rebuild error ${r.error}% · ${(r.ms / 1000).toFixed(0)} s</text>` +
     r.names.slice(0, 9).map((n, j) => `<text x="${2 * T + 34}" y="${y + 80 + j * 19}" font-family="Arial" font-size="13" fill="#999">${esc(n)}</text>`).join('');
 }).join('');
 const SH = ok.length * (T + 10) + 10;

@@ -125,7 +125,7 @@ export const TRACE_PRESETS = {
  * Read a file as layers. Writes layers.json, one SVG + PNG per layer and sheet.png into outDir.
  * @returns the layers document (also in layers.json).
  */
-export async function readLayers(file, { outDir, ffmpeg, trace = 'logo', minArea = 0.004, method = 'auto' } = {}) {
+export async function readLayers(file, { outDir, ffmpeg, trace = 'logo', minArea = 0.004, method = 'auto', semantic = true } = {}) {
   const ext = path.extname(file).toLowerCase();
   fs.mkdirSync(outDir, { recursive: true });
   for (const f of fs.readdirSync(outDir)) if (/^layer-|^sheet\.png$|^layers\.json$|^traced\.svg$/.test(f)) fs.rmSync(path.join(outDir, f));
@@ -146,6 +146,10 @@ export async function readLayers(file, { outDir, ffmpeg, trace = 'logo', minArea
   }
   doc.file = file;
   doc.sheet = path.join(outDir, 'sheet.png');
+  // Names by meaning for pictures read from pixels (PSD / SVG keep their authors' names).
+  if (semantic && (doc.source === 'sam' || doc.source === 'trace')) {
+    try { await (await import('./semantic.mjs')).nameLayers(doc, outDir); } catch (e) { doc.namingError = String(e.message ?? e).slice(0, 200); }
+  }
   writeSheet(doc, file, ffmpeg);
   fs.writeFileSync(path.join(outDir, 'layers.json'), JSON.stringify(doc, null, 1));
   return doc;

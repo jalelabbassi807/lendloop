@@ -225,7 +225,19 @@ One model for every source, on established tools and the models Premation itself
   every layer is traced to vector (**VTracer**).
 - **Depth**: **Depth Anything V2 Small** (Premation's Make 3D model): each layer's median depth (1 = near)
   orders the stack, a piece always above the shape that holds it.
-- Bounds, areas and colours are measured on what **resvg** draws. `method: "trace"` = Image Trace only.
+- **Names by meaning**: **Florence-2 base** (transformers.js, local) captions the picture and detects objects; a
+  layer matching a detected box is named after it ("Hat", "Cat", "Sandal"), a piece inside one at the same depth
+  becomes "Penguin · yellow (bottom left)"; boxes covering the whole frame host nothing. CLIP on bare cut-outs
+  proved wrong more often than right in the gallery and is off by default.
+- Transparent pictures keep their transparency; a **Line art and details** layer holds what the stacked layers
+  do not explain (outlines, eyes, stars); photographic layers are traced in detail.
+- Speed: SAM point pruning (a click on a spot two stable masks already cover is skipped) and model sessions
+  loaded once per process — 16–38 s per picture with naming, from 40–60 s without.
+- Bounds, areas and colours are measured on what **resvg** draws.
+
+Gallery test (`bridge/tests/template-mcp/layers-gallery.mjs`): reads every picture of
+`template-pack/tests/web` (Wikimedia Commons, licences in sources.json) + the brand and PSD / SVG samples,
+rebuilds each from its layers alone and reports the rebuild error. Current: 0.8–7.9 % for all 12. `method: "trace"` = Image Trace only.
 
 Models are found in `~/.premation-bridge/userData/models/<id>/` (or the app's userData); without SAM 2.1
 or depth the reader still works with SlimSAM and stacking order.

@@ -19,6 +19,9 @@ import { spawnSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
 const ort = require('onnxruntime-node');
 
+// Model sessions load once per process (the template server lives for the whole session).
+const sessions = new Map();
+const session = (file) => { if (!sessions.has(file)) sessions.set(file, ort.InferenceSession.create(file)); return sessions.get(file); };
 const IN = 1024, MASK = 256, MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
 
 export function samModelDir() {
@@ -80,7 +83,7 @@ export async function samSession(img, which = 'auto') {
   const s2 = which === 'slim' ? null : sam2ModelDir(), t0 = Date.now();
   if (which === 'sam2' && !s2) return null;
   if (s2) {
-    const enc = await ort.InferenceSession.create(path.join(s2, 'vision_encoder.onnx')), dec = await ort.InferenceSession.create(path.join(s2, 'mask_decoder.onnx'));
+    const enc = await session(path.join(s2, 'vision_encoder.onnx')), dec = await session(path.join(s2, 'mask_decoder.onnx'));
     const { px, sx, sy } = normalised(img, IN, false);
     const e = await enc.run({ pixel_values: new ort.Tensor('float32', px, [1, 3, IN, IN]) });
     const decode = async (points) => {
@@ -93,7 +96,7 @@ export async function samSession(img, which = 'auto') {
       lowAt: (x, y) => [((x + 0.5) * sx) / 4 - 0.5, ((y + 0.5) * sy) / 4 - 0.5], highAt: (x, y) => [(x + 0.5) * sx - 0.5, (y + 0.5) * sy - 0.5], highR: IN };
   }
   const dir = samModelDir();
-  const enc = await ort.InferenceSession.create(path.join(dir, 'vision_encoder_quantized.onnx')), dec = await ort.InferenceSession.create(path.join(dir, 'prompt_encoder_mask_decoder_quantized.onnx'));
+  const enc = await session(path.join(dir, 'vision_encoder_quantized.onnx')), dec = await session(path.join(dir, 'prompt_encoder_mask_decoder_quantized.onnx'));
   const { px, sx } = normalised(img, IN, true);
   const e = await enc.run({ pixel_values: new ort.Tensor('float32', px, [1, 3, IN, IN]) });
   const decode = async (points) => {
@@ -111,15 +114,21 @@ export function maskOf(S, cand, w, h) {
   return out;
 }
 
-export async function samProposals(img, { grid = 24, minIou = 0.8, minStability = 0.85, dedupe = 0.75, session, wholeOverParts = true } = {}) {
+export async function samProposals(img, { grid = 24, minIou = 0.8, minStability = 0.85, dedupe = 0.75, session, wholeOverParts = true, prune = true } = {}) {
   const S = session ?? await samSession(img);
   const { w, h } = img;
   // subject_edit.cpp proposal_grid: about `grid` along the long side, half a step in from the edges.
   const step = Math.max(w, h) / grid, nx = Math.max(1, Math.round(w / step)), ny = Math.max(1, Math.round(h / step));
   const f = Math.min(1, 160 / Math.max(w, h)), fw = Math.max(1, Math.round(w * f)), fh = Math.max(1, Math.round(h * f));
   const found = [];
-  for (let gy = 0; gy < ny; gy++) for (let gx = 0; gx < nx; gx++) {
+  // Point pruning: a click on a spot already covered by two stable masks (two granularities) would only
+  // answer the same masks again — skipped. Clicks go coarse-to-fine (every other point first) so early
+  // masks cover the big regions.
+  const cover = new Uint8Array(fw * fh); let skipped = 0;
+  const order = []; for (let pass = 0; pass < 2; pass++) for (let gy = 0; gy < ny; gy++) for (let gx = 0; gx < nx; gx++) if (((gx + gy) % 2 === 0) === (pass === 0)) order.push([gx, gy]);
+  for (const [gx, gy] of order) {
     const p = [(gx + 0.5) * w / nx, (gy + 0.5) * h / ny];
+    if (prune && cover[Math.min(fh - 1, Math.floor(p[1] * f)) * fw + Math.min(fw - 1, Math.floor(p[0] * f))] >= 2) { skipped++; continue; }
     for (const c of await S.decode([p])) {
       if (c.iou < minIou) continue;
       // Stability (SAM's automatic mask generator): the mask barely changes between logit thresholds −1 and +1.
@@ -128,6 +137,7 @@ export async function samProposals(img, { grid = 24, minIou = 0.8, minStability 
       if (!cnt || hi / Math.max(1, lo) < minStability) continue;
       if (!on[Math.min(fh - 1, Math.floor(p[1] * f)) * fw + Math.min(fw - 1, Math.floor(p[0] * f))]) continue; // the click is inside its own mask
       found.push({ point: p, iou: c.iou, stab: hi / lo, on, count: cnt, cand: c });
+      for (let i = 0; i < on.length; i++) if (on[i] && cover[i] < 255) cover[i]++;
     }
   }
   found.sort((a, b) => b.iou * b.stab - a.iou * a.stab || b.count - a.count);
@@ -142,12 +152,12 @@ export async function samProposals(img, { grid = 24, minIou = 0.8, minStability 
     if (!dup) kept.push(fd);
   }
   const uniq = [...new Set(kept)];
-  return { masks: uniq.map((k) => ({ point: k.point, iou: k.iou, stability: k.stab, mask: maskOf(S, k.cand, w, h) })), encMs: S.encMs, clicks: nx * ny, model: S.model };
+  return { masks: uniq.map((k) => ({ point: k.point, iou: k.iou, stability: k.stab, mask: maskOf(S, k.cand, w, h) })), encMs: S.encMs, clicks: nx * ny - skipped, skipped, model: S.model };
 }
 
 // ── depth ────────────────────────────────────────────────────────────────────
 export async function depthMap(img, file) {
-  const s = await ort.InferenceSession.create(file);
+  const s = await session(file);
   const N = 518, { w, h, rgba } = img, x = new Float32Array(3 * N * N);
   for (let y = 0; y < N; y++) for (let xx = 0; xx < N; xx++) {
     const sx = Math.min(w - 1, Math.max(0, ((xx + 0.5) * w) / N - 0.5)), sy = Math.min(h - 1, Math.max(0, ((y + 0.5) * h) / N - 0.5));
@@ -304,11 +314,15 @@ async function redraw(S2, mask, w, h) {
 export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, parts = true, crops = false, details = true }) {
   const img = decodeRgba(file, ffmpeg);
   const { w, h, rgba } = img, n = w * h;
+  const tm = {}; let tmark = Date.now(); const lap = (k) => { const t = Date.now(); tm[k] = (tm[k] ?? 0) + t - tmark; tmark = t; };
   const S = await samSession(img, 'slim');
   const S2 = await samSession(img, 'sam2');
+  lap('encode');
   const sam = await samProposals(img, { grid, session: S, wholeOverParts: false });
+  lap('proposals');
   const dm = depthModelFile();
   const depth = dm ? await depthMap(img, dm) : null;
+  lap('depth');
   // Objects, largest first (a later, smaller mask lies on top of an earlier, larger one). A mask spanning
   // three frame edges and a third of the frame is the background itself, not an object on it.
   const edgesOf = (m) => { let t = 0, b = 0, l = 0, r = 0; for (let x = 0; x < w; x++) { t += m[x]; b += m[(h - 1) * w + x]; } for (let y = 0; y < h; y++) { l += m[y * w]; r += m[y * w + w - 1]; } return [t / w, b / w, l / h, r / h].filter((v) => v > 0.5).length; };
@@ -378,6 +392,7 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
     objs = [...objs, ...extra];
   }
   // SAM 2.1 redraws every proposal it can (its 1024² masks follow the picture's edges far better).
+  lap('filter+parts');
   let redrawn = 0;
   if (S2) for (const o of objs) {
     const r = await redraw(S2, o.mask, w, h);
@@ -385,7 +400,10 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
   }
   // A part's pixels belong to the part, not to its parent.
   for (const o of objs) if (o.part && o.parent != null && objs[o.parent]) { const par = objs[o.parent]; par.mask = par.mask.map((v, i) => (v && !o.mask[i] ? 1 : 0)); }
+  // Redrawn masks keep to the picture's opaque pixels too.
+  for (const o of objs) for (let p = 0; p < n; p++) if (!opaque[p]) o.mask[p] = 0;
   for (const o of objs) if (!o.part) o.mask = dropIslands(o.mask, w, h, 0.05);
+  lap('redraw');
   const owner = new Int32Array(n).fill(-1);
   objs.forEach((m, i) => { for (let p = 0; p < n; p++) if (m.mask[p]) owner[p] = i; });
   // The background's own pixels: owned by nothing and 2 px clear of every object (no edge fringes).
@@ -452,5 +470,6 @@ export async function samLayers(file, { ffmpeg, minVisible = 0.003, grid = 24, p
     }
   }
   layers.forEach((l, z) => { l.z = z; });
-  return { img, layers, depthUsed: !!depth, sam: { model: S2 ? 'SlimSAM-77 proposals, SAM 2.1 tiny masks' : S.model, redrawn, clicks: sam.clicks, objects: sam.masks.length, cropParts, parts: partCount, encoderMs: S.encMs } };
+  lap('assemble');
+  return { img, layers, depthUsed: !!depth, sam: { timings: tm, skipped: sam.skipped, model: S2 ? 'SlimSAM-77 proposals, SAM 2.1 tiny masks' : S.model, redrawn, clicks: sam.clicks, objects: sam.masks.length, cropParts, parts: partCount, encoderMs: S.encMs } };
 }
