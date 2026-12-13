@@ -1,0 +1,13 @@
+[
+  {"tool":"tpl_select","args":{"name":"Lower Third Copy"}},
+  {"tool":"tpl_recipe","args":{}},
+  {"tool":"tpl_edit_step","args":{"step":1,"args":{"fill":"#22D3EE"}}},
+  {"tool":"tpl_retheme","args":{"colors":{"#14213D":"#3B0764","#FF7A1A":"#F472B6"}}},
+  {"tool":"tpl_retime","args":{"factor":0.6}},
+  {"tool":"tpl_shape","args":{"id":"Oops","shape":"ellipse","x":960,"y":540,"width":300,"height":300,"fill":"#FF0000"}},
+  {"tool":"tpl_undo","args":{"steps":1}},
+  {"tool":"tpl_remove_step","args":{"steps":[6]}},
+  {"tool":"tpl_list","args":{}},
+  {"tool":"tpl_filmstrip","args":{"cells":6}},
+  {"tool":"tpl_fields","args":{}}
+]

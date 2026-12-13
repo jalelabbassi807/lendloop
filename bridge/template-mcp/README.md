@@ -118,6 +118,18 @@ template, as function calls — no code.
 | `tpl_copy_template(name, newName, width?, height?, mode?)` | Copy, or rebuild at another size: `pin` keeps each element near its edge (a lower third stays at the bottom of a 9:16 frame), `fit` scales the whole design to fit |
 | `tpl_save_recipe(name?, file)` / `tpl_load_recipe(file, name?, width?, height?)` | A template as a portable JSON file; load it into any pack |
 
+### Editing through the recipe
+
+These rebuild the template from its recipe, so nothing is lost or half-applied.
+
+| Function | What it does |
+|---|---|
+| `tpl_undo(steps?)` / `tpl_rebuild()` | Undo the last calls / rebuild cleanly |
+| `tpl_edit_step(step, args)` | Change one step's parameters (numbers from `tpl_recipe`) |
+| `tpl_remove_step(steps)` | Remove steps, and every later step that uses the layers they made |
+| `tpl_retheme(colors)` | Swap colours everywhere, icons and badges included |
+| `tpl_retime(factor)` | Faster (0.5) or slower (2) — all times and the length |
+
 ### Using a template
 
 | Function | What it does |
@@ -133,7 +145,7 @@ design: `tpl_animate {"id":"Name bar","preset":"slide_in","at":0.1,"direction":"
 
 `bridge/tests/template-mcp/lower-third.json` builds a complete lower third
 (bars, name, subtitle, icon, in/out animation, six editable fields) from 30
-function calls; `subscribe.json`, `gameplay-frame.json`, `level-up.json`, `stats-card.json` and `recipes.json` exercise the other functions (palette, styles,
+function calls; `subscribe.json`, `gameplay-frame.json`, `level-up.json`, `stats-card.json`, `recipes.json` and `recipe-edits.json` exercise the other functions (palette, styles,
 layout, group, stagger, loops, reveal, line, repeater, fill and a two-row batch).
 Run one without Claude:
 

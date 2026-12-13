@@ -1369,6 +1369,110 @@ H.tpl_load_recipe = async ({ file, name, ...size }) => {
   return ok(`Built "${name ?? r.template.name}" (${W}×${Hh}) from ${r.calls.length} calls.${failed.length ? `\nSkipped:\n${failed.join('\n')}` : ''}`);
 };
 
+// ── editing through the recipe: rebuild the template from changed calls ──────
+async function rebuildWith(change) {
+  const key = await keyOf();
+  const r = readRecipe(key);
+  if (!r) throw new Error('This template has no recipe (it was not started with tpl_new), so it cannot be rebuilt.');
+  const next = change(structuredClone(r));
+  const comp = await activeComp();
+  await H.tpl_delete_template({ name: comp.name });
+  const { failed } = await buildFromRecipe(next, { name: comp.name, width: comp.width, height: comp.height, fps: comp.fps, duration: next.template.duration });
+  writeRecipe(key, next);
+  await call('save_project').catch(() => {});
+  return { next, failed };
+}
+const skipped = (failed) => (failed.length ? `\nSkipped:\n${failed.join('\n')}` : '');
+const TIME_KEYS = ['at', 'duration', 'start', 'end', 'step', 'drawAt', 'drawDuration'];
+function retimeArgs(args, f) {
+  const out = { ...args };
+  for (const k of TIME_KEYS) if (typeof out[k] === 'number') out[k] = Math.round(out[k] * f * 1000) / 1000;
+  if (Array.isArray(out.keys)) out.keys = out.keys.map((k) => ({ ...k, t: Math.round(k.t * f * 1000) / 1000 }));
+  return out;
+}
+function swapColors(v, map) {
+  if (typeof v === 'string') { const hit = Object.keys(map).find((k) => k.toLowerCase() === v.toLowerCase()); return hit ? map[hit] : v; }
+  if (Array.isArray(v)) return v.map((x) => swapColors(x, map));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swapColors(x, map)]));
+  return v;
+}
+
+tools.push(
+  { name: 'tpl_undo', description: 'Undo the last `steps` building calls of the active template (rebuilds it from its recipe without them).',
+    inputSchema: { type: 'object', properties: { steps: { type: 'integer', minimum: 1, default: 1 } } } },
+  { name: 'tpl_rebuild', description: 'Rebuild the active template cleanly from its recipe (drops any hand edits made outside these functions).', inputSchema: { type: 'object', properties: {} } },
+  { name: 'tpl_edit_step', description: 'Change the parameters of one recorded step (numbers from tpl_recipe) and rebuild: e.g. {"step":12,"args":{"fill":"#FF7A1A"}}. args are merged into the step\'s own.',
+    inputSchema: { type: 'object', required: ['step', 'args'], properties: { step: { type: 'integer', minimum: 1 }, args: { type: 'object' } } } },
+  { name: 'tpl_remove_step', description: 'Remove recorded steps (numbers from tpl_recipe) and rebuild.',
+    inputSchema: { type: 'object', required: ['steps'], properties: { steps: { type: 'array', items: { type: 'integer', minimum: 1 } } } } },
+  { name: 'tpl_retheme', description: 'Swap colours everywhere in the active template — shapes, text, icons, badges, gradients — by rebuilding it: {"#FFCF2E":"#22D3EE", "$orange":"$red"}.',
+    inputSchema: { type: 'object', required: ['colors'], properties: { colors: { type: 'object', additionalProperties: STR } } } },
+  { name: 'tpl_retime', description: 'Make the whole active template faster or slower: factor 0.5 = twice as fast, 2 = half speed (all times and the length scale).',
+    inputSchema: { type: 'object', required: ['factor'], properties: { factor: { type: 'number', exclusiveMinimum: 0 } } } },
+);
+for (const n of ['tpl_undo', 'tpl_rebuild', 'tpl_edit_step', 'tpl_remove_step', 'tpl_retheme', 'tpl_retime']) NOT_RECORDED.add(n);
+
+H.tpl_undo = async ({ steps = 1 }) => {
+  let dropped = [];
+  const { next, failed } = await rebuildWith((r) => { dropped = r.calls.splice(Math.max(0, r.calls.length - steps)); return r; });
+  return ok(`Undid ${dropped.map((c) => c.tool).join(', ') || 'nothing'}; ${next.calls.length} steps remain.${skipped(failed)}`);
+};
+H.tpl_rebuild = async () => {
+  const { next, failed } = await rebuildWith((r) => r);
+  return ok(`Rebuilt from ${next.calls.length} steps.${skipped(failed)}`);
+};
+H.tpl_edit_step = async ({ step, args }) => {
+  let before;
+  const { failed } = await rebuildWith((r) => {
+    const c = r.calls[step - 1];
+    if (!c) throw new Error(`No step ${step} (the recipe has ${r.calls.length}).`);
+    before = c.tool;
+    c.args = { ...c.args, ...args };
+    return r;
+  });
+  return ok(`Step ${step} (${before}) now ${JSON.stringify(args)}; template rebuilt.${skipped(failed)}`);
+};
+/** Layer ids a call creates (so later calls that use them go with it). */
+const CREATES = new Set(['tpl_background', 'tpl_shape', 'tpl_text', 'tpl_icon', 'tpl_media_slot', 'tpl_line', 'tpl_group', 'tpl_particles', 'tpl_burst', 'tpl_badge', 'tpl_counter', 'tpl_progress_bar', 'tpl_duplicate']);
+function createdIds(c) {
+  const id = c.tool === 'tpl_duplicate' ? c.args.newId : c.args.id;
+  if (!id || !CREATES.has(c.tool)) return [];
+  return { tpl_media_slot: [id, `${id} frame`], tpl_badge: [id, `${id} text`], tpl_progress_bar: [id, `${id} track`] }[c.tool] ?? [id];
+}
+/** Remove a set of layer ids from later calls: drop calls about them, trim them out of lists. */
+function withoutLayers(calls, gone) {
+  const out = [];
+  for (const c of calls) {
+    const a = { ...c.args };
+    if ([a.id, a.box, a.text && c.tool === 'tpl_fit_box' ? a.text : undefined, a.to, a.from && c.tool === 'tpl_copy_style' ? a.from : undefined, a.relativeTo].some((v) => typeof v === 'string' && gone.has(v)) && !CREATES.has(c.tool)) continue;
+    for (const k of ['ids', 'alsoIds', 'children', 'to']) {
+      if (Array.isArray(a[k])) { a[k] = a[k].filter((v) => !gone.has(v)); if (!a[k].length && k !== 'alsoIds') a.__empty = true; }
+    }
+    if (a.__empty) continue;
+    out.push({ ...c, args: a });
+  }
+  return out;
+}
+H.tpl_remove_step = async ({ steps }) => {
+  const drop = new Set(steps);
+  let removedLayers = [];
+  const { next, failed } = await rebuildWith((r) => {
+    const gone = new Set(r.calls.filter((_, i) => drop.has(i + 1)).flatMap(createdIds));
+    removedLayers = [...gone];
+    r.calls = withoutLayers(r.calls.filter((_, i) => !drop.has(i + 1)), gone);
+    return r;
+  });
+  return ok(`Removed step(s) ${steps.join(', ')}${removedLayers.length ? ` and everything using ${removedLayers.join(', ')}` : ''}; ${next.calls.length} steps remain.${skipped(failed)}`);
+};
+H.tpl_retheme = async ({ colors }) => {
+  const { failed } = await rebuildWith((r) => { r.calls = r.calls.map((c) => ({ ...c, args: swapColors(c.args, colors) })); r.template.background = swapColors(r.template.background, colors); return r; });
+  return ok(`Re-themed: ${Object.entries(colors).map(([a, b]) => `${a} → ${b}`).join(', ')}.${skipped(failed)}`);
+};
+H.tpl_retime = async ({ factor }) => {
+  const { next, failed } = await rebuildWith((r) => { r.calls = r.calls.map((c) => ({ ...c, args: c.tool === 'tpl_loop' ? { ...c.args, speed: (c.args.speed ?? 0.5) / factor } : retimeArgs(c.args, factor) })); r.template.duration = Math.round(r.template.duration * factor * 1000) / 1000; return r; });
+  return ok(`Retimed ×${factor}: now ${next.template.duration}s.${skipped(failed)}`);
+};
+
 /** Record a successful building call into the active template's recipe. */
 async function record(tool, args) {
   if (NOT_RECORDED.has(tool) || recording.paused) return;
