@@ -17,7 +17,9 @@ Registered in `.mcp.json` as `premation-templates`. Premation must be running
 `tpl_kit(kind, name, texts?, colors?, width?, height?, duration?)` builds a complete animated
 template with editable fields in one call: **lower_third, subscribe, title_card, chapter,
 end_screen, stinger, social_handle, countdown**, and for gaming / streams **facecam_frame, kill_feed,
-victory, starting_soon, brb, follower_alert, quote, notification, poll, score_bug**. texts: title, subtitle (number / left / right where
+victory, starting_soon, brb, follower_alert, quote, notification, poll, score_bug**, and general
+**timeline, comparison, testimonial, product_promo, event, sale, logo_intro, credits, checklist, agenda**
+(list kits take `items`, e.g. timeline `"2019|Founded"`, credits `"Role|Name"`; comparison `itemsLeft` / `itemsRight`). texts: title, subtitle (number / left / right where
 they apply); colors: primary, secondary, dark, light. A kit is an ordinary template with a recipe,
 so every function below refines it (`tpl_edit_step`, `tpl_retheme`, `tpl_copy_template` to 9:16…).
 
@@ -152,6 +154,26 @@ These rebuild the template from its recipe, so nothing is lost or half-applied.
 | `tpl_flash` / `tpl_glitch` / `tpl_screen_shake(id, at, duration, …)` | Hits and impacts over everything below |
 | `tpl_grade(id, look, amount?)` | warm, cool, punchy, vintage, noir, dreamy, teal_orange, vhs, old_film, duotone |
 
+### Charts, text tools, backgrounds, guides
+
+| Function | What it does |
+|---|---|
+| `tpl_bar_chart(id, x, y, width, height, values, labels?, colors?, suffix?)` | Bars grow from the baseline in turn, values on top |
+| `tpl_donut_chart(id, x, y, radius, values, colors?, centerText?)` | Segments draw around a ring |
+| `tpl_line_chart(id, x, y, width, height, values, color?)` | The line draws point to point, with dots |
+| `tpl_stat(id, value, label, x, y)` | A KPI: counting number + label |
+| `tpl_arrow(id, x1, y1, x2, y2)` | An arrow that draws on |
+| `tpl_dashed(id, dash?, gap?, dot?, speed?)` | Dashed / dotted outline, optionally marching |
+| `tpl_paragraph(id, text, x, y, width)` | Wrapped body text |
+| `tpl_marker(id, text)` | A highlighter swipe behind a text layer |
+| `tpl_bullets(id, items, x, y, bullet?)` | dot / check / number / arrow / star bullets, items slide in |
+| `tpl_pattern_bg(id, pattern, colors?, size?, drift?)` | grid, dots, stripes, checker, noise, cells |
+| `tpl_animated_bg(id, blobs|hue_cycle, colors?)` | A living background |
+| `tpl_safe_area(show?)` | Title / action safe guides (never exported) |
+
+`tpl_media_slot` also takes `shape: "circle"` (avatars). A "$" in text is plain text; "$name"
+means a palette colour only in colour parameters.
+
 ### Using a template
 
 | Function | What it does |
@@ -167,7 +189,7 @@ design: `tpl_animate {"id":"Name bar","preset":"slide_in","at":0.1,"direction":"
 
 `bridge/tests/template-mcp/lower-third.json` builds a complete lower third
 (bars, name, subtitle, icon, in/out animation, six editable fields) from 30
-function calls; `subscribe.json`, `gameplay-frame.json`, `level-up.json`, `stats-card.json`, `recipes.json`, `recipe-edits.json`, `highlights.json`, `kits.json` and `kits-gaming.json` exercise the other functions (palette, styles,
+function calls; `subscribe.json`, `gameplay-frame.json`, `level-up.json`, `stats-card.json`, `recipes.json`, `recipe-edits.json`, `highlights.json`, `kits.json`, `kits-gaming.json`, `explainer.json` and `kits-general.json` exercise the other functions (palette, styles,
 layout, group, stagger, loops, reveal, line, repeater, fill and a two-row batch).
 Run one without Claude:
 

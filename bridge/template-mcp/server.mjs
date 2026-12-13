@@ -257,7 +257,7 @@ tools.push(
       '`label` also makes it an editable field. `placeholder` draws a frame behind it, so the empty slot shows in previews.',
     inputSchema: { type: 'object', required: ['id', 'x', 'y', 'width', 'height'], properties: {
       id: ID, x: NUM, y: NUM, width: NUM, height: NUM, fit: { type: 'string', enum: ['cover', 'contain', 'native'], default: 'cover' },
-      label: { type: 'string', description: 'Field label, e.g. "Gameplay clip".' },
+      label: { type: 'string', description: 'Field label, e.g. "Gameplay clip".' }, shape: { type: 'string', enum: ['rect', 'circle'], default: 'rect', description: 'circle: an ellipse mask (an avatar).' },
       placeholder: { ...COLOR, description: 'Colour of a frame drawn behind the slot (omit for none).' }, ...TIMING } } },
   { name: 'tpl_import', description: 'Bring video / image / audio files into the pack by full path, so slots can use them. Premation asks the user to Allow once per call: import everything you need in ONE call.',
     inputSchema: { type: 'object', required: ['paths'], properties: { paths: { type: 'array', minItems: 1, maxItems: 20, items: STR } } } },
@@ -329,15 +329,17 @@ function lib() {
   try { return { palette: {}, styles: {}, align: {}, fits: {}, ...JSON.parse(fs.readFileSync(LIB_FILE, 'utf8')) }; } catch { return { palette: {}, styles: {}, align: {}, fits: {} }; }
 }
 function saveLib(l) { fs.mkdirSync(OUT_DIR, { recursive: true }); fs.writeFileSync(LIB_FILE, JSON.stringify(l, null, 2)); }
-/** Every "$name" string in a call's arguments becomes the palette colour. */
-function resolveColors(v, palette) {
-  if (typeof v === 'string' && v.startsWith('$')) {
+/** Colour parameters ("$name" there means a palette colour); text such as "$49" is left alone. */
+const COLOR_KEYS = new Set(['fill', 'stroke', 'color', 'textColor', 'bar', 'track', 'divider', 'placeholder', 'bulletColor', 'labelColor',
+  'shadows', 'highlights', 'background', 'primary', 'secondary', 'dark', 'light', 'axis', 'from', 'to', 'colors']);
+function resolveColors(v, palette, key, inColors) {
+  if (typeof v === 'string' && v.startsWith('$') && (inColors || COLOR_KEYS.has(key))) {
     const c = palette[v.slice(1)];
     if (!c) throw new Error(`No palette colour "${v}". Saved: ${Object.keys(palette).map((k) => '$' + k).join(', ') || '(none — use tpl_palette)'}`);
     return c;
   }
-  if (Array.isArray(v)) return v.map((x) => resolveColors(x, palette));
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolveColors(x, palette)]));
+  if (Array.isArray(v)) return v.map((x) => resolveColors(x, palette, key, inColors || key === 'colors'));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolveColors(x, palette, k, key === 'colors')]));
   return v;
 }
 
@@ -559,6 +561,10 @@ H.tpl_export = async ({ format = 'mov', at, fileName }) => {
   const comp = await activeComp();
   const file = path.join(OUT_DIR, `${fileName ?? comp.name.replace(/[^\w-]+/g, '-')}.${format}`);
   fs.mkdirSync(OUT_DIR, { recursive: true });
+  // Safe-area guides never render: hidden for the export, shown again after.
+  const guides = (await layers()).filter((l) => l.name.startsWith('Guide ') && l.visible !== false);
+  for (const g of guides) await call('update_layer', { nodeId: g.id, visible: false });
+  try {
   const project = await packPath();
   const appDir = process.env.PREMATION_APP_DIR || (process.platform === 'win32' ? 'E:\\AI\\premation-dl\\app' : '/home/user/premation-dl/squashfs-root');
   const engine = path.join(appDir, 'resources', 'engine', process.platform === 'win32' ? 'premation-engine.exe' : 'premation-engine');
@@ -581,6 +587,10 @@ H.tpl_export = async ({ format = 'mov', at, fileName }) => {
   });
   const line = String(log).split(/\r|\n/).reverse().find((x) => x.startsWith('Wrote')) ?? `Wrote ${file}`;
   return ok(line);
+  } finally {
+    for (const g of guides) await call('update_layer', { nodeId: g.id, visible: true });
+    if (guides.length) await call('save_project').catch(() => {});
+  }
 };
 
 // ── library ──────────────────────────────────────────────────────────────────
@@ -1180,6 +1190,9 @@ H.tpl_media_slot = async (a) => {
   await call('create_media_slot', { name: a.id, x: a.x, y: a.y, width: a.width, height: a.height, fit: a.fit ?? 'cover' });
   const l = await layer(a.id);
   await setTiming(l.id, a.start, a.end);
+  if (a.shape === 'circle') {
+    for (const n of [a.id, ...(a.placeholder ? [`${a.id} frame`] : [])]) await call('create_mask', { nodeId: (await layer(n)).id, shape: 'ellipse', feather: 1 });
+  }
   if (a.label) {
     await call('set_template_fields', { mode: 'merge', fields: [{ id: `${a.id}_media`, label: a.label, kind: 'media', group: 'Media', default: '', fit: a.fit ?? 'cover', target: { nodeId: l.id, componentType: 'Transform', prop: 'src' } }] });
   }
@@ -1436,12 +1449,13 @@ H.tpl_edit_step = async ({ step, args }) => {
 };
 /** Layer ids a call creates (so later calls that use them go with it). */
 const CREATES = new Set(['tpl_background', 'tpl_shape', 'tpl_text', 'tpl_icon', 'tpl_media_slot', 'tpl_line', 'tpl_group', 'tpl_particles', 'tpl_burst', 'tpl_badge', 'tpl_counter', 'tpl_progress_bar', 'tpl_duplicate',
-  'tpl_flash', 'tpl_glitch', 'tpl_screen_shake', 'tpl_grade', 'tpl_ticker', 'tpl_callout', 'tpl_highlight', 'tpl_spotlight', 'tpl_split_screen', 'tpl_cursor_click']);
+  'tpl_flash', 'tpl_glitch', 'tpl_screen_shake', 'tpl_grade', 'tpl_ticker', 'tpl_callout', 'tpl_highlight', 'tpl_spotlight', 'tpl_split_screen', 'tpl_cursor_click',
+  'tpl_stat', 'tpl_arrow', 'tpl_paragraph', 'tpl_marker']);
 function createdIds(c) {
   const id = c.tool === 'tpl_duplicate' ? c.args.newId : c.args.id;
   if (!id || !CREATES.has(c.tool)) return [];
   return { tpl_media_slot: [id, `${id} frame`], tpl_badge: [id, `${id} text`], tpl_progress_bar: [id, `${id} track`], tpl_ticker: [id, `${id} bar`],
-    tpl_callout: [id, `${id} dot`, `${id} line`, `${id} pill`], tpl_cursor_click: [id, `${id} ripple`],
+    tpl_callout: [id, `${id} dot`, `${id} line`, `${id} pill`], tpl_cursor_click: [id, `${id} ripple`], tpl_stat: [id, `${id} label`], tpl_arrow: [id, `${id} head`],
     tpl_split_screen: [`${id} A`, `${id} B`, `${id} A frame`, `${id} B frame`, `${id} divider`] }[c.tool] ?? [id];
 }
 /** Remove a set of layer ids from later calls: drop calls about them, trim them out of lists. */
@@ -1480,7 +1494,8 @@ H.tpl_retime = async ({ factor }) => {
 
 // ── starter kits: a whole template in one call ───────────────────────────────
 const KITS = ['lower_third', 'subscribe', 'title_card', 'chapter', 'end_screen', 'stinger', 'social_handle', 'countdown',
-  'facecam_frame', 'kill_feed', 'victory', 'starting_soon', 'brb', 'follower_alert', 'quote', 'notification', 'poll', 'score_bug'];
+  'facecam_frame', 'kill_feed', 'victory', 'starting_soon', 'brb', 'follower_alert', 'quote', 'notification', 'poll', 'score_bug',
+  'timeline', 'comparison', 'testimonial', 'product_promo', 'event', 'sale', 'logo_intro', 'credits', 'checklist', 'agenda'];
 /** A kit's recipe for a W×H frame. Texts and colours come from the call; layout uses tpl_place so it fits any size. */
 function kitRecipe(kind, o) {
   const W = o.width, Hh = o.height, u = Math.min(W, Hh) / 1080;          // u: 1 at 1080p
@@ -1787,6 +1802,201 @@ function kitRecipe(kind, o) {
       add('tpl_expose', { id: 'Away tab', label: 'Away colour', kind: 'color' });
       break;
     }
+    case 'timeline': {
+      const items = (o.items?.length ? o.items : ['2019|Founded', '2021|First product', '2023|1M users', '2025|Global launch']).map((x) => String(x).split('|'));
+      add('tpl_background', { id: 'Backdrop', colors: [c.dark, '#0B1328'], kind: 'linear', angle: 90 });
+      add('tpl_text', { id: 'Title', text: t.title ?? 'OUR JOURNEY', x: W / 2, y: R(170), size: R(84), weight: 900, color: c.primary });
+      const x0 = R(160), x1 = W - R(160), ly = Hh / 2 + R(40);
+      add('tpl_line', { id: 'Track', x1: x0, y1: ly, x2: x1, y2: ly, color: c.light, width: R(6), drawAt: 0.3, drawDuration: 1.2 });
+      items.forEach(([year, label], i) => {
+        const x = x0 + ((x1 - x0) * (i + 0.5)) / items.length, at = 0.4 + (1.2 * (i + 0.5)) / items.length;
+        add('tpl_shape', { id: `Dot ${i + 1}`, shape: 'ellipse', x, y: ly, width: R(36), height: R(36), fill: c.secondary, stroke: c.light, strokeWidth: R(5) });
+        add('tpl_text', { id: `Year ${i + 1}`, text: year ?? '', x, y: ly - R(80), size: R(54), weight: 900, color: c.light });
+        add('tpl_text', { id: `Label ${i + 1}`, text: label ?? '', x, y: ly + R(80), size: R(32), weight: 700, color: c.primary });
+        add('tpl_fit_text', { id: `Label ${i + 1}`, maxWidth: ((x1 - x0) / items.length) * 0.92, minSize: R(16) });
+        add('tpl_animate', { id: `Dot ${i + 1}`, preset: 'pop_in', at, duration: 0.3 });
+        add('tpl_animate', { id: `Year ${i + 1}`, preset: 'slide_in', at: at + 0.05, duration: 0.35, direction: 'down', distance: R(30) });
+        add('tpl_animate', { id: `Label ${i + 1}`, preset: 'slide_in', at: at + 0.1, duration: 0.35, direction: 'up', distance: R(30) });
+      });
+      add('tpl_text_fx', { id: 'Title', effect: 'words_in', at: 0, duration: 0.5 });
+      add('tpl_expose', { id: 'Title', label: 'Title', kind: 'text' });
+      break;
+    }
+    case 'comparison': {
+      const L = o.itemsLeft?.length ? o.itemsLeft : ['Faster', 'Brighter screen', '120 Hz'];
+      const Rt = o.itemsRight?.length ? o.itemsRight : ['Cheaper', 'Bigger battery', 'Expandable storage'];
+      add('tpl_background', { id: 'Backdrop', colors: [c.dark] });
+      add('tpl_shape', { id: 'Left panel', shape: 'rect', x: W / 4, y: Hh / 2, width: W / 2, height: Hh, fill: '#0B1328' });
+      add('tpl_text', { id: 'Left title', text: t.left ?? 'OPTION A', x: W / 4, y: R(170), size: R(80), weight: 900, color: c.primary });
+      add('tpl_text', { id: 'Right title', text: t.right ?? 'OPTION B', x: (3 * W) / 4, y: R(170), size: R(80), weight: 900, color: c.secondary });
+      add('tpl_fit_text', { id: 'Left title', maxWidth: W / 2 - R(120), minSize: R(30) });
+      add('tpl_fit_text', { id: 'Right title', maxWidth: W / 2 - R(120), minSize: R(30) });
+      add('tpl_bullets', { id: 'Left list', items: L, x: R(140), y: R(320), size: R(46), bullet: 'check', bulletColor: c.primary, at: 0.6, step: 0.15 });
+      add('tpl_bullets', { id: 'Right list', items: Rt, x: W / 2 + R(140), y: R(320), size: R(46), bullet: 'check', bulletColor: c.secondary, at: 0.9, step: 0.15 });
+      add('tpl_badge', { id: 'VS', kind: 'circle', x: W / 2, y: Hh / 2, width: R(170), height: R(170), color: c.light, stroke: c.dark, strokeWidth: R(10), text: 'VS', textColor: c.dark });
+      add('tpl_animate', { id: 'Left panel', preset: 'slide_in', at: 0, duration: 0.5, direction: 'left', distance: W / 2 });
+      add('tpl_stagger', { ids: ['Left title', 'Right title'], preset: 'pop_in', at: 0.2, step: 0.1, duration: 0.4 });
+      add('tpl_animate', { id: 'VS', preset: 'zoom_in', at: 0.4, duration: 0.35, from: 2 });
+      add('tpl_animate', { id: 'VS text', preset: 'zoom_in', at: 0.4, duration: 0.35, from: 2 });
+      add('tpl_screen_shake', { id: 'Hit', at: 0.75, duration: 0.3, amount: R(14) });
+      add('tpl_expose', { id: 'Left title', label: 'Left title', kind: 'text' });
+      add('tpl_expose', { id: 'Right title', label: 'Right title', kind: 'text' });
+      break;
+    }
+    case 'testimonial': {
+      add('tpl_background', { id: 'Backdrop', colors: [c.light] });
+      add('tpl_shape', { id: 'Avatar ring', shape: 'ellipse', x: W / 2, y: R(250), width: R(230), height: R(230), fill: c.primary });
+      add('tpl_media_slot', { id: 'Avatar', x: W / 2, y: R(250), width: R(200), height: R(200), fit: 'cover', label: 'Photo', placeholder: '#CBD5E1', shape: 'circle' });
+      add('tpl_paragraph', { id: 'Quote', text: t.title ?? '“The best decision we made this year. Setup took minutes and the results speak for themselves.”', x: W / 2, y: Hh / 2 + R(60), width: W * 0.7, size: R(52), weight: 700, color: c.dark, align: 'center' });
+      add('tpl_text', { id: 'Name', text: t.subtitle ?? 'ALEX MORGAN', x: W / 2, y: Hh - R(230), size: R(40), weight: 900, color: c.dark, tracking: 4 });
+      add('tpl_text', { id: 'Role', text: t.left ?? 'Head of Marketing, Acme', x: W / 2, y: Hh - R(178), size: R(30), weight: 500, color: '#64748B' });
+      for (let i = 0; i < 5; i++) {
+        add('tpl_icon', { id: `Star ${i + 1}`, icon: 'star', x: W / 2 + (i - 2) * R(56), y: Hh - R(100), size: R(46), color: c.secondary });
+      }
+      add('tpl_animate', { id: 'Avatar ring', preset: 'pop_in', at: 0, duration: 0.4 });
+      add('tpl_animate', { id: 'Avatar frame', preset: 'pop_in', at: 0.05, duration: 0.4 });
+      add('tpl_animate', { id: 'Avatar', preset: 'pop_in', at: 0.05, duration: 0.4 });
+      add('tpl_text_fx', { id: 'Quote', effect: 'words_in', at: 0.4, duration: 1.4 });
+      add('tpl_stagger', { ids: ['Name', 'Role'], preset: 'fade_in', at: 1.6, step: 0.1, duration: 0.3 });
+      add('tpl_stagger', { ids: ['Star 1', 'Star 2', 'Star 3', 'Star 4', 'Star 5'], preset: 'pop_in', at: 1.9, step: 0.08, duration: 0.3 });
+      add('tpl_expose', { id: 'Quote', label: 'Quote', kind: 'text' });
+      add('tpl_expose', { id: 'Name', label: 'Name', kind: 'text' });
+      add('tpl_expose', { id: 'Role', label: 'Role', kind: 'text' });
+      break;
+    }
+    case 'product_promo': {
+      add('tpl_background', { id: 'Backdrop', colors: [c.light, '#E2E8F0'], kind: 'radial' });
+      add('tpl_media_slot', { id: 'Product', x: W * 0.3, y: Hh / 2, width: R(640), height: R(640), fit: 'contain', label: 'Product image', placeholder: '#CBD5E1' });
+      add('tpl_text', { id: 'Kicker', text: t.subtitle ?? 'NEW', x: W * 0.56, y: R(260), size: R(36), weight: 900, color: c.secondary, align: 'left', tracking: 10 });
+      add('tpl_text', { id: 'Name', text: t.title ?? 'Product Name', x: W * 0.56, y: R(350), size: R(100), weight: 900, color: c.dark, align: 'left' });
+      add('tpl_fit_text', { id: 'Name', maxWidth: W * 0.4, minSize: R(40) });
+      add('tpl_bullets', { id: 'Features', items: o.items?.length ? o.items : ['All-day battery', 'Water resistant', 'Free shipping'], x: W * 0.56, y: R(440), size: R(40), bullet: 'check', bulletColor: c.secondary, color: c.dark, at: 0.8, step: 0.15 });
+      add('tpl_badge', { id: 'Price', kind: 'starburst', x: W * 0.46, y: R(220), width: R(230), height: R(230), color: c.primary, text: t.right ?? '$49', textColor: c.dark, rotation: -10 });
+      add('tpl_shape', { id: 'Button', shape: 'rect', x: W * 0.56 + R(170), y: Hh - R(230), width: R(340), height: R(96), cornerRadius: R(48), fill: c.dark });
+      add('tpl_text', { id: 'CTA', text: t.left ?? 'SHOP NOW', x: W * 0.56 + R(170), y: Hh - R(228), size: R(38), weight: 900, color: c.light, tracking: 4 });
+      add('tpl_fit_box', { box: 'Button', text: 'CTA', padX: R(50), minWidth: R(260) });
+      add('tpl_animate', { id: 'Product frame', preset: 'zoom_in', at: 0, duration: 0.6, from: 0.8 });
+      add('tpl_animate', { id: 'Product', preset: 'zoom_in', at: 0, duration: 0.6, from: 0.8 });
+      add('tpl_loop', { id: 'Product', motion: 'float', speed: 0.4, amount: R(10) });
+      add('tpl_text_fx', { id: 'Kicker', effect: 'tracking_in', at: 0.2, duration: 0.4 });
+      add('tpl_text_fx', { id: 'Name', effect: 'words_in', at: 0.35, duration: 0.5 });
+      add('tpl_animate', { id: 'Price', preset: 'pop_in', at: 1.2, duration: 0.4 });
+      add('tpl_animate', { id: 'Price text', preset: 'pop_in', at: 1.25, duration: 0.4 });
+      add('tpl_loop', { id: 'Price', motion: 'spin', speed: 0.05 });
+      add('tpl_stagger', { ids: ['Button', 'CTA'], preset: 'pop_in', at: 1.6, step: 0.05, duration: 0.35 });
+      add('tpl_animate', { id: 'Button', preset: 'pulse', at: 2.6, duration: 0.35, amount: 1.06 });
+      add('tpl_expose', { id: 'Name', label: 'Product name', kind: 'text' });
+      add('tpl_expose', { id: 'Kicker', label: 'Kicker', kind: 'text' });
+      add('tpl_expose', { id: 'Price text', label: 'Price', kind: 'text' });
+      add('tpl_expose', { id: 'CTA', label: 'Button', kind: 'text' });
+      add('tpl_expose', { id: 'Button', label: 'Button colour', kind: 'color' });
+      break;
+    }
+    case 'event': {
+      add('tpl_animated_bg', { id: 'Backdrop', style: 'blobs', colors: [c.dark, c.secondary, c.primary, '#7C3AED'], speed: 0.1 });
+      add('tpl_shape', { id: 'Date card', shape: 'rect', x: R(300), y: Hh / 2, width: R(300), height: R(330), cornerRadius: R(28), fill: c.light });
+      add('tpl_shape', { id: 'Date top', shape: 'rect', x: R(300), y: Hh / 2 - R(125), width: R(300), height: R(80), cornerRadius: R(28), fill: c.secondary });
+      add('tpl_text', { id: 'Month', text: t.left ?? 'JUN', x: R(300), y: Hh / 2 - R(123), size: R(44), weight: 900, color: c.light, tracking: 6 });
+      add('tpl_text', { id: 'Day', text: t.number ?? '24', x: R(300), y: Hh / 2 + R(45), size: R(170), weight: 900, color: c.dark });
+      add('tpl_text', { id: 'Title', text: t.title ?? 'Launch Party', x: R(540), y: Hh / 2 - R(70), size: R(110), weight: 900, color: c.light, align: 'left' });
+      add('tpl_fit_text', { id: 'Title', maxWidth: W - R(640), minSize: R(40) });
+      add('tpl_text', { id: 'Details', text: t.subtitle ?? '7 PM  •  Main Hall, Downtown', x: R(540), y: Hh / 2 + R(50), size: R(44), weight: 700, color: c.primary, align: 'left' });
+      add('tpl_fit_text', { id: 'Details', maxWidth: W - R(640), minSize: R(20) });
+      add('tpl_text', { id: 'CTA', text: t.right ?? 'RSVP TODAY', x: R(540), y: Hh / 2 + R(150), size: R(40), weight: 900, color: c.light, align: 'left', tracking: 6 });
+      add('tpl_group', { id: 'Date', children: ['Date card', 'Date top', 'Month', 'Day'] });
+      add('tpl_animate', { id: 'Date', preset: 'pop_in', at: 0, duration: 0.5 });
+      add('tpl_animate', { id: 'Date', preset: 'wiggle_rotate', at: 0.6, duration: 0.6, amount: 6 });
+      add('tpl_text_fx', { id: 'Title', effect: 'words_in', at: 0.3, duration: 0.5 });
+      add('tpl_animate', { id: 'Details', preset: 'slide_in', at: 0.6, duration: 0.4, direction: 'left', distance: R(60) });
+      add('tpl_marker', { id: 'CTA marker', text: 'CTA', color: c.secondary, at: 1, duration: 0.4 });
+      add('tpl_animate', { id: 'CTA', preset: 'fade_in', at: 1, duration: 0.3 });
+      add('tpl_expose', { id: 'Title', label: 'Event', kind: 'text' });
+      add('tpl_expose', { id: 'Details', label: 'Details', kind: 'text' });
+      add('tpl_expose', { id: 'Day', label: 'Day', kind: 'text' });
+      add('tpl_expose', { id: 'Month', label: 'Month', kind: 'text' });
+      add('tpl_expose', { id: 'CTA', label: 'Call to action', kind: 'text' });
+      break;
+    }
+    case 'sale': {
+      add('tpl_background', { id: 'Backdrop', colors: [c.secondary, '#B91C1C'], kind: 'radial' });
+      add('tpl_pattern_bg', { id: 'Stripes', pattern: 'stripes', colors: [c.secondary, c.light], size: R(90), opacity: 10, drift: R(40) });
+      add('tpl_badge', { id: 'Discount', kind: 'starburst', x: W / 2, y: Hh / 2 - R(40), width: R(560), height: R(560), color: c.primary, stroke: c.dark, strokeWidth: R(8), text: t.title ?? '50% OFF', textColor: c.dark });
+      add('tpl_text', { id: 'Headline', text: t.subtitle ?? 'SUMMER SALE', x: W / 2, y: R(120), size: R(90), weight: 900, color: c.light, stroke: c.dark, strokeWidth: R(8) });
+      add('tpl_shape', { id: 'Code pill', shape: 'rect', x: W / 2, y: Hh - R(180), width: R(520), height: R(96), cornerRadius: R(48), fill: c.dark });
+      add('tpl_text', { id: 'Code', text: t.left ?? 'CODE: SAVE50', x: W / 2, y: Hh - R(178), size: R(44), weight: 900, color: c.primary, tracking: 4 });
+      add('tpl_fit_box', { box: 'Code pill', text: 'Code', padX: R(50), minWidth: R(360) });
+      add('tpl_ticker', { id: 'Ticker', items: [t.right ?? 'LIMITED TIME ONLY', 'FREE SHIPPING', 'WHILE STOCKS LAST'], y: Hh - R(40), height: R(64), bar: c.dark, color: c.light });
+      add('tpl_flash', { id: 'Flash', at: 0.25, duration: 0.25 });
+      add('tpl_animate', { id: 'Discount', preset: 'zoom_in', at: 0.2, duration: 0.35, from: 3 });
+      add('tpl_animate', { id: 'Discount text', preset: 'zoom_in', at: 0.2, duration: 0.35, from: 3 });
+      add('tpl_loop', { id: 'Discount', motion: 'spin', speed: 0.04 });
+      add('tpl_loop', { id: 'Discount text', motion: 'pulse', speed: 1, amount: 0.04 });
+      add('tpl_text_fx', { id: 'Headline', effect: 'scale_letters', at: 0, duration: 0.4 });
+      add('tpl_stagger', { ids: ['Code pill', 'Code'], preset: 'slide_in', at: 0.7, step: 0.05, duration: 0.4, direction: 'down', distance: R(120) });
+      add('tpl_screen_shake', { id: 'Impact', at: 0.55, duration: 0.35, amount: R(20) });
+      add('tpl_expose', { id: 'Discount text', label: 'Discount', kind: 'text' });
+      add('tpl_expose', { id: 'Headline', label: 'Headline', kind: 'text' });
+      add('tpl_expose', { id: 'Code', label: 'Code', kind: 'text' });
+      break;
+    }
+    case 'logo_intro': {
+      add('tpl_background', { id: 'Backdrop', colors: [c.dark, '#0B1328'], kind: 'radial' });
+      add('tpl_shape', { id: 'Ring', shape: 'ellipse', x: W / 2, y: Hh / 2 - R(40), width: R(420), height: R(420), fill: 'none', stroke: c.primary, strokeWidth: R(10) });
+      add('tpl_media_slot', { id: 'Logo', x: W / 2, y: Hh / 2 - R(40), width: R(320), height: R(320), fit: 'contain', label: 'Logo' });
+      add('tpl_text', { id: 'Brand', text: t.title ?? 'BRAND', x: W / 2, y: Hh / 2 + R(250), size: R(90), weight: 900, color: c.light, tracking: 12 });
+      add('tpl_text', { id: 'Tagline', text: t.subtitle ?? 'MAKE SOMETHING GREAT', x: W / 2, y: Hh / 2 + R(330), size: R(32), weight: 700, color: c.primary, tracking: 10 });
+      add('tpl_highlight', { id: 'Ring draw', x: W / 2, y: Hh / 2 - R(40), width: R(470), height: R(470), color: c.secondary, strokeWidth: R(4), at: 0.1, duration: 0.7 });
+      add('tpl_animate', { id: 'Ring', preset: 'zoom_in', at: 0.2, duration: 0.5, from: 0.3 });
+      add('tpl_animate', { id: 'Logo', preset: 'pop_in', at: 0.45, duration: 0.5 });
+      add('tpl_burst', { id: 'Burst', x: W / 2, y: Hh / 2 - R(40), count: 12 });
+      add('tpl_flash', { id: 'Flash', at: 0.45, duration: 0.25, peak: 70 });
+      add('tpl_text_fx', { id: 'Brand', effect: 'tracking_in', at: 0.8, duration: 0.6, amount: R(80) });
+      add('tpl_text_fx', { id: 'Tagline', effect: 'blur_in', at: 1.2, duration: 0.6 });
+      add('tpl_expose', { id: 'Brand', label: 'Brand', kind: 'text' });
+      add('tpl_expose', { id: 'Tagline', label: 'Tagline', kind: 'text' });
+      add('tpl_expose', { id: 'Ring', label: 'Accent', kind: 'color', prop: 'stroke' });
+      break;
+    }
+    case 'credits': {
+      const lines = (o.items?.length ? o.items : ['Directed by|Jane Doe', 'Edited by|John Smith', 'Music|Free Music Archive', 'Thanks for watching|']).map((x) => String(x).split('|'));
+      add('tpl_background', { id: 'Backdrop', colors: ['#000000'] });
+      const gapY = R(200), total = lines.length * gapY;
+      lines.forEach(([role, name], i) => {
+        const y = Hh + R(120) + i * gapY;
+        add('tpl_text', { id: `Role ${i + 1}`, text: role ?? '', x: W / 2, y, size: R(34), weight: 600, color: '#94A3B8', tracking: 6 });
+        if (name) add('tpl_text', { id: `Name ${i + 1}`, text: name, x: W / 2, y: y + R(60), size: R(56), weight: 800, color: c.light });
+      });
+      add('tpl_group', { id: 'Roll', x: W / 2, y: 0, children: lines.flatMap(([, name], i) => (name ? [`Role ${i + 1}`, `Name ${i + 1}`] : [`Role ${i + 1}`])) });
+      add('tpl_keys', { id: 'Roll', prop: 'y', keys: [{ t: 0, value: 0, easing: 'linear' }, { t: D, value: -(Hh + total + R(300)) }] });
+      break;
+    }
+    case 'checklist': {
+      const items = o.items?.length ? o.items : ['Plan the video', 'Record gameplay', 'Edit and add music', 'Upload and share'];
+      add('tpl_background', { id: 'Backdrop', colors: [c.light] });
+      add('tpl_text', { id: 'Title', text: t.title ?? 'CHECKLIST', x: R(200), y: R(170), size: R(84), weight: 900, color: c.dark, align: 'left' });
+      add('tpl_marker', { id: 'Title marker', text: 'Title', color: c.primary, at: 0.15, duration: 0.4 });
+      items.forEach((item, i) => {
+        const y = R(320) + i * R(130);
+        add('tpl_shape', { id: `Box ${i + 1}`, shape: 'rect', x: R(240), y, width: R(70), height: R(70), cornerRadius: R(14), fill: 'none', stroke: c.dark, strokeWidth: R(6) });
+        add('tpl_icon', { id: `Tick ${i + 1}`, icon: 'check', x: R(244), y: y - R(4), size: R(70), color: c.secondary });
+        add('tpl_text', { id: `Item ${i + 1}`, text: item, x: R(320), y: y + R(2), size: R(52), weight: 700, color: c.dark, align: 'left' });
+        add('tpl_animate', { id: `Box ${i + 1}`, preset: 'pop_in', at: 0.3 + i * 0.12, duration: 0.3 });
+        add('tpl_animate', { id: `Item ${i + 1}`, preset: 'slide_in', at: 0.35 + i * 0.12, duration: 0.35, direction: 'left', distance: R(40) });
+        add('tpl_animate', { id: `Tick ${i + 1}`, preset: 'pop_in', at: 1.2 + i * 0.45, duration: 0.3 });
+        add('tpl_animate', { id: `Item ${i + 1}`, preset: 'pulse', at: 1.2 + i * 0.45, duration: 0.3, amount: 1.04 });
+      });
+      add('tpl_expose', { id: 'Title', label: 'Title', kind: 'text' });
+      break;
+    }
+    case 'agenda': {
+      add('tpl_animated_bg', { id: 'Backdrop', style: 'blobs', colors: [c.dark, '#7C3AED', '#06B6D4', c.secondary], speed: 0.1 });
+      add('tpl_text', { id: 'Heading', text: t.title ?? "TODAY'S AGENDA", x: R(160), y: R(190), size: R(84), weight: 900, color: c.light, align: 'left' });
+      add('tpl_line', { id: 'Rule', x1: R(160), y1: R(260), x2: R(560), y2: R(260), color: c.secondary, width: R(8), drawAt: 0.3, drawDuration: 0.4 });
+      add('tpl_bullets', { id: 'Items', items: o.items?.length ? o.items : ['Welcome and intros', 'Product roadmap', 'Live demo', 'Q&A'], x: R(170), y: R(330), size: R(56), bullet: 'number', bulletColor: c.secondary, at: 0.5, step: 0.18 });
+      add('tpl_text_fx', { id: 'Heading', effect: 'words_in', at: 0, duration: 0.4 });
+      add('tpl_expose', { id: 'Heading', label: 'Heading', kind: 'text' });
+      break;
+    }
     default: throw new Error(`Unknown kit "${kind}". Kits: ${KITS.join(', ')}`);
   }
   return calls;
@@ -1799,10 +2009,13 @@ tools.push({ name: 'tpl_kit', description:
     texts: { type: 'object', properties: { title: STR, subtitle: STR, number: STR, left: STR, right: STR } },
     colors: { type: 'object', properties: { primary: COLOR, secondary: COLOR, dark: COLOR, light: COLOR } },
     icon: { type: 'string', enum: Object.keys(ICONS) }, style: { type: 'string', enum: ['bars', 'slide', 'circle'] }, direction: { type: 'string', enum: ['left', 'right', 'up', 'down'] },
-    from: { type: 'integer', minimum: 1, maximum: 10, description: 'countdown: start number.' }, background: COLOR } } });
+    from: { type: 'integer', minimum: 1, maximum: 10, description: 'countdown: start number; poll: first option %.' }, background: COLOR,
+    items: { type: 'array', items: STR, description: 'List kits: timeline "YEAR|label", credits "Role|Name", checklist / agenda / product_promo features.' },
+    itemsLeft: { type: 'array', items: STR, description: 'comparison: left column.' }, itemsRight: { type: 'array', items: STR, description: 'comparison: right column.' } } } });
 NOT_RECORDED.add('tpl_kit');
 const KIT_LENGTH = { lower_third: 5, subscribe: 4, title_card: 4, chapter: 3.5, end_screen: 10, stinger: 1.2, social_handle: 4, countdown: 4,
-  facecam_frame: 10, kill_feed: 3, victory: 4, starting_soon: 10, brb: 10, follower_alert: 4, quote: 6, notification: 4, poll: 6, score_bug: 10 };
+  facecam_frame: 10, kill_feed: 3, victory: 4, starting_soon: 10, brb: 10, follower_alert: 4, quote: 6, notification: 4, poll: 6, score_bug: 10,
+  timeline: 5, comparison: 5, testimonial: 6, product_promo: 6, event: 5, sale: 5, logo_intro: 4, credits: 10, checklist: 4.5, agenda: 5 };
 H.tpl_kit = async (a) => {
   const width = a.width ?? 1920, height = a.height ?? 1080, duration = a.duration ?? KIT_LENGTH[a.kind];
   const calls = kitRecipe(a.kind, { ...a, width, height, duration });
@@ -1980,6 +2193,239 @@ H.tpl_cursor_click = async (a) => {
   return ok(`Cursor "${a.id}" glides to ${a.x},${a.y} by ${at + d}s and clicks (ripple "${a.id} ripple").`);
 };
 
+// ── charts, text tools, patterns, guides ─────────────────────────────────────
+const PATTERNS = ['grid', 'dots', 'stripes', 'checker', 'noise', 'cells'];
+const BULLETS = ['dot', 'check', 'number', 'arrow', 'star'];
+tools.push(
+  { name: 'tpl_bar_chart', description: 'An animated bar chart in a box (x/y = centre): bars grow from the baseline one after another, labels under, values on top.',
+    inputSchema: { type: 'object', required: ['id', 'x', 'y', 'width', 'height', 'values'], properties: { id: ID, x: NUM, y: NUM, width: NUM, height: NUM, values: { type: 'array', items: NUM, minItems: 1, maxItems: 12 }, labels: { type: 'array', items: STR }, colors: { type: 'array', items: COLOR }, max: NUM, suffix: { type: 'string', description: 'After each value, e.g. "%".' }, textColor: COLOR, at: { type: 'number', default: 0 }, step: { type: 'number', default: 0.12 }, duration: { type: 'number', default: 0.6 } } } },
+  { name: 'tpl_donut_chart', description: 'An animated donut / pie chart at x/y: segments draw around the ring in turn. Optional centre text.',
+    inputSchema: { type: 'object', required: ['id', 'x', 'y', 'radius', 'values'], properties: { id: ID, x: NUM, y: NUM, radius: NUM, values: { type: 'array', items: NUM, minItems: 1, maxItems: 8 }, colors: { type: 'array', items: COLOR }, thickness: { type: 'number', default: 60 }, centerText: STR, textColor: COLOR, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 1.2 } } } },
+  { name: 'tpl_line_chart', description: 'An animated line chart in a box (x/y = centre): the line draws point to point, with a dot on each point.',
+    inputSchema: { type: 'object', required: ['id', 'x', 'y', 'width', 'height', 'values'], properties: { id: ID, x: NUM, y: NUM, width: NUM, height: NUM, values: { type: 'array', items: NUM, minItems: 2, maxItems: 20 }, color: COLOR, lineWidth: { type: 'number', default: 8 }, dots: { type: 'boolean', default: true }, axis: COLOR, min: NUM, max: NUM, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 1.4 } } } },
+  { name: 'tpl_stat', description: 'A big number that counts up with a label under it (a KPI): "12,450 / SUBSCRIBERS".',
+    inputSchema: { type: 'object', required: ['id', 'value', 'label', 'x', 'y'], properties: { id: ID, value: NUM, from: { type: 'number', default: 0 }, label: STR, x: NUM, y: NUM, size: { type: 'number', default: 140 }, color: COLOR, labelColor: COLOR, decimals: { type: 'integer', default: 0 }, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 1.4 } } } },
+  { name: 'tpl_arrow', description: 'An arrow from (x1,y1) to (x2,y2) that draws itself on, head last.',
+    inputSchema: { type: 'object', required: ['id', 'x1', 'y1', 'x2', 'y2'], properties: { id: ID, x1: NUM, y1: NUM, x2: NUM, y2: NUM, color: COLOR, width: { type: 'number', default: 10 }, head: { type: 'number', default: 44 }, drawAt: { type: 'number', default: 0 }, drawDuration: { type: 'number', default: 0.5 } } } },
+  { name: 'tpl_dashed', description: 'Make a shape\'s outline dashed or dotted (dot: true), optionally marching around (speed px/s).',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: ID, dash: { type: 'number', default: 24 }, gap: { type: 'number', default: 16 }, dot: { type: 'boolean' }, speed: NUM } } },
+  { name: 'tpl_paragraph', description: 'Wrapped text in a box `width` px wide (x/y = box centre): body copy, descriptions, captions.',
+    inputSchema: { type: 'object', required: ['id', 'text', 'x', 'y', 'width'], properties: { id: ID, text: STR, x: NUM, y: NUM, width: NUM, size: { type: 'number', default: 40 }, weight: { type: 'number', default: 500 }, color: COLOR, align: { type: 'string', enum: ['left', 'center', 'right', 'justify'], default: 'left' }, lineHeight: { type: 'number', default: 1.35 }, font: STR, ...TIMING } } },
+  { name: 'tpl_marker', description: 'A highlighter swipe behind a text layer (it wipes in from the left).',
+    inputSchema: { type: 'object', required: ['id', 'text'], properties: { id: ID, text: { type: 'string', description: 'The text layer id.' }, color: COLOR, padX: { type: 'number', default: 16 }, padY: { type: 'number', default: 6 }, skew: NUM, at: { type: 'number', default: 0 }, duration: { type: 'number', default: 0.4 } } } },
+  { name: 'tpl_bullets', description: `A bulleted list (x/y = top-left of the first item): bullet ${BULLETS.join(' / ')}, items slide in one by one.`,
+    inputSchema: { type: 'object', required: ['id', 'items', 'x', 'y'], properties: { id: ID, items: { type: 'array', items: STR, minItems: 1, maxItems: 12 }, x: NUM, y: NUM, size: { type: 'number', default: 48 }, gap: { type: 'number', default: 28 }, bullet: { type: 'string', enum: BULLETS, default: 'dot' }, color: COLOR, bulletColor: COLOR, weight: { type: 'number', default: 700 }, at: { type: 'number', default: 0 }, step: { type: 'number', default: 0.15 } } } },
+  { name: 'tpl_pattern_bg', description: `A patterned full-frame background at the bottom: ${PATTERNS.join(', ')}. colors: [base, pattern]. drift: px/s scroll (grid / dots / stripes).`,
+    inputSchema: { type: 'object', required: ['id', 'pattern'], properties: { id: ID, pattern: { type: 'string', enum: PATTERNS }, colors: { type: 'array', items: COLOR, maxItems: 2 }, size: { type: 'number', default: 80 }, opacity: { type: 'number', default: 35 }, drift: NUM } } },
+  { name: 'tpl_animated_bg', description: 'A living background at the bottom: blobs (soft colour shapes drifting, like an aurora) or hue_cycle (the colours slowly rotate).',
+    inputSchema: { type: 'object', required: ['id', 'style'], properties: { id: ID, style: { type: 'string', enum: ['blobs', 'hue_cycle'] }, colors: { type: 'array', items: COLOR, minItems: 1, maxItems: 4 }, speed: { type: 'number', default: 0.15 } } } },
+  { name: 'tpl_safe_area', description: 'Show (or remove) title-safe / action-safe guide boxes. Guides are hidden automatically in tpl_export.',
+    inputSchema: { type: 'object', properties: { show: { type: 'boolean', default: true } } } },
+);
+
+H.tpl_bar_chart = async (a) => {
+  const n = a.values.length, max = a.max ?? Math.max(...a.values), at = a.at ?? 0, step = a.step ?? 0.12, d = a.duration ?? 0.6;
+  const colors = a.colors?.length ? a.colors : ['#FFCF2E'];
+  const left = a.x - a.width / 2, base = a.y + a.height / 2 - 50, usable = a.height - 110;
+  const slot = a.width / n, bw = slot * 0.62;
+  await H.tpl_line({ id: `${a.id} axis`, x1: left, y1: base, x2: left + a.width, y2: base, color: a.textColor ?? '#FAFAF7', width: 4, drawAt: at, drawDuration: 0.3 });
+  for (const [i, v] of a.values.entries()) {
+    const h = Math.max(4, (v / max) * usable), cx = left + slot * (i + 0.5);
+    const bar = `${a.id} bar ${i + 1}`;
+    await H.tpl_shape({ id: bar, shape: 'rect', x: cx, y: base - h / 2, width: bw, height: h, cornerRadius: Math.min(12, bw / 6), fill: colors[i % colors.length] });
+    await H.tpl_anchor({ id: bar, point: 'bottom' });
+    await H.tpl_animate({ id: bar, preset: 'grow_y', at: at + 0.2 + i * step, duration: d });
+    await H.tpl_text({ id: `${a.id} value ${i + 1}`, text: `${v}${a.suffix ?? ''}`, x: cx, y: base - h - 30, size: Math.round(Math.min(40, bw * 0.4)), weight: 900, color: a.textColor ?? '#FAFAF7' });
+    await H.tpl_animate({ id: `${a.id} value ${i + 1}`, preset: 'fade_in', at: at + 0.2 + i * step + d * 0.8, duration: 0.25 });
+    if (a.labels?.[i]) {
+      await H.tpl_text({ id: `${a.id} label ${i + 1}`, text: a.labels[i], x: cx, y: base + 34, size: Math.round(Math.min(30, slot * 0.22)), weight: 700, color: a.textColor ?? '#FAFAF7' });
+      await H.tpl_fit_text({ id: `${a.id} label ${i + 1}`, maxWidth: slot * 0.95, minSize: 12, keep: false });
+    }
+  }
+  return ok(`Bar chart "${a.id}": ${n} bars (max ${max}), growing from ${at + 0.2}s.`);
+};
+
+H.tpl_donut_chart = async (a) => {
+  const total = a.values.reduce((s, v) => s + v, 0), at = a.at ?? 0, d = a.duration ?? 1.2;
+  const colors = a.colors?.length ? a.colors : ['#FFCF2E', '#FF7A1A', '#22D3EE', '#A78BFA', '#34D399', '#F472B6'];
+  const D = a.radius * 2 - (a.thickness ?? 60);
+  let acc = 0;
+  for (const [i, v] of a.values.entries()) {
+    const id = `${a.id} ${i + 1}`;
+    await H.tpl_shape({ id, shape: 'ellipse', x: a.x, y: a.y, width: D, height: D, fill: 'none', stroke: colors[i % colors.length], strokeWidth: a.thickness ?? 60 });
+    const l = await layer(id);
+    const s0 = (acc / total) * 100, s1 = ((acc + v) / total) * 100;
+    const r = await call('set_trim_path', { nodeId: l.id, start: s0, end: s0, offset: -25 });
+    const opId = r.match(/opId[":\s]+([\w-]+)/)?.[1] ?? r.match(/\b(op_[\w-]+)\b/)?.[1];
+    const t0 = at + (s0 / 100) * d, t1 = at + (s1 / 100) * d;
+    await call('set_keyframes', { keyframes: [
+      { nodeId: l.id, prop: `pathop.${opId}.end`, t: t0, value: s0, easing: 'linear' },
+      { nodeId: l.id, prop: `pathop.${opId}.end`, t: t1, value: s1, easing: 'linear' }] });
+    acc += v;
+  }
+  if (a.centerText) {
+    await H.tpl_text({ id: `${a.id} label`, text: a.centerText, x: a.x, y: a.y, size: Math.round(a.radius * 0.36), weight: 900, color: a.textColor ?? '#FAFAF7' });
+    await H.tpl_fit_text({ id: `${a.id} label`, maxWidth: D * 0.7, keep: false });
+    await H.tpl_animate({ id: `${a.id} label`, preset: 'pop_in', at: at + d * 0.5, duration: 0.4 });
+  }
+  return ok(`Donut "${a.id}": ${a.values.length} segments drawing ${at}s → ${at + d}s.`);
+};
+
+H.tpl_line_chart = async (a) => {
+  const n = a.values.length, min = a.min ?? Math.min(...a.values), max = a.max ?? Math.max(...a.values), at = a.at ?? 0, d = a.duration ?? 1.4;
+  const left = a.x - a.width / 2, top = a.y - a.height / 2;
+  const P = a.values.map((v, i) => [left + (a.width * i) / (n - 1), top + a.height - ((v - min) / (max - min || 1)) * a.height]);
+  if (a.axis) await H.tpl_line({ id: `${a.id} axis`, x1: left, y1: top + a.height + 20, x2: left + a.width, y2: top + a.height + 20, color: a.axis, width: 3 });
+  const seg = d / (n - 1);
+  for (let i = 0; i < n - 1; i++) {
+    await H.tpl_line({ id: `${a.id} seg ${i + 1}`, x1: P[i][0], y1: P[i][1], x2: P[i + 1][0], y2: P[i + 1][1], color: a.color ?? '#FFCF2E', width: a.lineWidth ?? 8, drawAt: at + i * seg, drawDuration: seg });
+  }
+  if (a.dots ?? true) {
+    for (const [i, [px, py]] of P.entries()) {
+      const id = `${a.id} dot ${i + 1}`;
+      await H.tpl_shape({ id, shape: 'ellipse', x: px, y: py, width: (a.lineWidth ?? 8) * 2.6, height: (a.lineWidth ?? 8) * 2.6, fill: '#FAFAF7', stroke: a.color ?? '#FFCF2E', strokeWidth: 4 });
+      await H.tpl_animate({ id, preset: 'pop_in', at: at + i * seg, duration: 0.25 });
+    }
+  }
+  return ok(`Line chart "${a.id}": ${n} points drawing ${at}s → ${at + d}s.`);
+};
+
+H.tpl_stat = async (a) => {
+  await H.tpl_counter({ id: a.id, from: a.from ?? 0, to: a.value, x: a.x, y: a.y, size: a.size ?? 140, color: a.color ?? '#FFCF2E', decimals: a.decimals ?? 0, at: a.at ?? 0, duration: a.duration ?? 1.4 });
+  await H.tpl_text({ id: `${a.id} label`, text: a.label, x: a.x, y: a.y + (a.size ?? 140) * 0.72, size: Math.round((a.size ?? 140) * 0.26), weight: 800, color: a.labelColor ?? '#FAFAF7', tracking: 6 });
+  await H.tpl_animate({ id: `${a.id} label`, preset: 'fade_in', at: (a.at ?? 0) + 0.2, duration: 0.4 });
+  return ok(`Stat "${a.id}": ${a.from ?? 0} → ${a.value}, label "${a.label}".`);
+};
+
+H.tpl_arrow = async (a) => {
+  const ang = Math.atan2(a.y2 - a.y1, a.x2 - a.x1), head = a.head ?? 44, w = a.width ?? 10;
+  // The shaft stops under the head; the head is a triangle pointing along the line.
+  const sx = a.x2 - Math.cos(ang) * head * 0.6, sy = a.y2 - Math.sin(ang) * head * 0.6;
+  await H.tpl_line({ id: a.id, x1: a.x1, y1: a.y1, x2: sx, y2: sy, color: a.color ?? '#FFCF2E', width: w, drawAt: a.drawAt ?? 0, drawDuration: a.drawDuration ?? 0.5 });
+  await H.tpl_shape({ id: `${a.id} head`, shape: 'polygon', points: 3, x: a.x2 - Math.cos(ang) * head * 0.25, y: a.y2 - Math.sin(ang) * head * 0.25, width: head, height: head, fill: a.color ?? '#FFCF2E', rotation: (ang * 180) / Math.PI + 90 });
+  await H.tpl_animate({ id: `${a.id} head`, preset: 'pop_in', at: (a.drawAt ?? 0) + (a.drawDuration ?? 0.5) * 0.85, duration: 0.25 });
+  return ok(`Arrow "${a.id}" (${Math.round(a.x1)},${Math.round(a.y1)} → ${Math.round(a.x2)},${Math.round(a.y2)}), head "${a.id} head".`);
+};
+
+H.tpl_dashed = async ({ id, dash = 24, gap = 16, dot, speed }) => {
+  const l = await layer(id);
+  await call('update_layer', { nodeId: l.id, strokeDash: dot ? [0.1, gap] : [dash, gap], strokeCap: dot ? 'round' : 'butt' });
+  if (speed) {
+    const comp = await activeComp();
+    // Dash offset is not animatable: a full trim window whose offset rotates the path start carries the dashes round.
+    const r = await call('set_trim_path', { nodeId: l.id, start: 0, end: 100, offset: 0 });
+    const opId = r.match(/opId[":\s]+([\w-]+)/)?.[1] ?? r.match(/\b(op_[\w-]+)\b/)?.[1];
+    const perimeter = 2 * ((l.width ?? 400) + (l.height ?? 400));
+    await call('set_keyframes', { keyframes: [
+      { nodeId: l.id, prop: `pathop.${opId}.offset`, t: 0, value: 0, easing: 'linear' },
+      { nodeId: l.id, prop: `pathop.${opId}.offset`, t: comp.durationSeconds, value: Math.round(((speed * comp.durationSeconds) / perimeter) * 10000) / 100, easing: 'linear' }] });
+  }
+  return ok(`"${id}" outline ${dot ? 'dotted' : `dashed ${dash}/${gap}`}${speed ? `, marching ${speed}px/s` : ''}.`);
+};
+
+H.tpl_paragraph = async (a) => {
+  await H.tpl_text({ id: a.id, text: a.text, x: a.x, y: a.y, size: a.size ?? 40, weight: a.weight ?? 500, color: a.color ?? '#FAFAF7', font: a.font, start: a.start, end: a.end });
+  const l = await layer(a.id);
+  await call('update_layer', { nodeId: l.id, boxWidth: a.width, align: a.align ?? 'left', lineHeight: a.lineHeight ?? 1.35, x: a.x, y: a.y });
+  const L = lib(); L.align[await layerKey(a.id)] = 'center'; saveLib(L); // a paragraph box is centred on x
+  return ok(`Paragraph "${a.id}" ${a.width}px wide at ${a.x},${a.y}.`);
+};
+
+H.tpl_marker = async (a) => {
+  const t = (await boxes([a.text]))[a.text];
+  const padX = a.padX ?? 16, padY = a.padY ?? 6;
+  await H.tpl_shape({ id: a.id, shape: 'rect', x: t.x0 + t.w / 2, y: t.y0 + t.h / 2 + t.h * 0.08, width: t.w + padX * 2, height: t.h * 0.72 + padY * 2, cornerRadius: 6, fill: a.color ?? '#FFCF2E', rotation: a.skew ?? -1.5 });
+  await H.tpl_order({ id: a.id, position: 'below', relativeTo: a.text });
+  await H.tpl_anchor({ id: a.id, point: 'left' });
+  await H.tpl_animate({ id: a.id, preset: 'grow_x', at: a.at ?? 0, duration: a.duration ?? 0.4, easing: 'easeOut' });
+  return ok(`Marker "${a.id}" behind "${a.text}", swiping in at ${a.at ?? 0}s.`);
+};
+
+H.tpl_bullets = async (a) => {
+  const size = a.size ?? 48, gap = a.gap ?? 28, at = a.at ?? 0, step = a.step ?? 0.15, bc = a.bulletColor ?? '#FFCF2E';
+  for (const [i, item] of a.items.entries()) {
+    const y = a.y + size / 2 + i * (size * 1.25 + gap), tx = a.x + size * 1.1;
+    const id = `${a.id} ${i + 1}`, bid = `${id} bullet`;
+    if (a.bullet === 'number') await H.tpl_text({ id: bid, text: `${i + 1}.`, x: a.x, y, size, weight: 900, color: bc, align: 'left' });
+    else if (a.bullet === 'check' || a.bullet === 'arrow' || a.bullet === 'star') await H.tpl_icon({ id: bid, icon: a.bullet, x: a.x + size * 0.35, y, size: size * 0.8, color: bc });
+    else await H.tpl_shape({ id: bid, shape: 'ellipse', x: a.x + size * 0.3, y, width: size * 0.36, height: size * 0.36, fill: bc });
+    await H.tpl_text({ id, text: item, x: tx, y: y + 2, size, weight: a.weight ?? 700, color: a.color ?? '#FAFAF7', align: 'left' });
+    await H.tpl_animate({ id: bid, preset: 'pop_in', at: at + i * step, duration: 0.3 });
+    await H.tpl_animate({ id, preset: 'slide_in', at: at + i * step + 0.05, duration: 0.4, direction: 'left', distance: 60 });
+  }
+  return ok(`List "${a.id}": ${a.items.length} items ("${a.id} 1" …), bullets ${a.bullet ?? 'dot'}.`);
+};
+
+H.tpl_pattern_bg = async (a) => {
+  const comp = await activeComp();
+  const W = comp.width, Hh = comp.height, size = a.size ?? 80;
+  const [base, ink] = [a.colors?.[0] ?? '#14213D', a.colors?.[1] ?? '#FFFFFF'];
+  await H.tpl_background({ id: a.id, colors: [base] });
+  const pid = `${a.id} pattern`;
+  if (a.pattern === 'grid' || a.pattern === 'checker' || a.pattern === 'noise' || a.pattern === 'cells') {
+    await call('create_layer', { kind: 'shape', shape: 'rect', name: pid, x: W / 2, y: Hh / 2, width: W, height: Hh, fill: 'none' });
+    const l = await layer(pid);
+    const fx = a.pattern === 'grid' ? ['grid', { width: size, height: size, thickness: Math.max(1, size / 40), color: ink, opacity: 100 }]
+      : a.pattern === 'checker' ? ['checkerboard', { width: size, height: size, colorA: ink, colorB: base, opacity: 100 }]
+      : a.pattern === 'noise' ? ['turbulent-noise', { scale: size * 4, complexity: 4, contrast: 120 }]
+      : ['cell-pattern', { size }];
+    const fxId = await addFx(l.id, fx[0], fx[1]);
+    if (a.drift && fxId && (a.pattern === 'grid' || a.pattern === 'checker')) await call('set_expression', { nodeId: l.id, prop: `effect.${fxId}.anchorX`, expression: `time * ${a.drift}` }).catch(() => {});
+    await call('update_layer', { nodeId: l.id, opacity: a.opacity ?? 35 });
+  } else {
+    // dots / stripes: one mark, repeated across and down by stacked repeaters.
+    const stripes = a.pattern === 'stripes';
+    const cols = Math.ceil((W * (stripes ? 1.6 : 1)) / size) + 2, rows = stripes ? 1 : Math.ceil(Hh / size) + 2;
+    await H.tpl_shape({ id: pid, shape: stripes ? 'rect' : 'ellipse', x: -size, y: stripes ? Hh / 2 : -size, width: stripes ? size * 0.4 : size * 0.18, height: stripes ? Hh * 2 : size * 0.18, fill: ink, opacity: a.opacity ?? 35, rotation: stripes ? 30 : 0 });
+    const l = await layer(pid);
+    await call('add_repeater', { nodeId: l.id, copies: Math.min(100, cols), positionX: size });
+    if (!stripes) await call('add_repeater', { nodeId: l.id, copies: Math.min(100, rows), positionY: size });
+    if (a.drift) await call('set_expression', { nodeId: l.id, prop: 'x', expression: `value + ((time * ${a.drift}) % ${size})` });
+  }
+  await call('reorder_layer', { nodeIds: [(await layer(pid)).id], position: 'above', relativeTo: (await layer(a.id)).id });
+  return ok(`Pattern background "${a.id}" (${a.pattern}${a.drift ? `, drifting ${a.drift}px/s` : ''}); pattern layer "${pid}".`);
+};
+
+H.tpl_animated_bg = async (a) => {
+  const comp = await activeComp();
+  const W = comp.width, Hh = comp.height, colors = a.colors?.length ? a.colors : ['#24396B', '#FF7A1A', '#FFCF2E', '#22D3EE'];
+  if (a.style === 'hue_cycle') {
+    await H.tpl_background({ id: a.id, colors: colors.length > 1 ? colors.slice(0, 4) : [colors[0], '#0B1328'], kind: 'linear', angle: 135 });
+    const l = await adjustment(`${a.id} hue`);
+    const fx = await addFx(l.id, 'hue-rotate', { amount: 0 });
+    await call('set_expression', { nodeId: l.id, prop: `effect.${fx}.amount`, expression: `(time * ${(a.speed ?? 0.15) * 360}) % 360` });
+    await call('reorder_layer', { nodeIds: [l.id], position: 'above', relativeTo: (await layer(a.id)).id });
+    return ok(`Animated background "${a.id}" (hue cycle, ${a.speed ?? 0.15} turns/s) — note: the hue layer tints everything below it.`);
+  }
+  await H.tpl_background({ id: a.id, colors: ['#0B1328'] });
+  const spots = [[0.25, 0.3], [0.75, 0.35], [0.4, 0.75], [0.8, 0.8]];
+  let below = a.id;
+  for (const [i, [fx, fy]] of spots.entries()) {
+    const id = `${a.id} blob ${i + 1}`, r = Math.round(Math.max(W, Hh) * 0.42);
+    await H.tpl_shape({ id, shape: 'ellipse', x: W * fx, y: Hh * fy, width: r, height: r, fill: colors[(i + 1) % colors.length], opacity: 55 });
+    await H.tpl_effect({ id, type: 'gaussian-blur', params: { blurriness: Math.round(r * 0.35) } });
+    const sp = (a.speed ?? 0.15) * (0.7 + i * 0.25);
+    const l = await layer(id);
+    await call('set_expression', { nodeId: l.id, prop: 'x', expression: `value + Math.sin(time * ${sp} * 2 * Math.PI + ${i}) * ${Math.round(W * 0.08)}` });
+    await call('set_expression', { nodeId: l.id, prop: 'y', expression: `value + Math.cos(time * ${sp * 0.8} * 2 * Math.PI + ${i * 2}) * ${Math.round(Hh * 0.08)}` });
+    await call('reorder_layer', { nodeIds: [l.id], position: 'above', relativeTo: (await layer(below)).id });
+    below = id;
+  }
+  return ok(`Animated background "${a.id}" (4 drifting blobs).`);
+};
+
+H.tpl_safe_area = async ({ show = true }) => {
+  const existing = (await layers()).filter((l) => l.name.startsWith('Guide '));
+  if (existing.length) await call('delete_layer', { nodeIds: existing.map((l) => l.id) });
+  if (!show) return ok('Safe-area guides removed.');
+  const comp = await activeComp();
+  for (const [name, f, color] of [['Guide action safe', 0.93, '#22D3EE'], ['Guide title safe', 0.9, '#F472B6']]) {
+    await H.tpl_shape({ id: name, shape: 'rect', x: comp.width / 2, y: comp.height / 2, width: Math.round(comp.width * f), height: Math.round(comp.height * f), fill: 'none', stroke: color, strokeWidth: 3 });
+    await H.tpl_dashed({ id: name, dash: 20, gap: 14 });
+  }
+  return ok('Guides: action safe (93%, cyan), title safe (90%, pink). Hidden in exports; tpl_safe_area {show:false} removes them.');
+};
+
 /** Record a successful building call into the active template's recipe. */
 async function record(tool, args) {
   if (NOT_RECORDED.has(tool) || recording.paused) return;
@@ -2018,4 +2464,6 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     return { content: [{ type: 'text', text: String(err?.message ?? err) }], isError: true };
   }
 });
+// Two functions with one name would silently replace each other: refuse to start instead.
+{ const seen = new Set(); for (const t of tools) { if (seen.has(t.name)) throw new Error(`Duplicate function name ${t.name}`); seen.add(t.name); if (!H[t.name]) throw new Error(`No handler for ${t.name}`); } }
 await server.connect(new StdioServerTransport());
