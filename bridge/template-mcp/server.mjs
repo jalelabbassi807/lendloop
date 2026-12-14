@@ -387,6 +387,10 @@ H.tpl_new = async ({ name, duration, width = 1920, height = 1080, fps = 60, back
   const state = json(await call('get_app_state'));
   const starter = before.compositions.find((c) => c.name === state.project?.name && c.layers === 0);
   if (starter) await call('delete_composition', { compIds: [starter.id] }).catch(() => {});
+  // A template rebuilt under an old name starts without the old one's kept-flat and kept-depth lists.
+  { const L = lib(), k = `${state.project?.name}/${name}`; let changed = false;
+    for (const m of ['flat', 'depth']) if (L[m]?.[k]) { delete L[m][k]; changed = true; }
+    if (changed) saveLib(L); }
   return ok(`Template "${name}" (${width}×${height}, ${fps} fps, ${duration}s) is active.`);
 };
 
@@ -955,7 +959,11 @@ H.tpl_camera = async ({ move, at, duration, style, keep2d = [] }) => {
   const flat = [...(lib().flat?.[await compKey()] ?? []), ...keep2d];
   const ls = await layers();
   for (const id of flat) { const l = ls.find((x) => x.name === id); if (l) await call('update_layer', { nodeId: l.id, threeD: false }); }
-  return ok(r + (flat.length ? ` Kept flat: ${flat.join(', ')}.` : ''));
+  // Depths placed with tpl_depth stay where they were put: the move's own z holds would otherwise
+  // re-stack them (a far plate pulled in front of the title).
+  const kept = Object.entries(lib().depth?.[await compKey()] ?? {}).filter(([id]) => ls.some((x) => x.name === id) && !flat.includes(id));
+  for (const [id, z] of kept) await setDepth(id, z);
+  return ok(r + (flat.length ? ` Kept flat: ${flat.join(', ')}.` : '') + (kept.length ? ` Kept depth: ${kept.map(([id, z]) => `${id} z ${z}`).join(', ')}.` : ''));
 };
 
 H.tpl_motion_blur = async ({ on, ids = [], shutterAngle = 180 }) => {
@@ -2496,8 +2504,7 @@ function kitRecipe(kind, o) {
       add('tpl_media_slot', { id: 'Near', x: W / 2, y: Hh * 0.64, width: Math.round(W * 0.7), height: Math.round(Hh * 0.72), fit: 'contain', label: 'Foreground cut-out' });
       add('tpl_animate', { id: 'Kicker', preset: 'fade_in', at: 1.2, duration: 0.6 });
       add('tpl_depth', { ids: ['Far', 'Far frame'], z: R(900) });
-      add('tpl_depth', { ids: ['Title'], z: R(300) });
-      add('tpl_depth', { ids: ['Kicker'], z: R(150) }); // (a small 3D text at z 300 did not draw: engine bug, see the kit notes)
+      add('tpl_depth', { ids: ['Title', 'Kicker'], z: R(300) });
       add('tpl_depth', { ids: ['Near'], z: -R(200) });
       add('tpl_camera', { move: 'drift_parallax', at: 0, duration: D });
       add('tpl_overlay', { id: 'Vignette', kind: 'vignette', amount: 18 });
@@ -3549,8 +3556,16 @@ H.tpl_3d_shape = async (a) => {
   await call('update_layer', { nodeId: l.id, z: a.z ?? 0, ...pick(a, ['rotationX', 'rotationY']) });
   return ok(`3D ${a.shape} "${a.id}" (${s}px, ${a.material ?? 'plastic'}) at ${a.x},${a.y},${a.z ?? 0}.`);
 };
+// The depths tpl_depth set, by template: a camera move (drift_parallax keys a z hold on every layer it
+// targets) must not move them, so tpl_camera puts them back afterwards.
+async function markDepth(id, z) { const L = lib(); L.depth = L.depth ?? {}; const k = await compKey(); L.depth[k] = { ...(L.depth[k] ?? {}), [id]: z }; saveLib(L); }
+async function setDepth(id, z) {
+  const l = await layer(id);
+  if ((l.animated ?? []).includes('z')) await call('remove_keyframes', { targets: [{ nodeId: l.id, prop: 'z' }] });
+  await call('update_layer', { nodeId: l.id, threeD: true, z });
+}
 H.tpl_depth = async ({ ids, z }) => {
-  for (const id of ids) await call('update_layer', { nodeId: (await layer(id)).id, threeD: true, z });
+  for (const id of ids) { await setDepth(id, z); await markDepth(id, z); }
   return ok(`${ids.join(', ')} at depth z ${z}.`);
 };
 H.tpl_shine = async (a) => {

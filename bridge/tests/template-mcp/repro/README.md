@@ -1,27 +1,19 @@
-# Engine repros
+# Template repros
 
-Template scripts that show an engine bug. Run one with:
+Template scripts that once showed a bug. Run one with:
 
     node bridge/mcp-call.mjs --server templates script bridge/tests/template-mcp/repro/<file>.json --save-images <dir>
 
-## depth-occlusion.json: 3D layers vanish in front of a far opaque layer
+## depth-occlusion.json: layers vanished in front of a far opaque layer (fixed 2026-12-14)
 
-Found 2026-12-14 while building the parallax_photo kit, on the installed v1.2.8 engine.
+Expected: "LINE AT Z 300", "TITLE" and "LINE AT Z 150" over a grey card at z 900.
+Seen before the fix: only "LINE AT Z 150"; the two z 300 layers were hidden by the card.
 
-Expected: the frame shows "LINE AT Z 300", "TITLE" and "LINE AT Z 150" over a grey card.
-Seen: only "LINE AT Z 150" shows. The two layers at z 300 are hidden by the card at z 900, which is behind them.
+Not an engine bug. `tpl_camera` → `add_camera_move` (technique `camera.drift_parallax`,
+packages/technique-library) keys a `z` hold on every layer it targets, by stack order. That moved the
+card from z 900 to about z 106, in front of the layers left at z 300, so the engine hid them correctly.
 
-What the experiments showed (the parallax_photo kit, cut down one piece at a time):
-
-- The hidden layer comes back when the opaque far layer is deleted, or when there is no 3D camera.
-- In the kit it also came back when the cinematic title (a track-matted layer, drawn by the special
-  `predraw` path of `render_graph/threed.cpp`) was removed.
-- The depth matters, not the position: in the kit, with the far layer at z 900, a text layer at z 120,
-  150 or 200 shows, and at z 250, 299, 300 or 301 it is hidden. Moving it in x or y, or above the
-  title in the stack, changes nothing.
-- So this is a depth test that fails against a layer far behind, not a wrong draw order. One guess:
-  both depths clamp to the same value past the camera's depth range, and the tie loses the reversed-z
-  test.
-
-Not fixed: this PC has no C++ toolchain, and Premation runs the release engine binary, not one built
-from `native/`. The kits avoid it: parallax_photo keeps its kicker at z 150.
+Fix (bridge/template-mcp/server.mjs): `tpl_depth` remembers the depths it sets, per template, and
+`tpl_camera` puts them back after the move (its result says "Kept depth: …"). `tpl_depth` also clears
+any z keys first, so it works after a camera move too. `tpl_new` forgets the lists of a template
+rebuilt under an old name.
