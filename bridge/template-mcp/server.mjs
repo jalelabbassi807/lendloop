@@ -2486,16 +2486,24 @@ function kitRecipe(kind, o) {
       break;
     }
     case 'parallax_photo': {
-      add('tpl_background', { id: 'Backdrop', colors: ['#000000'] });
+      // three planes: the photo far back, the title in the middle, the cut-out subject in front of it.
+      // The cut-out slot draws no frame: an empty slot shows nothing instead of a slab over the title.
+      add('tpl_background', { id: 'Backdrop', colors: [c.deep] });
       add('tpl_media_slot', { id: 'Far', x: W / 2, y: Hh / 2, width: Math.round(W * 1.3), height: Math.round(Hh * 1.3), fit: 'cover', label: 'Background', placeholder: c.g85 });
-      add('tpl_media_slot', { id: 'Near', x: W / 2, y: Hh * 0.62, width: Math.round(W * 0.7), height: Math.round(Hh * 0.7), fit: 'contain', label: 'Foreground cut-out', placeholder: c.secondary });
+      add('tpl_text', { id: 'Kicker', text: (t.subtitle ?? 'Chapter one').toUpperCase(), x: W / 2, y: Hh * 0.29, valign: 'caps', size: R(30), weight: 500, color: c.g20, tracking: R(10) });
+      add('tpl_title', { id: 'Title', text: t.title ?? 'ADVENTURE', style: 'cinematic', size: R(176), y: Hh * 0.42, color: c.light, at: 0.5, duration: 1.0 });
+      add('tpl_fit_text', { id: 'Title', maxWidth: W * 0.84, minSize: R(60) });
+      add('tpl_media_slot', { id: 'Near', x: W / 2, y: Hh * 0.64, width: Math.round(W * 0.7), height: Math.round(Hh * 0.72), fit: 'contain', label: 'Foreground cut-out' });
+      add('tpl_animate', { id: 'Kicker', preset: 'fade_in', at: 1.2, duration: 0.6 });
       add('tpl_depth', { ids: ['Far', 'Far frame'], z: R(900) });
-      add('tpl_depth', { ids: ['Near', 'Near frame'], z: -R(200) });
-      add('tpl_title', { id: 'Title', text: t.title ?? 'ADVENTURE', style: 'cinematic', size: R(150), y: Hh * 0.3, at: 0.5, duration: 0.9 });
       add('tpl_depth', { ids: ['Title'], z: R(300) });
+      add('tpl_depth', { ids: ['Kicker'], z: R(150) }); // (a small 3D text at z 300 did not draw: engine bug, see the kit notes)
+      add('tpl_depth', { ids: ['Near'], z: -R(200) });
       add('tpl_camera', { move: 'drift_parallax', at: 0, duration: D });
-      add('tpl_overlay', { id: 'Grain', kind: 'grain', amount: 30 });
+      add('tpl_overlay', { id: 'Vignette', kind: 'vignette', amount: 18 });
+      add('tpl_overlay', { id: 'Grain', kind: 'grain', amount: 6 });
       add('tpl_expose', { id: 'Title', label: 'Title', kind: 'text' });
+      add('tpl_expose', { id: 'Kicker', label: 'Kicker', kind: 'text' });
       break;
     }
     case 'news_flash': {
@@ -2545,11 +2553,24 @@ function kitRecipe(kind, o) {
       break;
     }
     case 'ai_chat': {
-      add('tpl_pattern_bg', { id: 'Backdrop', pattern: 'dots', colors: ['#0F172A', c.g75], opacity: 40, drift: 20 });
-      add('tpl_glass_card', { id: 'Window', title: t.title ?? 'Assistant', x: W / 2, y: Hh * 0.13, width: R(1000), height: R(120), at: 0 });
-      add('tpl_chat', { id: 'Chat', x: W / 2, y: Hh * 0.25, width: R(1000), size: R(40), at: 0.6, step: 1.1, leftColor: '#1E293B', rightColor: c.primary,
-        messages: [{ text: t.left ?? 'Write me an intro', side: 'right' }, { text: t.subtitle ?? 'Sure — here is a bold, fast opener.' }, { text: t.right ?? 'Make it shine ✨', side: 'right' }, { text: 'Done. Rendering now…' }] });
-      add('tpl_cam', { id: 'Camera', move: 'push_in', intensity: 0.4 });
+      // a quiet product UI: a mono header over a hairline, one column of messages, the prompt field at the foot
+      const cw = Math.min(R(1120), W * 0.86), cx = W / 2, left = cx - cw / 2, mono = 'JetBrains Mono';
+      add('tpl_background', { id: 'Backdrop', colors: [c.dark] });
+      add('tpl_shape', { id: 'Status dot', shape: 'ellipse', x: left + R(7), y: Hh * 0.14, width: R(14), height: R(14), fill: c.primary });
+      add('tpl_text', { id: 'Header', text: (t.title ?? 'Assistant').toUpperCase(), x: left + R(30), y: Hh * 0.14, valign: 'caps', size: R(24), font: mono, weight: 500, color: c.g20, tracking: R(4), align: 'left' });
+      add('tpl_text', { id: 'Model', text: 'v2 · online', x: left + cw, y: Hh * 0.14, valign: 'caps', size: R(22), font: mono, weight: 400, color: c.g55, align: 'right' });
+      add('tpl_shape', { id: 'Header rule', shape: 'rect', x: cx, y: Hh * 0.14 + R(38), width: cw, height: Math.max(1, R(1.5)), fill: c.g75 });
+      add('tpl_chat', { id: 'Chat', x: cx, y: Hh * 0.22, width: cw, size: R(48), at: 0.7, step: 1.15, leftColor: c.g85, rightColor: c.primary, dotColor: c.g55,
+        messages: [{ text: t.left ?? 'Write me an intro', side: 'right' }, { text: t.subtitle ?? 'Sure — here is a bold, fast opener.' }, { text: t.right ?? 'Make it shorter', side: 'right' }, { text: 'Done. Rendering now.' }] });
+      add('tpl_shape', { id: 'Prompt', shape: 'rect', x: cx, y: Hh * 0.86, width: cw, height: R(84), cornerRadius: R(42), fill: 'none', stroke: c.g65, strokeWidth: Math.max(1, R(1.5)) });
+      add('tpl_text', { id: 'Prompt text', text: 'Ask anything', x: left + R(40), y: Hh * 0.86, valign: 'caps', size: R(28), weight: 400, color: c.g55, align: 'left' });
+      add('tpl_shape', { id: 'Send', shape: 'ellipse', x: left + cw - R(42), y: Hh * 0.86, width: R(52), height: R(52), fill: c.primary });
+      add('tpl_stagger', { ids: ['Status dot', 'Header', 'Model'], preset: 'fade_in', at: 0, step: 0.08, duration: 0.5 });
+      add('tpl_animate', { id: 'Header rule', preset: 'grow_x', at: 0.1, duration: 0.7 });
+      add('tpl_stagger', { ids: ['Prompt', 'Prompt text', 'Send'], preset: 'rise_in', at: 0.25, step: 0.06, duration: 0.6, distance: R(24) });
+      add('tpl_cam', { id: 'Camera', move: 'push_in', intensity: 0.25 });
+      add('tpl_expose', { id: 'Header', label: 'Assistant name', kind: 'text' });
+      add('tpl_expose', { id: 'Status dot', label: 'Accent colour', kind: 'color', alsoIds: ['Send'] });
       break;
     }
     case 'hud_title': {
@@ -2583,11 +2604,23 @@ function kitRecipe(kind, o) {
       break;
     }
     case 'name_card': {
-      add('tpl_media_slot', { id: 'Video', x: W / 2, y: Hh / 2, width: W, height: Hh, fit: 'cover', label: 'Background video', placeholder: c.g75 });
-      add('tpl_glass_card', { id: 'Card', title: t.title ?? 'Alex Morgan', subtitle: t.subtitle ?? 'Creative Director', x: R(560), y: Hh - R(220), at: 0.3 });
-      add('tpl_scribble', { id: 'Mark', kind: 'underline', x: R(470), y: Hh - R(150), width: R(320), height: R(20), color: c.primary, at: 1.1 });
-      add('tpl_expose', { id: 'Card title', label: 'Name', kind: 'text' });
-      add('tpl_expose', { id: 'Card subtitle', label: 'Role', kind: 'text' });
+      // type straight on the picture: a short accent rule, the name rising out of a mask, the role tracked under it
+      const x0 = Math.round(W * 0.075), yName = Hh - R(205), yRole = Hh - R(128);
+      add('tpl_media_slot', { id: 'Video', x: W / 2, y: Hh / 2, width: W, height: Hh, fit: 'cover', label: 'Background video', placeholder: c.g85 });
+      add('tpl_ken_burns', { id: 'Video', from: 1, to: 1.05, at: 0, duration: D });
+      add('tpl_ken_burns', { id: 'Video frame', from: 1, to: 1.05, at: 0, duration: D });
+      add('tpl_shape', { id: 'Rule', shape: 'rect', x: x0 + R(32), y: yName - R(78), width: R(64), height: Math.max(2, R(3)), fill: c.primary });
+      add('tpl_text', { id: 'Name', text: t.title ?? 'Alex Morgan', x: x0, y: yName, valign: 'caps', size: R(92), weight: 400, color: c.light, align: 'left' });
+      add('tpl_fit_text', { id: 'Name', maxWidth: W * 0.6, minSize: R(40) });
+      add('tpl_clip', { id: 'Name', x: x0 + W * 0.31, y: yName, width: W * 0.64, height: R(130) });
+      add('tpl_text', { id: 'Role', text: (t.subtitle ?? 'Creative Director').toUpperCase(), x: x0 + R(2), y: yRole, valign: 'caps', size: R(24), weight: 500, color: c.g10, tracking: R(6), align: 'left' });
+      add('tpl_animate', { id: 'Rule', preset: 'grow_x', at: 0.2, duration: 0.6 });
+      add('tpl_animate', { id: 'Name', preset: 'rise_in', at: 0.35, duration: 0.8, distance: R(110) });
+      add('tpl_animate', { id: 'Role', preset: 'rise_in', at: 0.6, duration: 0.7, distance: R(18) });
+      add('tpl_stagger', { ids: ['Role', 'Name', 'Rule'], preset: 'fade_out', at: outAt - 0.2, step: 0.06, duration: 0.35 });
+      add('tpl_expose', { id: 'Name', label: 'Name', kind: 'text' });
+      add('tpl_expose', { id: 'Role', label: 'Role', kind: 'text' });
+      add('tpl_expose', { id: 'Rule', label: 'Accent colour', kind: 'color' });
       break;
     }
     case 'mad_zoom_opener': {
@@ -3641,7 +3674,7 @@ tools.push(
   { name: 'tpl_hud', description: 'A sci-fi HUD / FUI element at x/y: spinning rings, tick marks, a crosshair and a label (call-outs, tech intros).',
     inputSchema: { type: 'object', required: ['id', 'x', 'y'], properties: { id: ID, x: NUM, y: NUM, size: { type: 'number', default: 360 }, color: COLOR, label: STR, at: { type: 'number', default: 0 } } } },
   { name: 'tpl_chat', description: 'A chat conversation: message bubbles pop in one after another (left = them, right = you), optionally after a typing indicator.',
-    inputSchema: { type: 'object', required: ['id', 'messages'], properties: { id: ID, messages: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'object', required: ['text'], properties: { text: STR, side: { type: 'string', enum: ['left', 'right'], default: 'left' } } } }, x: NUM, y: NUM, width: { type: 'number', default: 900 }, size: { type: 'number', default: 38 }, leftColor: COLOR, rightColor: COLOR, at: { type: 'number', default: 0 }, step: { type: 'number', default: 0.8 }, typing: { type: 'boolean', default: true } } } },
+    inputSchema: { type: 'object', required: ['id', 'messages'], properties: { id: ID, messages: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'object', required: ['text'], properties: { text: STR, side: { type: 'string', enum: ['left', 'right'], default: 'left' } } } }, x: NUM, y: NUM, width: { type: 'number', default: 900 }, size: { type: 'number', default: 38 }, leftColor: COLOR, rightColor: COLOR, dotColor: { ...COLOR, description: 'Typing-indicator dots.' }, at: { type: 'number', default: 0 }, step: { type: 'number', default: 0.8 }, typing: { type: 'boolean', default: true } } } },
   { name: 'tpl_map_pin', description: 'A map pin that drops in with a bounce and pulsing rings, with a label.',
     inputSchema: { type: 'object', required: ['id', 'x', 'y'], properties: { id: ID, x: NUM, y: NUM, label: STR, color: COLOR, size: { type: 'number', default: 90 }, at: { type: 'number', default: 0 } } } },
 );
@@ -3769,12 +3802,12 @@ H.tpl_chat = async (a) => {
     if (a.typing !== false && !right) {
       for (let d = 0; d < 3; d++) {
         const dot = `${id} typing ${d + 1}`;
-        await H.tpl_shape({ id: dot, shape: 'ellipse', x: x0 + pad + d * size * 0.55, y: y + size, width: size * 0.35, height: size * 0.35, fill: '#9CA3AF', start: t0 - 0.35, end: t0 });
-        await H.tpl_animate({ id: dot, preset: 'bounce', at: t0 - 0.35 + d * 0.06, duration: 0.3, distance: size * 0.2 });
+        await H.tpl_shape({ id: dot, shape: 'ellipse', x: x0 + pad + d * size * 0.55, y: y + size, width: size * 0.35, height: size * 0.35, fill: a.dotColor ?? '#9CA3AF', start: t0 - 0.35, end: t0 });
+        await H.tpl_animate({ id: dot, preset: 'fade_in', at: t0 - 0.35 + d * 0.06, duration: 0.15 });
       }
     }
-    await H.tpl_animate({ id: `${id} bubble`, preset: 'pop_in', at: t0, duration: 0.3 });
-    await H.tpl_animate({ id, preset: 'pop_in', at: t0, duration: 0.3 });
+    // a message settles up into place (expo), it does not pop
+    for (const l of [`${id} bubble`, id]) await H.tpl_animate({ id: l, preset: 'rise_in', at: t0, duration: 0.5, distance: size * 0.6, curve: 'expo' });
     y += size * 2.6;
   }
   return ok(`Chat "${a.id}": ${a.messages.length} messages from ${at}s, ${step}s apart.`);

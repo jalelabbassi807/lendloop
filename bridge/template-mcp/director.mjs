@@ -413,7 +413,7 @@ export function soundsForRecipe(calls, T, R, { max = 7 } = {}) {
     else if (c.tool === 'tpl_text_fx' && at != null) m.push({ t: at, kind: ['scramble', 'typewriter'].includes(a.effect) ? 'data' : 'title' });
     else if (c.tool === 'tpl_reveal' && at != null) m.push({ t: at, kind: 'reveal' });
     else if (c.tool === 'tpl_animate' && at != null && /_in$|^zoom_in$/.test(a.preset ?? '')) m.push({ t: at, kind: /pop|zoom/.test(a.preset) ? 'pop' : 'slide' });
-    else if (c.tool === 'tpl_chat') (a.messages ?? []).forEach((_, i) => m.push({ t: (a.at ?? 0) + i * (a.step ?? 1.1), kind: 'pop' }));
+    else if (c.tool === 'tpl_chat') (a.messages ?? []).forEach((_, i) => m.push({ t: (a.at ?? 0) + i * (a.step ?? 0.8) + (a.typing === false ? 0 : 0.35), kind: 'pop' }));
     else if (c.tool === 'tpl_glass_card' || c.tool === 'tpl_hud' || c.tool === 'tpl_callout' || c.tool === 'tpl_map_pin') m.push({ t: a.at ?? 0, kind: 'reveal' });
     else if (c.tool === 'tpl_scribble' || c.tool === 'tpl_marker' || c.tool === 'tpl_highlight') m.push({ t: a.at ?? 0, kind: 'slide' });
     else if (c.tool === 'tpl_slideshow') for (let k = 1; k < (a.count ?? 2); k++) m.push({ t: k * (a.each ?? 2.5) - 0.12, kind: 'transition', family: TRANSITION_FAMILY(a.transition ?? 'zoom_blur') });
@@ -425,11 +425,12 @@ export function soundsForRecipe(calls, T, R, { max = 7 } = {}) {
   // the last arrival late in the piece is its resolve
   const late = m.filter((x) => x.t > T * 0.6 && x.kind !== 'transition').sort((p, q) => q.t - p.t)[0];
   if (late && (late.kind === 'title' || late.kind === 'pop')) late.kind = 'end';
-  const keep = [];
+  // the taste budget (scoring-motion-sound): about 8 hits per 30 s, never under 3, at least 1 s between hits
+  const budget = Math.min(max, Math.max(3, Math.round((8 * T) / 30))), keep = [];
   for (const x of [...m].sort((p, q) => (PRIORITY[q.kind] ?? 0) - (PRIORITY[p.kind] ?? 0) || p.t - q.t)) {
     if (x.t < 0 || x.t > T - 0.2) continue;
-    if (keep.some((k) => Math.abs(k.t - x.t) < 0.35)) continue;
-    keep.push(x); if (keep.length >= max) break;
+    if (keep.some((k) => Math.abs(k.t - x.t) < 1)) continue;
+    keep.push(x); if (keep.length >= budget) break;
   }
   keep.sort((p, q) => p.t - q.t);
   const used = [], out = [];
