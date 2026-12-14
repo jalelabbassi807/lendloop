@@ -1,0 +1,15 @@
+[
+  {"tool": "tpl_open_pack", "args": {"name": "Engine repro"}},
+  {"tool": "tpl_delete_template", "args": {"name": "Depth occlusion", "missingOk": true}},
+  {"tool": "tpl_new", "args": {"name": "Depth occlusion", "width": 1920, "height": 1080, "duration": 4}},
+  {"tool": "tpl_background", "args": {"id": "Backdrop", "colors": ["#101214"]}},
+  {"tool": "tpl_shape", "args": {"id": "Far card", "shape": "rect", "x": 960, "y": 540, "width": 2496, "height": 1404, "fill": "#2A2D31"}},
+  {"tool": "tpl_text", "args": {"id": "Line z300", "text": "LINE AT Z 300", "x": 960, "y": 300, "size": 60, "color": "#FF3030"}},
+  {"tool": "tpl_title", "args": {"id": "Title", "text": "TITLE", "style": "cinematic", "size": 176, "y": 480, "at": 0, "duration": 0.5}},
+  {"tool": "tpl_text", "args": {"id": "Line z150", "text": "LINE AT Z 150", "x": 960, "y": 760, "size": 60, "color": "#30FF60"}},
+  {"tool": "tpl_depth", "args": {"ids": ["Far card"], "z": 900}},
+  {"tool": "tpl_depth", "args": {"ids": ["Line z300", "Title"], "z": 300}},
+  {"tool": "tpl_depth", "args": {"ids": ["Line z150"], "z": 150}},
+  {"tool": "tpl_camera", "args": {"move": "drift_parallax", "at": 0, "duration": 4}},
+  {"tool": "tpl_preview", "args": {"at": 2, "size": 640}}
+]
